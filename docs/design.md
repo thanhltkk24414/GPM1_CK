@@ -40,7 +40,7 @@ Quy ước: **[Xác nhận]** = có trong tài liệu SSI đã đọc; **[Giả 
 
 ### Cần kiểm tra bằng dữ liệu thật (smoke test ngày có key)
 1. ~~Cách gắn token và vai trò `client_id`~~: đã xác nhận bằng thực nghiệm 2026-11-16 (header `Authorization: Bearer`, không `client_id`, không OTP). Nếu sau này server đòi OTP thì dừng và báo, không dùng OTP.
-2. **[Xác nhận bằng thực nghiệm 2026-11-17]** `quote` luôn là **snapshot đầy đủ** (không phải delta): 2649/2649 frame của VIC/HPG/FPT mang đủ 3 mức thật mỗi phía (+7 mức đệm `["0","0"]`). Bằng chứng: giữa hai frame liên tiếp của cùng mã, 1368/2649 cặp giống hệt nhau (server gửi lại nguyên trạng thái) và 1129 cặp chỉ khác đúng 1 trong 6 mức nhưng frame sau vẫn mang đủ cả 6 mức (ví dụ HPG bid1 179700→179800, 5 mức còn lại gửi lại không đổi). Thứ tự tốt nhất trước: không có sổ chéo, sai thứ tự hay giá ngoài biên trong 1281 snapshot đã lưu. Tài liệu SSI báo bản nâng cấp sau sẽ chỉ gửi phần thay đổi: nếu thấy frame ít hơn 3 mức/phía mà không phải do sổ trống thì phải xử lý delta (còn [Kiểm tra] nếu SSI đổi hành vi).
+2. **[Xác nhận bằng thực nghiệm 2026-11-17]** `quote` luôn là **snapshot đầy đủ** (không phải delta): 2649/2649 frame của VIC/HPG/FPT mang đủ 3 mức thật mỗi phía (+7 mức đệm `["0","0"]`). Bằng chứng: giữa hai frame liên tiếp của cùng mã, 1368/2649 cặp giống hệt nhau (server gửi lại nguyên trạng thái) và 1129 cặp chỉ khác đúng 1 trong 6 mức nhưng frame sau vẫn mang đủ cả 6 mức (ví dụ HPG bid1 179700→179800, 5 mức còn lại gửi lại không đổi). Thứ tự tốt nhất trước: không có sổ chéo, sai thứ tự hay giá ngoài biên trong 1281 snapshot đã lưu. Tài liệu SSI báo bản nâng cấp sau sẽ chỉ gửi phần thay đổi: nếu thấy frame ít hơn 3 mức/phía mà không phải do sổ trống thì phải xử lý delta (còn [Kiểm tra] nếu SSI đổi hành vi). **Đóng mục snapshot hay delta:** phiên 18/11 (853.426 khung của 1.299 mã) nhất quán với snapshot đầy đủ: 197.233 khung giống hệt khung liền trước của cùng mã (chỉ xảy ra nếu mỗi khung mang đủ trạng thái), 0 `PARSE_ERROR`, không thấy dấu hiệu delta. Nếu SSI đổi hành vi thì phải làm lại mục này.
 3. Đơn vị giá: **[Xác nhận bằng thực nghiệm 2026-11-17]** `quote` và `trade` đều tính bằng **đồng** (HPG 20850, FPT 49400; xem `data/smoke/ws_20261117T090521.jsonl`). Do đó `QUOTE_PRICE_MULTIPLIER = 1`, thay cho giả định 1000 (mẫu 45.45 trong tài liệu SSI không phản ánh thực tế). `parse_*` báo lỗi nếu gặp giá không nguyên đồng thay vì cắt cụt. Đơn vị của `market.<mã>` (trần/sàn/tham chiếu) vẫn [Kiểm tra]: server không gửi frame nào cho topic này.
 4. Múi giờ của `t` (giả định giờ Việt Nam), tần suất cập nhật (độ phân giải giây).
 5. Cú pháp subscribe `quote.SYM` có/không `@tick`: `quote.VIC` (không `@tick`) được chấp nhận (2026-11-16), chưa biết có nhận dữ liệu không. `LIST_SUBSCRIPTION` trả `{"trading":"","data":"<topic nối bằng ;>"}` [Xác nhận bằng thực nghiệm 2026-11-16].
@@ -104,15 +104,41 @@ Hạn chế đã biết: một ngày có 1517 mã sẽ cho hàng triệu snapsho
 - `depth_qty(side,k) = ΣV`; `depth_value(side,k) = ΣP×V` (VND).
 - Trượt giá mua khối lượng Q: duyệt các mức bán, `avg = Σ(P×Q_i)/Q`, `slippage_bps = (avg−mid)/mid × 10000`; nếu Q lớn hơn độ sâu k mức: không khớp hết, **không ngoại suy**.
 - Rolling Z-score: `z_t = (x_t − μ)/σ` với μ, σ (sample, ddof=1) tính trên tối đa `w` quan sát **trước** t, cùng nhóm (mã, ngày, AM/PM). Không đủ `min_periods` hoặc σ = 0 → không tính. Mặc định `w=30`, `min_periods=15` trên lưới 1 phút [Giả định, hiệu chỉnh theo dữ liệu].
-- Ngưỡng cảnh báo hiệu chỉnh bằng phân vị phân phối |z| thực tế (ví dụ 99%), không đặt tùy ý.
+- Ngưỡng cảnh báo hiệu chỉnh bằng phân vị phân phối |z| thực tế, không đặt tùy ý: **WATCH = p95, ALERT = p99, tính riêng cho từng chỉ số** (`obi3`, `spread_bps`, `volume`), gộp ba sàn. Tham số nằm ở `config.py` (`CALIBRATION_DATES`, `ALERT_WATCH_PERCENTILE`, `ALERT_ALERT_PERCENTILE`, `THRESHOLD_FINAL_MIN_SESSIONS`); chi tiết ở mục 2.1.
 - Mọi chỉ số chỉ trên phần sổ lệnh nhìn thấy (k mức), không phải toàn bộ sổ lệnh.
+
+### 2.1 Hiệu chỉnh ngưỡng cảnh báo
+
+**Trước khi hiệu chỉnh (2026-11-18, ngưỡng cố định 2,0 / 3,0, là tham số mặc định của `materialize_metrics`, chưa có cơ sở thống kê):** 12.286 cảnh báo trên 68.502 bar; 10.249 bar (15,0%) có ít nhất một cảnh báo. Phân vị thực tế của |z| cho thấy 2,0 chỉ ở khoảng p90 và 3,0 ở khoảng p97, thấp hơn mục tiêu p99.
+
+**Thiết kế (đã cài đặt, `analytics/calibration.py`):** `scripts/materialize.py` tính `metrics_1m`, rồi `calibrate_thresholds` lấy |z| của các ngày trong `config.CALIBRATION_DATES` để ra ngưỡng từng chỉ số, rồi `rebuild_alerts` ghi lại `alerts` của ngày đó từ z đã lưu. Công thức z-score không đổi. Hiệu chỉnh và đánh giá trên cùng dữ liệu luôn cho đúng 5% / 1% theo cấu trúc (p99 của một mẫu bị chính mẫu đó vượt 1%), nên báo cáo gắn nhãn `in-sample` / `out-of-sample` và chỉ các ngày ngoài mẫu mới kiểm tra được ngưỡng.
+
+**Trạng thái: ngưỡng tạm thời, hiệu chỉnh trong mẫu** (mới có phiên 18/11). Chốt lại khi có từ `THRESHOLD_FINAL_MIN_SESSIONS` = 4 phiên: dự kiến hiệu chỉnh 18, 19, 20, 23/11 và báo tỷ lệ cảnh báo ngoài mẫu trên 24-27/11. Ngưỡng tạm thời tính trên 18/11:
+
+| Chỉ số | WATCH (p95) | ALERT (p99) | số bar có z |
+|---|---|---|---|
+| obi3 | 2,620 | 4,270 | 46.034 |
+| spread_bps | 2,749 | 5,295 | 42.109 |
+| volume | 2,811 | 10,010 | 46.234 |
+
+Kết quả trên 18/11 (trong mẫu): 6.720 cảnh báo (WATCH 5.374 + ALERT 1.346), 5.780 bar (8,4%) có ít nhất một cảnh báo; mỗi chỉ số đúng 5,00% bar có z đạt WATCH và 1,00% đạt ALERT (do cách hiệu chỉnh, không phải kết quả kiểm định).
+
+**Đo thêm, chưa đổi quy tắc (18/11, ngưỡng p95/p99):**
+- *Dấu của z với volume:* với ngưỡng mới, 2.312/2.312 cảnh báo volume có z > 0 (cũ: 3.241/3.245). z_volume thấp nhất là -2,36 (volume không âm nên z bị chặn dưới dù 74% bar có z_volume < 0), vì vậy cảnh báo volume thực chất chỉ báo "volume cao bất thường"; "volume thấp bất thường" không xảy ra dù 44% bar có volume = 0. Với obi3: 964 dương / 1.338 âm; spread_bps: 1.735 dương / 371 âm (spread nới nhiều hơn thu hẹp). Cột `z` của `alerts` đã mang dấu nên không cần tách cột; có thể tách khi hiển thị.
+- *Gộp thành đợt (episode)* (cùng mã, cùng chỉ số, cách nhau <= 5 phút): cũ 12.286 cảnh báo thành 5.575 đợt; mới 6.720 thành 4.042 đợt (obi3 2.302 thành 1.135, spread_bps 2.106 thành 1.132, volume 2.312 thành 1.775). Riêng ALERT: 1.346 thành 1.194.
+- *Phân bố theo giờ sau hiệu chỉnh (tỷ lệ bar có ít nhất một cảnh báo; cũ trong ngoặc):* 09:00-09:29 1,3% (2,0); 09:30 7,6% (14,1); 10:00 10,5% (18,5); 10:30 9,3% (17,2); 11:00 10,8% (19,4); 13:00 4,3% (7,5); 13:30 9,5% (17,1); **14:00-14:29 14,1% (23,7)**; 14:30-15:00 11,0% (20,6). Con số "29,6%" nêu trước đó là 2.730 cảnh báo chia 9.220 bar (một bar có thể có nhiều cảnh báo); tỷ lệ bar có cảnh báo của 14:00-14:29 trước hiệu chỉnh là 23,7%. Sau hiệu chỉnh 14:00-14:29 vẫn cao hơn giữa buổi (theo chỉ số 6,4-7,0% so với khoảng 4-5%), tức xu hướng tăng về cuối phiên chiều còn lại. **[Kiểm tra]** nguyên nhân (khả dĩ: hoạt động tăng trước ATC làm z so với 30 phút trước lệch; 13:00-13:29 thấp vì cửa sổ z của buổi chiều cần `min_periods` = 15 phút).
+- *Chưa lọc mã ít hoạt động, chưa cooldown:* mã ít hoạt động đóng góp rất ít cảnh báo (498 mã có hơn 90% bar volume = 0 chỉ tạo 151 cảnh báo cũ; nhóm 25% mã hoạt động nhất có 0,216 cảnh báo/bar). Gộp đợt giảm khoảng 40% số dòng nhưng mất thông tin đợt kéo dài bao lâu; đề xuất hiển thị theo đợt ở dashboard thay vì xóa dòng. Quyết định của chủ dự án: chưa áp dụng.
 
 ## 3. Quy tắc nghiệp vụ
 
 - Một phía sổ trống (trần/sàn) → spread, OBI = `None`, không phải 0.
 - Sổ chéo (bid1 ≥ ask1), giá ngoài [sàn, trần], thứ tự mức sai, khối lượng ≤ 0 → gắn cờ, loại khỏi chỉ số.
 - Chỉ dùng snapshot trong phiên khớp liên tục; loại ATO/ATC/nghỉ trưa khỏi cửa sổ z-score.
-- Bỏ snapshot trùng hệt snapshot liền trước của cùng mã (`t` chỉ chính xác đến giây, không dùng làm khóa duy nhất; luôn lưu `received_at` mili-giây).
+- Bỏ snapshot trùng hệt snapshot liền trước của cùng mã (`t` chỉ chính xác đến giây, không dùng làm khóa duy nhất; luôn lưu `received_at` mili-giây). Cài đặt ở `collector/pipeline.py::_quote`: so khớp `(bids, asks)` với khung trước của cùng mã, giữ trong bộ nhớ.
+  - **Hệ quả:** quote là snapshot đầy đủ (mỗi khung mang đủ trạng thái các mức), nên khung trùng hệt khung trước **không mang thông tin mới về sổ lệnh** và bỏ nó không làm mất trạng thái sổ. Ngày 18/11: 853.426 khung quote, 656.562 snapshot lưu (thiếu 196.864 = 23,1%); mô phỏng quy tắc trùng trên `raw_message` cho 197.233 khung trùng, 0 `PARSE_ERROR`, không có khung không-trùng nào mà không được lưu; sổ rỗng và cờ chất lượng không bị loại mà chỉ gắn cờ (`EMPTY_BID` 4.444, `EMPTY_ASK` 3.474, `CROSSED` 0). `raw_message` lưu đủ mọi khung quote/trade/market_flag (số dòng trade khớp `trade_tick` 383.238) nên dựng lại được.
+  - **Cái bị mất:** thời điểm các khung trùng đến (chỉ còn trong `raw_message`) và dấu "sổ vẫn không đổi trong phút này" (xem quy tắc thanh phút bên dưới).
+  - **[Kiểm tra] 369 khung chênh:** mô phỏng ra 197.233 khung trùng nhưng chỉ 196.864 khung thực sự không được lưu (chênh 369). Nguyên nhân khả dĩ: chữ ký `_last_sig` nằm trong bộ nhớ và mất khi collector khởi động lại; ngày 18/11 có 3 `COLLECTOR_START` và 1 `DISCONNECT`, nên khung đầu sau mỗi lần vẫn được lưu dù trùng. Chưa chứng minh từng khung.
+- **Gộp snapshot thành thanh phút** (`analytics/bars.py::to_minute_bars`): mỗi (mã, phút) lấy **snapshot dùng được cuối cùng trong phiên khớp liên tục** (cờ hiệu lực `LO`, không dính `CROSSED`, `BID_ORDER`, `ASK_ORDER`, `OUT_OF_BAND`, `BAD_QTY`). **Không** lấy trung bình, **không** trọng số theo thời gian, **không** điền tiếp (forward fill). Hệ quả: (1) giá trị thanh là trạng thái sổ ở cuối phút, nhạy với biến động giây cuối; (2) vì snapshot trùng không được lưu, một phút mà sổ không đổi và không có snapshot mới thì **không có thanh** (không phải thanh bằng thanh trước), nên số thanh mỗi mã phản ánh tần suất đổi sổ chứ không phải số phút giao dịch; (3) `volume` của phút có thể bằng 0 (44% thanh ngày 18/11) vì khối lượng lấy từ `trade_tick`, độc lập với việc phút đó có snapshot.
 - Giao dịch thỏa thuận (`put`) không trộn vào chỉ số sổ lệnh.
 - Cảnh báo gọi là "bất thường thống kê". Không kết luận thao túng, không dự báo giá, không khuyến nghị mua/bán.
 

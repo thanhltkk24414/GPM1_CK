@@ -38,17 +38,25 @@ def detect_alerts(
     minute: datetime,
     values: Mapping[str, float | None],
     zscores: Mapping[str, float | None],
-    watch: float,
-    alert: float,
+    watch: float | Mapping[str, float],
+    alert: float | Mapping[str, float],
 ) -> list[Alert]:
+    """`watch` and `alert` are one threshold for every metric, or a mapping metric -> threshold (calibrated per metric,
+    see analytics/calibration.py). A mapping without an entry for a metric that has a z-score is an error: no silent
+    default."""
     out: list[Alert] = []
     for metric, z in zscores.items():
         value = values.get(metric)
         if z is None or value is None:
             continue
-        if abs(z) >= alert:
+        try:
+            metric_watch = watch[metric] if isinstance(watch, Mapping) else watch
+            metric_alert = alert[metric] if isinstance(alert, Mapping) else alert
+        except KeyError:
+            raise ValueError(f"no alert threshold for metric {metric!r}") from None
+        if abs(z) >= metric_alert:
             severity = "ALERT"
-        elif abs(z) >= watch:
+        elif abs(z) >= metric_watch:
             severity = "WATCH"
         else:
             continue

@@ -52,3 +52,16 @@ AUCTION_WINDOWS_BY_BOARD = {                                       # phase name 
     "HNX": {"ATC": ((time(14, 30), time(14, 45)),), "PLO": ((time(14, 45), time(15, 0)),)},   # no ATO
     "UPCOM": {},                                                   # no ATO / ATC
 }
+
+
+# ---------------------------------------------------------------------------------------------------- alert thresholds
+# Alert thresholds are percentiles of the empirical |z| distribution of each metric (design.md section 2), not
+# arbitrary constants: WATCH at the 95th percentile, ALERT at the 99th, computed separately for obi3, spread_bps and
+# volume and pooled over the three boards (alert rates per board were within a similar range on 2026-11-18).
+# Calibration sessions are listed here, not hardcoded in code. Thresholds are PROVISIONAL (calibrated in sample) until
+# at least THRESHOLD_FINAL_MIN_SESSIONS calibration sessions have stored z-scores. Plan: calibrate on 18, 19, 20, 23/11
+# and report the alert rate out of sample on 24-27/11. [Giả định] dates below are what exists today.
+CALIBRATION_DATES = ("2026-11-18",)
+ALERT_WATCH_PERCENTILE = 0.95
+ALERT_ALERT_PERCENTILE = 0.99
+THRESHOLD_FINAL_MIN_SESSIONS = 4
