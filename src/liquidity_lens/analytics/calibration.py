@@ -261,8 +261,8 @@ def spread_sensitivity(
 def format_sensitivity(rows: Sequence[SensitivityRow], day: str, applied_floor: float = config.SPREAD_SIGMA_FLOOR_REL) -> str:
     """Plain-text sensitivity table for the materialize report."""
     lines = [
-        f"spread_bps sigma-floor sensitivity, evaluated on {day} (floor = share of the window mean used as the minimum sigma; "
-        f"applied: {applied_floor:.0%}; thresholds re-calibrated per row, so alert counts are ~5% of observations by construction)",
+        f"Độ nhạy sàn σ của spread_bps, đánh giá trên {day} (floor = tỉ lệ của trung bình cửa sổ dùng làm σ tối thiểu; "
+        f"đang áp dụng: {applied_floor:.0%}; ngưỡng được hiệu chỉnh lại theo từng dòng nên số cảnh báo xấp xỉ 5% số quan sát theo cấu trúc)",
         f"  {'floor':<12}{'WATCH':>8}{'ALERT':>8}{'n z-scores':>12}{'spread alerts':>15}{'ALERT-level':>13}{'episodes':>10}"
         f"{'bars flagged (any metric)':>27}{'max |z|':>10}",
     ]

@@ -214,7 +214,7 @@ def test_spread_floor_sensitivity_matches_the_materialize_report(conn):
         assert (g["n_alerts"], g["n_alert_level"], g["n_episodes"], g["n_bars_flagged"]) == (d.n_alerts, d.n_alert_level, d.n_episodes, d.n_bars_flagged)
     assert [r["applied"] for r in got] == ["", "", "*"] and all(r["sample"] == "trong mẫu" for r in got)
     assert one(t, day=R.D19, floor=0.10)["sample"] == "ngoài mẫu"
-    assert any("spread_bps sigma-floor sensitivity" in b for b in t.text_blocks)      # the same text block the materialize report prints
+    assert any("Độ nhạy sàn σ của spread_bps" in b for b in t.text_blocks)      # the same text block the materialize report prints
     assert "10% *" in "\n".join(t.text_blocks)
 
 

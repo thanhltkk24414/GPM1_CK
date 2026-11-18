@@ -393,7 +393,7 @@ def spread_floor_sensitivity(conn: sqlite3.Connection, days: Sequence[str], cali
                          "của ngày này là 0 hoặc để trống [không phải 'không có bất thường'].")
         if any(math.isnan(s.watch) for s in sens):
             notes.append(f"{day}: ngưỡng để trống vì các ngày hiệu chỉnh không có z-score spread với mức sàn tương ứng.")
-    notes.append(f"Cùng nội dung với bảng 'spread_bps sigma-floor sensitivity' của scripts/materialize.py; z tính lại từ spread_bps đã lưu "
+    notes.append(f"Cùng nội dung với bảng 'Độ nhạy sàn σ của spread_bps' của scripts/materialize.py; z tính lại từ spread_bps đã lưu "
                  f"(cửa sổ {window} thanh, tối thiểu {min_periods}), ngưỡng hiệu chỉnh lại theo từng mức sàn trên {', '.join(thr.dates) or 'chưa có ngày'}.")
     notes.append("Sàn σ: σ_eff = max(σ, sàn × |μ|). Dòng có dấu * là mức đang áp dụng (config.SPREAD_SIGMA_FLOOR_REL). Số cảnh báo luôn xấp xỉ "
                  "5% và 1% số z theo cách hiệu chỉnh trong mẫu; điều thay đổi thật là bar nào bị gắn cờ và thang của z.")

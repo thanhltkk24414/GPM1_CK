@@ -165,3 +165,15 @@ def test_all_zero_z_gives_no_threshold_instead_of_a_zero_threshold(tmp_path):
     t = cal.calibrate_thresholds(conn, [D1])
     assert "spread_bps" not in t.by_metric           # p95 = p99 = 0 would flag every bar; no threshold means no alerts
     assert "obi3" in t.by_metric and t.by_metric["obi3"].watch > 0
+
+
+def test_sensitivity_heading_is_vietnamese_but_numbers_and_columns_are_unchanged():
+    from liquidity_lens.analytics import calibration as cal2
+    rows = [cal2.SensitivityRow(f, 2.17, 5.29, 46034, 2302, 461, 1139, 6133, 78.6) for f in (0.0, 0.10)]
+    text = cal2.format_sensitivity(rows, "2026-11-18")
+    first, header, *body = text.splitlines()
+    assert first.startswith("Độ nhạy sàn σ của spread_bps") and "đang áp dụng: 10%" in first and "2026-11-18" in first
+    assert "sensitivity" not in first.lower() and "evaluated" not in first
+    for col in ("floor", "WATCH", "ALERT", "n z-scores", "spread alerts", "ALERT-level", "episodes", "bars flagged (any metric)", "max |z|"):
+        assert col in header                                                    # column names are kept as they were
+    assert "10% *" in text and "46034" in text and "2302" in text and "78.6" in text      # numbers and the applied mark are kept

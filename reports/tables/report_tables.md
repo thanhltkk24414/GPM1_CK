@@ -1,6 +1,6 @@
 # Bảng số liệu cho báo cáo Liquidity Lens
 
-- Cơ sở dữ liệu: `report_copy.db` (mở chỉ đọc). Tạo lúc 2026-11-18 22:18 (giờ Asia/Ho_Chi_Minh).
+- Cơ sở dữ liệu: `liquidity_lens.db` (mở chỉ đọc). Tạo lúc 2026-11-18 22:37 (giờ Asia/Ho_Chi_Minh).
 - Ngày đưa vào bảng: 2026-11-18.
 - Ngày loại mặc định (phiên dượt, collector khởi động muộn): 2026-11-17.
 - Mọi số lấy từ cơ sở dữ liệu, không điền tay; ô không tính được để trống kèm ghi chú.
@@ -106,11 +106,11 @@ Nguồn: Bảng DB: metrics_1m (spread_bps, z_*). Ngày: 2026-11-18.
 | 2026-11-18 | 5,00% |  | 2,1887 | 5,2946 | 46.034 | 2.302 | 461 | 1.148 | 6.132 | 157,1709 | trong mẫu |
 | 2026-11-18 | 10,00% | * | 2,1698 | 5,2945 | 46.034 | 2.302 | 461 | 1.139 | 6.133 | 78,5855 | trong mẫu |
 
-- Cùng nội dung với bảng 'spread_bps sigma-floor sensitivity' của scripts/materialize.py; z tính lại từ spread_bps đã lưu (cửa sổ 30 thanh, tối thiểu 15), ngưỡng hiệu chỉnh lại theo từng mức sàn trên 2026-11-18.
+- Cùng nội dung với bảng 'Độ nhạy sàn σ của spread_bps' của scripts/materialize.py; z tính lại từ spread_bps đã lưu (cửa sổ 30 thanh, tối thiểu 15), ngưỡng hiệu chỉnh lại theo từng mức sàn trên 2026-11-18.
 - Sàn σ: σ_eff = max(σ, sàn × |μ|). Dòng có dấu * là mức đang áp dụng (config.SPREAD_SIGMA_FLOOR_REL). Số cảnh báo luôn xấp xỉ 5% và 1% số z theo cách hiệu chỉnh trong mẫu; điều thay đổi thật là bar nào bị gắn cờ và thang của z.
 
 ```
-spread_bps sigma-floor sensitivity, evaluated on 2026-11-18 (floor = share of the window mean used as the minimum sigma; applied: 10%; thresholds re-calibrated per row, so alert counts are ~5% of observations by construction)
+Độ nhạy sàn σ của spread_bps, đánh giá trên 2026-11-18 (floor = tỉ lệ của trung bình cửa sổ dùng làm σ tối thiểu; đang áp dụng: 10%; ngưỡng được hiệu chỉnh lại theo từng dòng nên số cảnh báo xấp xỉ 5% số quan sát theo cấu trúc)
   floor          WATCH   ALERT  n z-scores  spread alerts  ALERT-level  episodes  bars flagged (any metric)   max |z|
   no floor        2.75    5.29       42109           2106          422      1132                       5780    3132.0
   5%              2.19    5.29       46034           2302          461      1148                       6132     157.2
