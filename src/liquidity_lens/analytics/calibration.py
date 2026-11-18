@@ -18,6 +18,7 @@ from typing import Iterable, Sequence
 
 from liquidity_lens import config
 from liquidity_lens.analytics.alerts import METRICS, calibrate_threshold, detect_alerts
+from liquidity_lens.finance.zscore import rolling_zscore
 
 _Z_COLUMN = {"obi3": "z_obi3", "spread_bps": "z_spread_bps", "volume": "z_volume"}
 PROVISIONAL_LABEL = "ngưỡng tạm thời, hiệu chỉnh trong mẫu"
@@ -62,7 +63,8 @@ def calibrate_thresholds(
 ) -> Thresholds:
     """Per-metric WATCH/ALERT thresholds = percentiles of |z| pooled over `dates` (ISO strings, read from metrics_1m).
 
-    A metric with no z-score on those dates gets no threshold. `dates` in the result are the ones that had at least one
+    A metric with no z-score on those dates, or whose WATCH percentile is 0 (nearly every z is exactly 0, which would flag
+    every bar), gets no threshold. `dates` in the result are the ones that had at least one
     z-score; `provisional` is True while fewer than config.THRESHOLD_FINAL_MIN_SESSIONS of them exist."""
     if not 0 < watch_percentile < alert_percentile < 1:
         raise ValueError("percentiles must satisfy 0 < watch < alert < 1")
@@ -78,7 +80,7 @@ def calibrate_thresholds(
             used.append(day)
     by_metric = {
         m: MetricThreshold(m, calibrate_threshold(v, watch_percentile), calibrate_threshold(v, alert_percentile), len(v))
-        for m, v in pooled.items() if v
+        for m, v in pooled.items() if v and calibrate_threshold(v, watch_percentile) > 0  # all-zero z: no usable threshold
     }
     return Thresholds(by_metric, tuple(used), watch_percentile, alert_percentile,
                       provisional=len(used) < config.THRESHOLD_FINAL_MIN_SESSIONS)
@@ -183,4 +185,89 @@ def format_thresholds(thresholds: Thresholds, rates: Sequence[AlertRate]) -> str
                          f"{r.rate_watch:>10.2%}{r.rate_alert:>10.2%}")
     lines.append("  Cảnh báo là bất thường thống kê của chỉ báo mô tả: không dự báo giá, không phải bằng chứng về hành vi "
                  "của nhà đầu tư, không phải khuyến nghị mua bán.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------------------------------------ spread sigma-floor sensitivity
+@dataclass(frozen=True)
+class SensitivityRow:
+    floor: float            # relative sigma floor of the spread_bps z-score (0 = no floor)
+    watch: float            # spread_bps WATCH threshold: p95 of |z| of the calibration sessions with this floor
+    alert: float            # spread_bps ALERT threshold: p99
+    n_obs: int              # spread_bps bars with a z in the calibration sessions
+    n_alerts: int           # spread_bps alerts (WATCH + ALERT) on the evaluated days
+    n_alert_level: int      # of which ALERT
+    n_bars_flagged: int     # bars with at least one alert of ANY metric (OBI3 and volume as stored, spread with this floor)
+    n_episodes: int         # spread_bps alerts merged into episodes (<= 5 minutes apart)
+    max_abs_z: float
+
+
+def spread_z_series(
+    conn: sqlite3.Connection, days: Sequence[str], floor: float, window: int = 30, min_periods: int = 15
+) -> list[tuple[str, str, float | None]]:
+    """(symbol, minute, z) for every stored spread_bps bar of `days`, recomputed with the given relative sigma floor.
+    Same grouping as materialize (symbol, date, AM/PM) and the same window; independent of the stored z_spread_bps."""
+    out: list[tuple[str, str, float | None]] = []
+    for day in days:
+        rows = conn.execute(
+            "SELECT symbol, minute, spread_bps FROM metrics_1m WHERE minute LIKE ? ORDER BY symbol, minute", (day + "%",)
+        ).fetchall()
+        groups = [(r["symbol"], r["minute"][:10], "AM" if int(r["minute"][11:13]) < 12 else "PM") for r in rows]
+        zs = rolling_zscore([r["spread_bps"] for r in rows], window, min_periods, groups, floor)
+        out += [(r["symbol"], r["minute"], z) for r, z in zip(rows, zs)]
+    return out
+
+
+def spread_sensitivity(
+    conn: sqlite3.Connection,
+    calibration_dates: Sequence[str],
+    eval_days: Sequence[str],
+    floors: Sequence[float] = (0.0, 0.05, 0.10),
+    window: int = 30,
+    min_periods: int = 15,
+    watch_percentile: float = config.ALERT_WATCH_PERCENTILE,
+    alert_percentile: float = config.ALERT_ALERT_PERCENTILE,
+) -> list[SensitivityRow]:
+    """For each floor: spread_bps thresholds re-calibrated on `calibration_dates`, then the alerts they give on `eval_days`.
+    Calibrating and evaluating on the same day gives about 5% and 1% by construction (see the module docstring)."""
+    other = calibrate_thresholds(conn, calibration_dates, watch_percentile, alert_percentile).by_metric
+    other_flagged: set[tuple[str, str]] = set()
+    for m in ("obi3", "volume"):
+        if m not in other:
+            continue
+        col = _Z_COLUMN[m]
+        for day in eval_days:
+            other_flagged |= {
+                (r[0], r[1]) for r in conn.execute(
+                    f"SELECT symbol, minute FROM metrics_1m WHERE minute LIKE ? AND ABS({col}) >= ?", (day + "%", other[m].watch))
+            }
+    rows: list[SensitivityRow] = []
+    for floor in floors:
+        calib = [abs(z) for _, _, z in spread_z_series(conn, calibration_dates, floor, window, min_periods) if z is not None]
+        if not calib:
+            rows.append(SensitivityRow(floor, float("nan"), float("nan"), 0, 0, 0, len(other_flagged), 0, float("nan")))
+            continue
+        watch, alert = calibrate_threshold(calib, watch_percentile), calibrate_threshold(calib, alert_percentile)
+        ev = [(s, m, z) for s, m, z in spread_z_series(conn, eval_days, floor, window, min_periods) if z is not None]
+        hits = [(s, m, z) for s, m, z in ev if abs(z) >= watch]
+        flagged = {(s, m) for s, m, _ in hits} | other_flagged
+        rows.append(SensitivityRow(
+            floor, watch, alert, len(calib), len(hits), sum(1 for _, _, z in hits if abs(z) >= alert), len(flagged),
+            count_episodes([(s, "spread_bps", m) for s, m, _ in hits], 5), max((abs(z) for _, _, z in ev), default=float("nan")),
+        ))
+    return rows
+
+
+def format_sensitivity(rows: Sequence[SensitivityRow], day: str, applied_floor: float = config.SPREAD_SIGMA_FLOOR_REL) -> str:
+    """Plain-text sensitivity table for the materialize report."""
+    lines = [
+        f"spread_bps sigma-floor sensitivity, evaluated on {day} (floor = share of the window mean used as the minimum sigma; "
+        f"applied: {applied_floor:.0%}; thresholds re-calibrated per row, so alert counts are ~5% of observations by construction)",
+        f"  {'floor':<12}{'WATCH':>8}{'ALERT':>8}{'n z-scores':>12}{'spread alerts':>15}{'ALERT-level':>13}{'episodes':>10}"
+        f"{'bars flagged (any metric)':>27}{'max |z|':>10}",
+    ]
+    for r in rows:
+        label = "no floor" if r.floor == 0 else f"{r.floor:.0%}" + (" *" if abs(r.floor - applied_floor) < 1e-12 else "")
+        lines.append(f"  {label:<12}{r.watch:>8.2f}{r.alert:>8.2f}{r.n_obs:>12}{r.n_alerts:>15}{r.n_alert_level:>13}"
+                     f"{r.n_episodes:>10}{r.n_bars_flagged:>27}{r.max_abs_z:>10.1f}")
     return "\n".join(lines)

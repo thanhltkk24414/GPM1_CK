@@ -112,3 +112,30 @@ def test_cli_rejects_bad_calibration_date(tmp_path):
     conn.close()
     r = _run("--db", str(tmp_path / "t.db"), "--date", "2026-07-29", "--calibration-dates", "29/07/2026")
     assert r.returncode == 2 and "calibration" in r.stderr.lower()
+
+
+def test_cli_prints_the_spread_floor_sensitivity_table(tmp_path):
+    conn = _db_with_series(tmp_path)
+    conn.close()
+    r = _run("--db", str(tmp_path / "t.db"), "--date", "2026-07-29", "--window", "10", "--min-periods", "5",
+             "--calibration-dates", "2026-07-29")
+    assert r.returncode == 0, r.stderr
+    assert "spread_bps sigma-floor sensitivity" in r.stdout
+    for needle in ("no floor", "5%", "10% *", "bars flagged (any metric)", "applied: 10%"):
+        assert needle in r.stdout, needle
+
+
+def test_cli_spread_floor_option_changes_the_applied_floor(tmp_path):
+    conn = _db_with_series(tmp_path)
+    conn.close()
+    r = _run("--db", str(tmp_path / "t.db"), "--date", "2026-07-29", "--window", "10", "--min-periods", "5",
+             "--calibration-dates", "2026-07-29", "--spread-floor", "0.05")
+    assert r.returncode == 0, r.stderr
+    assert "applied: 5%" in r.stdout and "5% *" in r.stdout
+
+
+def test_cli_rejects_a_negative_spread_floor(tmp_path):
+    conn = _db_with_series(tmp_path)
+    conn.close()
+    r = _run("--db", str(tmp_path / "t.db"), "--date", "2026-07-29", "--spread-floor", "-0.1")
+    assert r.returncode == 2 and "spread-floor" in r.stderr.lower()

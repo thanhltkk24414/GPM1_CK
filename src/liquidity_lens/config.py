@@ -65,3 +65,10 @@ CALIBRATION_DATES = ("2026-11-18",)
 ALERT_WATCH_PERCENTILE = 0.95
 ALERT_ALERT_PERCENTILE = 0.99
 THRESHOLD_FINAL_MIN_SESSIONS = 4
+
+
+# Relative sigma floor for the spread_bps z-score: sigma_eff = max(sigma, SPREAD_SIGMA_FLOOR_REL * |mean|) over the window.
+# Spread is discrete (price steps), so a window often has ONE spread_abs value and a sigma that is only mid-price jitter
+# (sigma/mean about 0.05%): one tick of change then gave z of 1000 to 3000. 10% was chosen from the 2026-11-18 data (design.md
+# 2.2); a tick-based floor would be better once the tick table is verified [Kiểm tra]. OBI3 and volume keep no floor.
+SPREAD_SIGMA_FLOOR_REL = 0.10

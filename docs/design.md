@@ -103,7 +103,7 @@ Hạn chế đã biết: một ngày có 1517 mã sẽ cho hàng triệu snapsho
 - `OBI_k = (ΣV_bid − ΣV_ask)/(ΣV_bid + ΣV_ask)` trên k mức tốt nhất, k = 1 và 3. Thuộc [−1, 1].
 - `depth_qty(side,k) = ΣV`; `depth_value(side,k) = ΣP×V` (VND).
 - Trượt giá mua khối lượng Q: duyệt các mức bán, `avg = Σ(P×Q_i)/Q`, `slippage_bps = (avg−mid)/mid × 10000`; nếu Q lớn hơn độ sâu k mức: không khớp hết, **không ngoại suy**.
-- Rolling Z-score: `z_t = (x_t − μ)/σ` với μ, σ (sample, ddof=1) tính trên tối đa `w` quan sát **trước** t, cùng nhóm (mã, ngày, AM/PM). Không đủ `min_periods` hoặc σ = 0 → không tính. Mặc định `w=30`, `min_periods=15` trên lưới 1 phút [Giả định, hiệu chỉnh theo dữ liệu].
+- Rolling Z-score: `z_t = (x_t − μ)/σ` với μ, σ (sample, ddof=1) tính trên tối đa `w` quan sát **trước** t, cùng nhóm (mã, ngày, AM/PM). Không đủ `min_periods` hoặc σ = 0 → không tính. Mặc định `w=30`, `min_periods=15` [Giả định, hiệu chỉnh theo dữ liệu]. **Cửa sổ là 30 thanh (bar), không phải 30 phút**: phút không có thanh (sổ không đổi, không có snapshot mới) bị bỏ qua nên cửa sổ thực tế rộng hơn (mục 2.2). Riêng `spread_bps` có **sàn σ tương đối**: `σ_eff = max(σ, 0,10 × |μ|)` (`config.SPREAD_SIGMA_FLOOR_REL`); OBI3 và volume giữ quy tắc cũ.
 - Ngưỡng cảnh báo hiệu chỉnh bằng phân vị phân phối |z| thực tế, không đặt tùy ý: **WATCH = p95, ALERT = p99, tính riêng cho từng chỉ số** (`obi3`, `spread_bps`, `volume`), gộp ba sàn. Tham số nằm ở `config.py` (`CALIBRATION_DATES`, `ALERT_WATCH_PERCENTILE`, `ALERT_ALERT_PERCENTILE`, `THRESHOLD_FINAL_MIN_SESSIONS`); chi tiết ở mục 2.1.
 - Mọi chỉ số chỉ trên phần sổ lệnh nhìn thấy (k mức), không phải toàn bộ sổ lệnh.
 
@@ -123,11 +123,31 @@ Hạn chế đã biết: một ngày có 1517 mã sẽ cho hàng triệu snapsho
 
 Kết quả trên 18/11 (trong mẫu): 6.720 cảnh báo (WATCH 5.374 + ALERT 1.346), 5.780 bar (8,4%) có ít nhất một cảnh báo; mỗi chỉ số đúng 5,00% bar có z đạt WATCH và 1,00% đạt ALERT (do cách hiệu chỉnh, không phải kết quả kiểm định).
 
-**Đo thêm, chưa đổi quy tắc (18/11, ngưỡng p95/p99):**
+**Đo thêm, chưa đổi quy tắc (18/11, ngưỡng p95/p99; các số trong mục 2.1 này là TRƯỚC sàn σ của spread_bps, xem mục 2.2 cho số sau sàn):**
 - *Dấu của z với volume:* với ngưỡng mới, 2.312/2.312 cảnh báo volume có z > 0 (cũ: 3.241/3.245). z_volume thấp nhất là -2,36 (volume không âm nên z bị chặn dưới dù 74% bar có z_volume < 0), vì vậy cảnh báo volume thực chất chỉ báo "volume cao bất thường"; "volume thấp bất thường" không xảy ra dù 44% bar có volume = 0. Với obi3: 964 dương / 1.338 âm; spread_bps: 1.735 dương / 371 âm (spread nới nhiều hơn thu hẹp). Cột `z` của `alerts` đã mang dấu nên không cần tách cột; có thể tách khi hiển thị.
 - *Gộp thành đợt (episode)* (cùng mã, cùng chỉ số, cách nhau <= 5 phút): cũ 12.286 cảnh báo thành 5.575 đợt; mới 6.720 thành 4.042 đợt (obi3 2.302 thành 1.135, spread_bps 2.106 thành 1.132, volume 2.312 thành 1.775). Riêng ALERT: 1.346 thành 1.194.
-- *Phân bố theo giờ sau hiệu chỉnh (tỷ lệ bar có ít nhất một cảnh báo; cũ trong ngoặc):* 09:00-09:29 1,3% (2,0); 09:30 7,6% (14,1); 10:00 10,5% (18,5); 10:30 9,3% (17,2); 11:00 10,8% (19,4); 13:00 4,3% (7,5); 13:30 9,5% (17,1); **14:00-14:29 14,1% (23,7)**; 14:30-15:00 11,0% (20,6). Con số "29,6%" nêu trước đó là 2.730 cảnh báo chia 9.220 bar (một bar có thể có nhiều cảnh báo); tỷ lệ bar có cảnh báo của 14:00-14:29 trước hiệu chỉnh là 23,7%. Sau hiệu chỉnh 14:00-14:29 vẫn cao hơn giữa buổi (theo chỉ số 6,4-7,0% so với khoảng 4-5%), tức xu hướng tăng về cuối phiên chiều còn lại. **[Kiểm tra]** nguyên nhân (khả dĩ: hoạt động tăng trước ATC làm z so với 30 phút trước lệch; 13:00-13:29 thấp vì cửa sổ z của buổi chiều cần `min_periods` = 15 phút).
+- *Phân bố theo giờ sau hiệu chỉnh (tỷ lệ bar có ít nhất một cảnh báo; cũ trong ngoặc):* 09:00-09:29 1,3% (2,0); 09:30 7,6% (14,1); 10:00 10,5% (18,5); 10:30 9,3% (17,2); 11:00 10,8% (19,4); 13:00 4,3% (7,5); 13:30 9,5% (17,1); **14:00-14:29 14,1% (23,7)**; 14:30-15:00 11,0% (20,6). Con số "29,6%" nêu trước đó là 2.730 cảnh báo chia 9.220 bar (một bar có thể có nhiều cảnh báo); tỷ lệ bar có cảnh báo của 14:00-14:29 trước hiệu chỉnh là 23,7%. Sau hiệu chỉnh 14:00-14:29 vẫn cao hơn giữa buổi (theo chỉ số 6,4-7,0% so với khoảng 4-5%), tức xu hướng tăng về cuối phiên chiều còn lại. **[Kiểm tra]** nguyên nhân (khả dĩ: hoạt động tăng trước ATC làm z so với 30 thanh trước lệch; 13:00-13:29 thấp vì cửa sổ z của buổi chiều cần `min_periods` = 15 phút).
 - *Chưa lọc mã ít hoạt động, chưa cooldown:* mã ít hoạt động đóng góp rất ít cảnh báo (498 mã có hơn 90% bar volume = 0 chỉ tạo 151 cảnh báo cũ; nhóm 25% mã hoạt động nhất có 0,216 cảnh báo/bar). Gộp đợt giảm khoảng 40% số dòng nhưng mất thông tin đợt kéo dài bao lâu; đề xuất hiển thị theo đợt ở dashboard thay vì xóa dòng. Quyết định của chủ dự án: chưa áp dụng.
+
+### 2.2 Sàn σ cho z của spread_bps
+
+**Vấn đề (đo trên 18/11, bản sao DB):** 208 bar có |z| > 100 (cao nhất 3.132, trong khi p99 là 5,3). Tính lại cửa sổ cho thấy cả 208 bar đều nằm trong cửa sổ mà `spread_abs` chỉ có **một giá trị** (spread đúng 1 hoặc 2 bước giá không đổi); σ còn lại chỉ do giá giữa (mid) nhúc nhích, σ/μ khoảng 0,05% (ví dụ ACV 10:11: μ = 26,42 bps, σ = 0,0128, z = 2.062 cho một lần spread tăng gấp đôi). 23,3% cửa sổ có `spread_abs` không đổi; 232/411 bar vượt p99 cũ nằm trong nhóm đó. Ngược lại 3.925 bar có σ đúng bằng 0 nên **không có z**: spread đứng yên rồi nhảy không tạo cảnh báo nào (điểm mù). `spread_ticks` chưa được điền (0/68.502 dòng) nên không có số liệu theo tick.
+
+**Quyết định (chủ dự án, phương án A'):** sàn σ tương đối 10% cho `spread_bps`: `σ_eff = max(σ, 0,10 × |μ|)`, chỉ áp dụng cho spread (tham số `sigma_floor_rel` của `rolling_zscore`, mặc định 0 = quy tắc cũ cho OBI3 và volume). Với cửa sổ phẳng, ALERT (p99 = 5,3) nghĩa là spread lệch khoảng 53% so với trung bình, WATCH (p95 = 2,17) khoảng 22%. Hệ số 10% nằm ở đầu dưới của σ/μ tự nhiên (p25 = 17%) nên chỉ sàn các cửa sổ suy biến. **Điểm mù σ = 0 của spread đã được đóng** (46.034 bar có z, trước đó 42.109; bằng số bar của OBI3). Một chỉ số mà gần như mọi z bằng 0 (p95 = 0) không có ngưỡng thay vì ngưỡng 0 (`calibrate_thresholds`), tránh gắn cờ mọi bar.
+
+**Kết quả trên 18/11 (trong mẫu, ngưỡng tạm thời; bảng độ nhạy do `scripts/materialize.py` in ra):**
+
+| Sàn σ | WATCH / ALERT | số z | cảnh báo spread | mức ALERT | đợt | bar gắn cờ (mọi chỉ số) | max \|z\| |
+|---|---|---|---|---|---|---|---|
+| không sàn | 2,75 / 5,29 | 42.109 | 2.106 | 422 | 1.132 | 5.780 | 3.132 |
+| 5% | 2,19 / 5,29 | 46.034 | 2.302 | 461 | 1.148 | 6.132 | 157,2 |
+| **10% (áp dụng)** | 2,17 / 5,29 | 46.034 | 2.302 | 461 | 1.139 | 6.133 | 78,6 |
+
+Tổng cảnh báo cả ba chỉ số: 6.916 (trước sàn: 6.720); bar có ít nhất một cảnh báo 6.133 (8,95%; trước 5.780, 8,4%). Số cảnh báo tăng một phần vì có thêm 3.925 bar đo được, không vì ngưỡng nới. Số cảnh báo luôn xấp xỉ 5% và 1% số z theo cách hiệu chỉnh trong mẫu; điều đổi thật là bar nào bị gắn cờ (còn 70% cảnh báo spread cũ) và thang của z (max 78,6 nên cắt hiển thị ±99 hầu như không còn tác dụng; vẫn giữ). Chạy lại `materialize` cùng một ngày không nhân đôi dòng ở `metrics_1m` và `alerts` (đã kiểm tra: 68.502 và 6.916 dòng sau mỗi lần chạy).
+
+**Bề rộng cửa sổ thực tế:** vì cửa sổ là 30 thanh chứ không phải 30 phút, bề rộng theo thời gian của 30 thanh có trung vị 31 phút, p90 67 phút, p99 119 phút (mã thưa thanh có cửa sổ rất rộng).
+
+**Giới hạn còn lại:** sàn σ tương đối không giải quyết hết tính rời rạc của spread theo bước giá (spread chỉ nhảy theo bội của một tick; thay đổi một tick của spread hẹp luôn lớn so với μ). Hướng tốt hơn là sàn theo tick (σ_eff >= một tick quy ra bps) khi bảng bước giá được xác minh **[Kiểm tra]**. Ước lượng thử bước giá từ sổ lệnh đã thu (khoảng cách dương nhỏ nhất giữa các mức; 1.176/1.299 mã có) cho p95/p99 = 1,45 / 2,48 và chỉ giữ 31% cảnh báo cũ, nên chưa dùng.
 
 ## 3. Quy tắc nghiệp vụ
 
@@ -185,3 +205,9 @@ Mục này mô tả cách chạy cho một phiên giao dịch. Các điểm đá
 5. **Một phiên mỗi apiKey:** chỉ collector giữ token. Không chạy `scripts/smoke_test.py`, không xin token thủ công và không mở collector thứ hai khi collector đang chạy; dashboard chỉ đọc SQLite.
 6. **Dừng:** Ctrl+C, collector ghi nốt dữ liệu và `SESSION_SUMMARY` rồi thoát gọn. Collector chưa tự dừng sau giờ đóng cửa: dừng thủ công sau khi phiên kết thúc (HOSE thường 14:45). Giữ máy không ngủ trong lúc chạy.
 7. **Kiểm tra sau phiên:** đếm dòng `book_snapshot`, `trade_tick`; trong `collector_events` xem `SESSION_SUMMARY`, số `UNKNOWN_FRAME`, `PARSE_ERROR`, `SILENCE_WARNING` và các cặp `DISCONNECT`/`CONNECT`. Tính chỉ số cho CSDL thật bằng `python scripts/materialize.py [--date YYYY-MM-DD] [--db PATH] [--symbols A,B]` (mặc định hôm nay theo Asia/Ho_Chi_Minh); script in báo cáo chất lượng dữ liệu dạng bảng và có thể chạy lại nhiều lần. Với tệp ghi thô từ smoke test dùng `scripts/replay_capture.py`.
+
+## 9. Việc còn lại
+
+- **z của volume (CHƯA sửa, làm trước lần hiệu chỉnh cuối khi có 4 phiên).** Cơ chế khác với spread: chuỗi volume thưa (44% thanh có volume = 0) nên σ nhỏ vì cửa sổ gần như toàn số 0, không vì μ lớn, và một lần khớp lẻ cho z rất lớn (18/11: z_volume lớn nhất 1.270, 22 thanh có |z| > 100; z âm bị chặn dưới ở -2,36). Một sàn σ tương đối không hợp (μ cũng nhỏ). **Đề xuất:** chỉ tính z khi cửa sổ có tối thiểu N thanh có giao dịch (volume > 0), N chọn từ dữ liệu (ví dụ phân vị của số thanh có giao dịch trong cửa sổ), cửa sổ không đủ thì không có z và không có cảnh báo; liệt kê số mã/thanh bị loại trong báo cáo materialize. Chưa có số liệu hiệu chỉnh N.
+- **Sàn theo tick cho spread** khi bảng bước giá được xác minh [Kiểm tra] (mục 2.2).
+- **Ngưỡng cuối** sau 4 phiên, đánh giá ngoài mẫu trên 24-27/11 (mục 2.1).

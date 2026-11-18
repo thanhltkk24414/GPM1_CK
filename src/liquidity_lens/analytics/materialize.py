@@ -51,6 +51,7 @@ def materialize_metrics(
     min_periods: int = 15,
     watch: float = 2.0,
     alert: float = 3.0,
+    spread_sigma_floor_rel: float = config.SPREAD_SIGMA_FLOOR_REL,
 ) -> tuple[int, int]:
     """Rebuild metrics_1m and alerts for one trading day from the raw tables.
 
@@ -88,7 +89,7 @@ def materialize_metrics(
     bars: list[MinuteBar] = to_minute_bars(
         books, trades, refs=refs, tick_for=tick_for, symbol_board=mapping or None
     )
-    scores = score_bars(bars, window=window, min_periods=min_periods)
+    scores = score_bars(bars, window=window, min_periods=min_periods, sigma_floor_rel={"spread_bps": spread_sigma_floor_rel})
 
     seen: dict[tuple, deque] = defaultdict(lambda: deque(maxlen=window))
     metric_rows, alert_rows = [], []

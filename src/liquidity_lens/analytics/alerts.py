@@ -12,12 +12,18 @@ METRICS = ("obi3", "spread_bps", "volume")
 
 
 def score_bars(
-    bars: Sequence[MinuteBar], window: int = 30, min_periods: int = 15
+    bars: Sequence[MinuteBar],
+    window: int = 30,
+    min_periods: int = 15,
+    sigma_floor_rel: Mapping[str, float] | None = None,
 ) -> list[dict[str, float | None]]:
-    """Rolling z-score per metric. Groups: (symbol, date, AM/PM), so history never crosses lunch or days."""
+    """Rolling z-score per metric over the last `window` BARS (not minutes: a minute with no bar is skipped).
+    Groups: (symbol, date, AM/PM), so history never crosses lunch or days. `sigma_floor_rel` maps a metric to its relative
+    sigma floor (see finance.zscore.rolling_zscore); metrics not named keep the original rule."""
+    floors = sigma_floor_rel or {}
     groups = [(b.symbol, b.minute.date(), "AM" if b.minute.hour < 12 else "PM") for b in bars]
     per_metric = {
-        m: rolling_zscore([getattr(b, m) for b in bars], window, min_periods, groups) for m in METRICS
+        m: rolling_zscore([getattr(b, m) for b in bars], window, min_periods, groups, floors.get(m, 0.0)) for m in METRICS
     }
     return [{m: per_metric[m][i] for m in METRICS} for i in range(len(bars))]
 

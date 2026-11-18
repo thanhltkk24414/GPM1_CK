@@ -14,7 +14,9 @@ from datetime import date, datetime
 from pathlib import Path
 
 from liquidity_lens import config
-from liquidity_lens.analytics.calibration import alert_rates, calibrate_thresholds, format_thresholds, rebuild_alerts
+from liquidity_lens.analytics.calibration import (
+    alert_rates, calibrate_thresholds, format_sensitivity, format_thresholds, rebuild_alerts, spread_sensitivity,
+)
 from liquidity_lens.analytics.materialize import materialize_metrics
 from liquidity_lens.data.report import data_quality_report, format_report
 from liquidity_lens.data.store import init_db
@@ -29,6 +31,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--symbols", help="comma-separated symbols to materialize (default: all)")
     ap.add_argument("--window", type=int, default=30, help="z-score window in minutes")
     ap.add_argument("--min-periods", type=int, default=15, help="minimum prior observations for a z-score")
+    ap.add_argument("--spread-floor", type=float, default=config.SPREAD_SIGMA_FLOOR_REL,
+                    help="relative sigma floor of the spread_bps z-score (default: config.SPREAD_SIGMA_FLOOR_REL; 0 = off)")
     ap.add_argument("--calibration-dates", help="comma-separated YYYY-MM-DD sessions the alert thresholds are calibrated "
                     "on (default: config.CALIBRATION_DATES)")
     args = ap.parse_args(argv)
@@ -37,6 +41,9 @@ def main(argv: list[str] | None = None) -> int:
         day = date.fromisoformat(args.date) if args.date else datetime.now(config.TZ).date()
     except ValueError:
         print(f"ERROR: --date must be YYYY-MM-DD, got {args.date!r}", file=sys.stderr)
+        return 2
+    if args.spread_floor < 0:
+        print(f"ERROR: --spread-floor must be >= 0, got {args.spread_floor}", file=sys.stderr)
         return 2
     try:
         calib_dates = [date.fromisoformat(d.strip()).isoformat() for d in args.calibration_dates.split(",") if d.strip()]             if args.calibration_dates else list(config.CALIBRATION_DATES)
@@ -50,7 +57,8 @@ def main(argv: list[str] | None = None) -> int:
 
     conn = init_db(args.db)
     try:
-        bars, alerts = materialize_metrics(conn, day, symbols=symbols, window=args.window, min_periods=args.min_periods)
+        bars, alerts = materialize_metrics(conn, day, symbols=symbols, window=args.window, min_periods=args.min_periods,
+                                       spread_sigma_floor_rel=args.spread_floor)
         report = data_quality_report(conn, day, window=args.window, min_periods=args.min_periods)
         # materialize_metrics wrote the alerts with the FIXED thresholds 2.0 / 3.0 (its defaults). Replace them with
         # per-metric percentile thresholds from the calibration sessions when those have z-scores.
@@ -59,6 +67,10 @@ def main(argv: list[str] | None = None) -> int:
             alerts = rebuild_alerts(conn, day, thresholds, symbols=symbols)
             threshold_text = format_thresholds(
                 thresholds, alert_rates(conn, sorted(set(calib_dates) | {day.isoformat()}), thresholds))
+            floors = sorted({0.0, 0.05, 0.10, args.spread_floor})
+            threshold_text += "\n\n" + format_sensitivity(
+                spread_sensitivity(conn, calib_dates, [day.isoformat()], floors, args.window, args.min_periods),
+                day.isoformat(), args.spread_floor)
         else:
             threshold_text = ("Alert thresholds: FIXED watch 2.0 / alert 3.0 (not calibrated: calibration sessions "
                               f"{', '.join(calib_dates) or '(none)'} have no z-scores in metrics_1m, chưa có z-score). "
