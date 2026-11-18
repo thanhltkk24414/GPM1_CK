@@ -102,7 +102,7 @@ METRIC_NOTES = {
     "obi3": "OBI3: mất cân bằng khối lượng 3 mức giá tốt nhất mỗi phía, trong [-1, 1]. Cảnh báo cho cả hai chiều (|z| lớn).",
     "spread_bps": "spread_bps: chênh lệch giá mua tốt nhất và bán tốt nhất, tính theo điểm cơ bản của giá giữa. "
                   "Cảnh báo cho cả hai chiều; trên dữ liệu 18/11 chủ yếu là spread nới rộng.",
-    "volume": "volume: khối lượng khớp liên tục trong phút. Cảnh báo volume là volume tăng bất thường so với 30 phút "
+    "volume": "volume: khối lượng khớp liên tục trong phút. Cảnh báo volume là volume tăng bất thường so với 30 thanh "
               "gần nhất của chính mã đó (volume thấp bất thường không xảy ra với ngưỡng hiện tại).",
 }
 
@@ -134,8 +134,9 @@ của chính sàn đó). Không lấy trung bình, không điền tiếp: phút 
 - `volume` = tổng khối lượng khớp trong phút từ các lần khớp (mỗi bản tin trade là một lần khớp, không phải một lệnh đặt:
   [Kiểm tra]); khớp mở cửa HOSE (ATO) bị loại, khớp định kỳ ATO/ATC chưa nằm trong chỉ số nào.
 
-**Z-score và cảnh báo.** `z = (x − μ) / σ` với μ, σ của tối đa 30 phút trước đó (tối thiểu 15 quan sát) của cùng mã, cùng
-ngày, cùng buổi sáng hoặc chiều; σ = 0 thì không tính. Cảnh báo WATCH khi |z| đạt p95 và ALERT khi đạt p99 của phân phối |z|
+**Z-score và cảnh báo.** `z = (x − μ) / σ` với μ, σ của tối đa 30 thanh (phút có thanh) trước đó (tối thiểu 15 quan sát) của cùng mã, cùng
+ngày, cùng buổi sáng hoặc chiều (bề rộng thực tế của 30 thanh: trung vị 31 phút, p90 67 phút, p99 119 phút). Riêng
+spread_bps, σ được đặt sàn ở 10% của |μ| để cửa sổ phẳng không cho z cực lớn; với OBI3 và volume σ = 0 thì không tính. Cảnh báo WATCH khi |z| đạt p95 và ALERT khi đạt p99 của phân phối |z|
 của từng chỉ số. Cảnh báo liên tiếp của cùng mã và chỉ số cách nhau tối đa 5 phút được gộp thành một đợt khi hiển thị.
 
 **Giới hạn đã biết.**

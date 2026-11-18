@@ -205,3 +205,11 @@ def test_methods_text_mentions_formulas_and_limits():
     text = v.METHODS_MARKDOWN
     for needle in ("spread_bps", "OBI", "3 mức", "p95", "p99", "Asia/Ho_Chi_Minh", "[Kiểm tra]"):
         assert needle in text, needle
+
+
+def test_window_is_described_in_bars_not_minutes_and_the_spread_floor_is_mentioned():
+    texts = [v.METHODS_MARKDOWN, *v.METRIC_NOTES.values()]
+    assert not any("30 phút" in t for t in texts)
+    assert "30 thanh" in v.METHODS_MARKDOWN and "31 phút" in v.METHODS_MARKDOWN
+    assert "sàn" in v.METHODS_MARKDOWN and "10%" in v.METHODS_MARKDOWN
+    assert "30 thanh" in v.METRIC_NOTES["volume"]

@@ -576,7 +576,7 @@ function Drawer({ s, onClose }: { s: Sym; onClose: () => void }) {
             {s.book.length === 0 && <p className="text-[12px] text-[color:var(--muted)]">Chưa có snapshot sổ lệnh.</p>}
           </div>
         </div>
-        <p className="mt-6 rounded-2xl p-3 text-[11.5px] leading-relaxed text-[color:var(--muted)]" style={{ background: "var(--chip)" }}>{s.nAlerts} cảnh báo ({s.nEpisodes} đợt, {s.nAlertSev} mức ALERT) với ngưỡng tạm thời, hiệu chỉnh trong mẫu. Là bất thường thống kê so với 30 phút gần nhất của chính mã này, không dự báo giá và không phải khuyến nghị.</p>
+        <p className="mt-6 rounded-2xl p-3 text-[11.5px] leading-relaxed text-[color:var(--muted)]" style={{ background: "var(--chip)" }}>{s.nAlerts} cảnh báo ({s.nEpisodes} đợt, {s.nAlertSev} mức ALERT) với ngưỡng tạm thời, hiệu chỉnh trong mẫu. Là bất thường thống kê so với 30 thanh gần nhất của chính mã này, không dự báo giá và không phải khuyến nghị.</p>
       </motion.aside>
     </>
   );
@@ -596,7 +596,7 @@ function Methods({ onClose }: { onClose: () => void }) {
         <div className="space-y-3 text-[13px] leading-relaxed">
           <p><b>Nguồn.</b> SSI FastConnect Data qua WebSocket, lưu SQLite; dashboard chỉ đọc, không gọi mạng. Sổ lệnh chỉ có 3 mức giá tốt nhất mỗi phía.</p>
           <p><b>Chỉ số.</b> spread_bps = (ask1 − bid1) / mid × 10.000. OBI3 = (ΣV_bid − ΣV_ask) / (ΣV_bid + ΣV_ask) trên 3 mức. Thanh phút lấy snapshot dùng được cuối phút trong phiên khớp liên tục.</p>
-          <p><b>Cảnh báo.</b> z = (x − μ) / σ trên tối đa 30 phút trước đó (tối thiểu 15). WATCH khi |z| đạt p95 và ALERT khi đạt p99 của từng chỉ số. {DATA.provisional ? "Ngưỡng tạm thời, hiệu chỉnh trong mẫu (một phiên)." : ""}</p>
+          <p><b>Cảnh báo.</b> z = (x − μ) / σ trên tối đa 30 thanh trước đó (tối thiểu 15; spread_bps có sàn σ 10% của |μ|). WATCH khi |z| đạt p95 và ALERT khi đạt p99 của từng chỉ số. {DATA.provisional ? "Ngưỡng tạm thời, hiệu chỉnh trong mẫu (một phiên)." : ""}</p>
           <table className="w-full text-left text-[12px] tabular-nums"><thead><tr className="text-[color:var(--muted)]"><th className="py-1">Chỉ số</th><th>WATCH</th><th>ALERT</th></tr></thead><tbody>{DATA.thresholds.map((t) => <tr key={t.metric}><td className="py-0.5">{t.metric}</td><td>{fmt1(t.watch)}</td><td>{fmt1(t.alert)}</td></tr>)}</tbody></table>
           <p><b>Giới hạn.</b> Một phiên dữ liệu; chưa đối chiếu khối lượng với securitiesSummary; cờ phiên UPCOM đến trễ khoảng 1 giây; ý nghĩa trường si [Kiểm tra]; cảnh báo tăng về cuối phiên chiều chưa rõ nguyên nhân [Kiểm tra]. Đây là bản thiết kế tĩnh trên dữ liệu thu thật 18/11, không phải dữ liệu trực tiếp.</p>
         </div>

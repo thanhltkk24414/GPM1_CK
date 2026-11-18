@@ -239,7 +239,7 @@ def page_alerts(path: str, day: date, board: str, symbol: str | None) -> None:
             "minute": "Phút", "symbol": "Mã", "board": "Sàn", "metric": "Chỉ số", "value": "Giá trị", "z": "z",
             "severity": "Mức", "message": "Mô tả"})
     st.dataframe(shown, width="stretch", hide_index=True)
-    st.caption("Cảnh báo là bất thường thống kê so với 30 phút gần nhất của chính mã đó; bảng alerts gốc không đổi, "
+    st.caption("Cảnh báo là bất thường thống kê so với 30 thanh gần nhất của chính mã đó; bảng alerts gốc không đổi, "
                "chế độ 'Theo đợt' chỉ gộp khi hiển thị.")
 
 
