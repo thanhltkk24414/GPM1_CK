@@ -4,8 +4,12 @@ The dashboard only reads SQLite through app/queries.py: it never authenticates a
 """
 from __future__ import annotations
 
+import html
+import math
+import re
 from dataclasses import dataclass
 from datetime import datetime, time
+from typing import Mapping, Sequence
 
 import pandas as pd
 
@@ -146,3 +150,172 @@ của từng chỉ số. Cảnh báo liên tiếp của cùng mã và chỉ số
 - Tỷ lệ cảnh báo cuối phiên chiều (14:00-14:29) cao hơn giữa buổi, chưa rõ nguyên nhân: [Kiểm tra].
 - Mã không có trong bảng `symbol_board` không có cờ phiên và không có thanh phút.
 """
+
+
+# ------------------------------------------------------------------------------------------------ quick filters
+BOARD_FILTERS = ("Tất cả",) + config.BOARDS
+PRESET_LABELS = {
+    "all": "Tất cả",
+    "tight": "Spread chặt (< 15 bps)",
+    "deep": "Độ sâu 3 mức lớn (25% trên)",
+    "volup": "Có volume tăng bất thường",
+    "bars": "Nhiều thanh phút (>= 100)",
+}
+TIGHT_SPREAD_BPS = 15.0
+DEEP_QUANTILE = 0.75
+MIN_BARS = 100
+
+
+def board_arg(label: str | None) -> str | None:
+    """Board filter label -> query argument (None = all boards)."""
+    return None if label in (None, "Tất cả") else label
+
+
+def apply_preset(ranking: pd.DataFrame, preset: str, volume_alert_symbols: "set[str]") -> pd.DataFrame:
+    """Quick filter of the ranking table. An unknown preset or an empty table is returned unchanged."""
+    if ranking.empty or preset == "all" or preset not in PRESET_LABELS:
+        return ranking
+    if preset == "tight":
+        return ranking[ranking["spread_bps_median"] < TIGHT_SPREAD_BPS]
+    if preset == "deep":
+        depth = ranking["depth_bid3_median"].fillna(0) + ranking["depth_ask3_median"].fillna(0)
+        return ranking[depth >= depth.quantile(DEEP_QUANTILE)]
+    if preset == "volup":
+        return ranking[ranking["symbol"].isin(volume_alert_symbols)]
+    return ranking[ranking["n_bars"] >= MIN_BARS]
+
+
+def scale_max(values: pd.Series, q: float = 0.95) -> float:
+    """Upper end of a progress-bar column: the q-quantile, so one extreme value does not flatten every other bar."""
+    v = values.dropna()
+    if v.empty or float(v.max()) <= 0:
+        return 1.0
+    top = float(v.quantile(q))
+    return top if top > 0 else float(v.max())
+
+
+_SYMBOL_PARAM = re.compile(r"^[A-Z0-9]{2,10}$")
+
+
+def parse_symbol_param(value: object, known: Sequence[str]) -> str | None:
+    """`?ma=FPT` from the address bar: an upper-cased symbol that exists in the data, else None (nothing is guessed)."""
+    if not isinstance(value, str):
+        return None
+    sym = value.strip().upper()
+    return sym if _SYMBOL_PARAM.match(sym) and sym in set(known) else None
+
+
+# ------------------------------------------------------------------------------------------------ KPI cards and flash
+@dataclass(frozen=True)
+class KpiCard:
+    key: str
+    label: str
+    value: float | None      # numeric value used to decide the flash (None: not a number)
+    text: str                # what is shown
+    sub: str = ""
+
+
+def _vi_int(n: float) -> str:
+    return f"{int(round(n)):,}".replace(",", ".")
+
+
+def _vi_1(x: float) -> str:
+    return f"{x:,.1f}".replace(",", "#").replace(".", ",").replace("#", ".")
+
+
+def flash_class(previous: float | None, current: float | None) -> str:
+    """CSS class when a value changed since the previous step; nothing on the first render or for non-numbers."""
+    for x in (previous, current):
+        if x is None or (isinstance(x, float) and math.isnan(x)):
+            return ""
+    if current > previous:
+        return "ll-flash-up"
+    if current < previous:
+        return "ll-flash-down"
+    return ""
+
+
+def kpi_cards_html(cards: Sequence[KpiCard], previous: Mapping[str, float | None], tick: int = 0, fade: bool = True) -> str:
+    """KPI cards as HTML for st.markdown(unsafe_allow_html=True). Every text is escaped. A card gets a flash class only when its
+    value differs from `previous[key]`; `tick` alternates a second class so the animation restarts on consecutive changes.
+    fade=False drops the fade-in (used while a replay re-renders the cards every second)."""
+    parts = ['<div class="ll-grid">']
+    for c in cards:
+        flash = flash_class(previous.get(c.key), c.value)
+        cls = "ll-kpi" + ("" if fade else " ll-nofade") + (f" {flash}" + (" ll-alt" if tick % 2 else "") if flash else "")
+        parts.append(
+            f'<div class="{cls}"><div class="ll-label">{html.escape(c.label)}</div>'
+            f'<div class="ll-value">{html.escape(c.text)}</div><div class="ll-sub">{html.escape(c.sub)}</div></div>'
+        )
+    parts.append("</div>")
+    return "".join(parts)
+
+
+def ranking_kpis(summary: dict, n_alerts: int) -> list[KpiCard]:
+    """Aggregate KPI cards of the ranking page (>= 3 indicators)."""
+    spread, volume = summary["median_spread_bps"], summary["total_volume"]
+    return [
+        KpiCard("symbols", "Số mã có dữ liệu", float(summary["n_symbols"]), _vi_int(summary["n_symbols"]), "mã có thanh phút"),
+        KpiCard("spread", "Spread trung vị", spread, "n/a" if spread is None else _vi_1(spread), "bps, trung vị các mã"),
+        KpiCard("volume", "Khối lượng khớp liên tục", None if volume is None else float(volume),
+                "n/a" if volume is None else _vi_int(volume), "cổ phiếu"),
+        KpiCard("alerts", "Cảnh báo thống kê", float(n_alerts), _vi_int(n_alerts), "ngưỡng tạm thời"),
+        KpiCard("tightest", "Spread chặt nhất", None, summary["tightest_symbol"] or "n/a", "mã xếp hạng 1"),
+    ]
+
+
+# ------------------------------------------------------------------------------------------------ session replay
+def replay_kpis(timeline: pd.DataFrame, index: int) -> dict | None:
+    """Figures of the replay at minute row `index` (clamped): cumulative volume and alerts up to it, bars and median spread of
+    that minute. None when the timeline is empty."""
+    if timeline.empty:
+        return None
+    i = max(0, min(index, len(timeline) - 1))
+    upto = timeline.iloc[: i + 1]
+    row = timeline.iloc[i]
+    spread = row["spread_median"]
+    return {
+        "minute": row["minute"], "symbols": int(row["n_bars"]), "volume": int(upto["volume"].sum()),
+        "alerts": int(upto["n_alerts"].sum()), "spread": None if pd.isna(spread) else float(spread),
+    }
+
+
+def replay_cards(timeline: pd.DataFrame, index: int) -> list[KpiCard]:
+    k = replay_kpis(timeline, index)
+    if k is None:
+        return []
+    return [
+        KpiCard("clock", "Giờ phát lại", float(index), k["minute"].strftime("%H:%M"), "giờ Việt Nam"),
+        KpiCard("symbols", "Mã có thanh phút", float(k["symbols"]), _vi_int(k["symbols"]), "trong phút này"),
+        KpiCard("spread", "Spread trung vị", k["spread"], "n/a" if k["spread"] is None else _vi_1(k["spread"]), "bps, phút này"),
+        KpiCard("volume", "Khối lượng tích lũy", float(k["volume"]), _vi_int(k["volume"]), "cổ phiếu, từ đầu phiên"),
+        KpiCard("alerts", "Cảnh báo tích lũy", float(k["alerts"]), _vi_int(k["alerts"]), "ngưỡng tạm thời"),
+    ]
+
+
+def replay_next(index: int, step: int, n: int) -> int:
+    """Next replay position, clamped to the last row (0 for an empty timeline)."""
+    return 0 if n <= 0 else min(index + step, n - 1)
+
+
+def replay_finished(index: int, n: int) -> bool:
+    return n > 0 and index >= n - 1
+
+
+def alert_kpis(summary: dict) -> list[KpiCard]:
+    """KPI cards of the alerts page (they flash when a filter changes the count)."""
+    return [
+        KpiCard("alerts", "Số cảnh báo", float(summary["n_alerts"]), _vi_int(summary["n_alerts"]), "ngưỡng tạm thời"),
+        KpiCard("episodes", "Số đợt (gộp <= 5 phút)", float(summary["n_episodes"]), _vi_int(summary["n_episodes"]), "cùng mã, cùng chỉ số"),
+        KpiCard("severe", "Cảnh báo mức ALERT", float(summary["n_alert_severity"]), _vi_int(summary["n_alert_severity"]), "|z| đạt p99"),
+        KpiCard("symbols", "Số mã có cảnh báo", float(summary["n_symbols"]), _vi_int(summary["n_symbols"]), "mã"),
+    ]
+
+
+def fill_gaps(series: pd.DataFrame) -> pd.DataFrame:
+    """Add an empty row for every missing minute between the first and the last bar, so a line chart breaks there instead of
+    drawing a straight line across minutes (or the lunch break) that have no bar. Values of added rows are NaN, not 0."""
+    if series.empty or "minute" not in series:
+        return series
+    full = series.set_index("minute").sort_index().asfreq("1min")
+    return full.reset_index()

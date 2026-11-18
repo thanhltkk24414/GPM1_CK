@@ -41,6 +41,10 @@ def _text(at: AppTest) -> str:
     return "\n".join(parts)
 
 
+def _cards(at: AppTest) -> int:
+    return sum(m.value.count('class="ll-kpi') for m in at.markdown)
+
+
 def test_ranking_page_renders_with_required_content(sample_path):
     at = _app(sample_path)
     assert not at.exception
@@ -48,11 +52,54 @@ def test_ranking_page_renders_with_required_content(sample_path):
     assert "Liquidity Lens" in [t.value for t in at.title]
     assert "Mục tiêu" in text and "Đối tượng" in text
     assert "Kết nối dữ liệu" in text
-    labels = [m.label for m in at.metric]
-    assert "Dữ liệu cập nhật gần nhất" in labels and len([m for m in labels if m != "Dữ liệu cập nhật gần nhất"]) >= 3
+    assert "Dữ liệu cập nhật gần nhất" in [m.label for m in at.metric]
+    assert _cards(at) >= 3                                       # aggregate KPI cards (HTML)
     assert len(at.get("plotly_chart")) >= 2
-    assert len(at.sidebar.selectbox) >= 3            # day, board, symbol
+    assert len(at.get("button_group")) == 2                      # board segmented control and quick-filter pills
+    assert len(at.dataframe) == 1 and "st.dataframe vẽ bằng canvas" in text
     assert "không phải khuyến nghị đầu tư" in text
+
+
+def test_board_filter_limits_the_table(sample_path):
+    at = _app(sample_path)
+    assert set(at.dataframe[0].value["symbol"]) == {"AAA", "HHH", "UUU"}
+    at.get("button_group")[0].set_value("HNX").run()
+    assert not at.exception and set(at.dataframe[0].value["symbol"]) == {"HHH"}
+
+
+def test_quick_filter_with_no_match_says_so(sample_path):
+    at = _app(sample_path)
+    at.get("button_group")[1].set_value("tight").run()           # spread < 15 bps: the sample spreads are about 48 bps
+    assert not at.exception and len(at.dataframe) == 0
+    assert any("Không có mã nào khớp bộ lọc nhanh" in e.value for e in at.info)
+
+
+def test_deep_link_opens_the_symbol_dialog(sample_path):
+    config.DB_PATH = Path(sample_path)
+    at = AppTest.from_file(SCRIPT, default_timeout=60)
+    at.query_params["ma"] = "hhh"                                # lower case is accepted and normalised
+    at.run()
+    assert not at.exception
+    assert len(at.get("plotly_chart")) >= 4                      # 2 on the ranking page + the dialog's series and book
+    assert at.session_state["_deep_link_opened"] == ("2026-11-18", "HHH")
+
+
+def test_unknown_symbol_in_the_address_is_ignored(sample_path):
+    config.DB_PATH = Path(sample_path)
+    at = AppTest.from_file(SCRIPT, default_timeout=60)
+    at.query_params["ma"] = "ZZZ"
+    at.run()
+    assert not at.exception and len(at.get("plotly_chart")) == 2 and "_deep_link_opened" not in at.session_state
+
+
+def test_session_replay_shows_replay_cards_when_switched_on(sample_path):
+    at = _app(sample_path)
+    assert not any("Giờ phát lại" in m.value for m in at.markdown)
+    at.toggle[0].set_value(True).run()
+    assert not at.exception
+    assert any("Giờ phát lại" in m.value and "Khối lượng tích lũy" in m.value for m in at.markdown)
+    at.toggle[0].set_value(False).run()
+    assert not any("Giờ phát lại" in m.value for m in at.markdown)
 
 
 def test_symbol_page_renders(sample_path):
@@ -71,6 +118,7 @@ def test_alerts_page_renders_episodes_and_provisional_label(sample_path):
     assert "ngưỡng tạm thời, hiệu chỉnh trong mẫu" in text
     assert "volume tăng bất thường" in text
     assert len(at.dataframe) >= 2                     # thresholds + episodes
+    assert _cards(at) >= 3                            # alert KPI cards
     at.radio[0].set_value("Từng cảnh báo").run()
     assert not at.exception
 

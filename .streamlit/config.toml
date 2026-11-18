@@ -1,0 +1,12 @@
+# Liquidity Lens, Streamlit settings (read when `streamlit run` is started from the project root).
+# primaryColor #0E8F7E: contrast 4.0:1 on white and 4.7:1 on the default dark background #0E1117 (WCAG 1.4.11 asks 3:1 for UI components);
+# a white label on a primary button is 4.0:1, a little under 4.5:1 for small text, so labels stay bold.
+[theme]
+primaryColor = "#0E8F7E"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

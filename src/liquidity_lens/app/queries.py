@@ -57,6 +57,9 @@ _SPEC_THRESHOLDS = {
     "metric": "str", "watch": "float", "alert": "float", "n_obs": "int", "n_sessions": "int", "provisional": "bool",
     "calibration_dates": "str",
 }
+_SPEC_TRENDS = {"symbol": "str", "spread_trend": "obj", "volume_trend": "obj"}
+_SPEC_TIMELINE = {"minute": "ts", "n_bars": "int", "volume": "int", "spread_median": "float", "n_alerts": "int"}
+TREND_BLOCKS = 12            # 09:00 to 15:00 in 30-minute blocks
 _SPEC_STATUS = {
     "last_received_at": "ts", "age_seconds": "float", "frames_recent": "int", "window_minutes": "int",
     "frames_total": "int", "last_event": "str", "last_event_at": "ts",
@@ -69,6 +72,8 @@ BOOK_COLUMNS = list(_SPEC_BOOK)
 ALERT_COLUMNS = list(_SPEC_ALERTS)
 EPISODE_COLUMNS = list(_SPEC_EPISODES)
 THRESHOLD_COLUMNS = list(_SPEC_THRESHOLDS)
+TREND_COLUMNS = list(_SPEC_TRENDS)
+TIMELINE_COLUMNS = list(_SPEC_TIMELINE)
 STATUS_COLUMNS = list(_SPEC_STATUS)
 
 
@@ -122,6 +127,8 @@ def _frame(data: dict[str, Sequence[Any]], spec: dict[str, str]) -> pd.DataFrame
             s = pd.Series(vals, dtype="float64")
         elif kind == "int":
             s = pd.Series(vals, dtype="int64")
+        elif kind == "obj":
+            s = pd.Series(vals, dtype="object")
         elif kind == "bool":
             s = pd.Series(vals, dtype="bool")
         elif kind == "Int":
@@ -367,6 +374,68 @@ def alert_thresholds(conn: sqlite3.Connection, dates: Sequence[str] | None = Non
         "n_sessions": [len(t.dates)] * len(t.by_metric), "provisional": [t.provisional] * len(t.by_metric),
         "calibration_dates": [",".join(t.dates)] * len(t.by_metric),
     }, _SPEC_THRESHOLDS)
+
+
+def _block_of(minute_iso: str) -> int:
+    t = datetime.fromisoformat(minute_iso).astimezone(config.TZ)
+    return (t.hour * 60 + t.minute - 9 * 60) // 30
+
+
+def liquidity_trends(conn: sqlite3.Connection, day: date, board: str | None = None) -> pd.DataFrame:
+    """Per symbol with bars on `day`, two small series for the ranking table (30-minute blocks, 09:00 to 15:00).
+
+    spread_trend: median spread_bps of each block that has bars (blocks without bars are left out, not filled);
+    volume_trend: TREND_BLOCKS values, the continuous-trading volume of each block (0.0 where there is none).
+    Both are lists, for line-chart and bar-chart columns. Empty (typed) when there is no data."""
+    rows = _rows(conn, "SELECT symbol, minute, spread_bps, volume FROM metrics_1m WHERE minute LIKE ?", (_day_prefix(day),))
+    if not rows:
+        return _empty(_SPEC_TRENDS)
+    mapping = _board_map(conn)
+    df = pd.DataFrame([tuple(r) for r in rows], columns=["symbol", "minute", "spread_bps", "volume"])
+    if board is not None:
+        df = df[[_board_of(mapping, sym) == board for sym in df["symbol"]]]
+    if df.empty:
+        return _empty(_SPEC_TRENDS)
+    df["block"] = [_block_of(m) for m in df["minute"]]
+    out = []
+    for sym, g in df.groupby("symbol", sort=True):
+        spread = g.groupby("block")["spread_bps"].median().dropna().sort_index()
+        vol = [0.0] * TREND_BLOCKS
+        for b, v in g.groupby("block")["volume"].sum().items():
+            if 0 <= b < TREND_BLOCKS:
+                vol[int(b)] = float(v)
+        out.append((sym, [float(x) for x in spread.tolist()], vol))
+    return _frame({"symbol": [o[0] for o in out], "spread_trend": [o[1] for o in out], "volume_trend": [o[2] for o in out]},
+                  _SPEC_TRENDS)
+
+
+def market_timeline(conn: sqlite3.Connection, day: date, board: str | None = None) -> pd.DataFrame:
+    """One row per minute of `day` with bars (or alerts), for the session replay and the KPI cards.
+
+    Columns: minute, n_bars (symbols with a bar), volume (continuous-trading volume of that minute, all symbols),
+    spread_median (median spread_bps of that minute's bars), n_alerts (alerts of that minute, all metrics).
+    Cumulative figures are the caller's job (cumsum). Empty (typed) when there is no data."""
+    mapping = _board_map(conn)
+    bars = _rows(conn, "SELECT symbol, minute, spread_bps, volume FROM metrics_1m WHERE minute LIKE ?", (_day_prefix(day),))
+    alerts = _rows(conn, "SELECT symbol, minute FROM alerts WHERE minute LIKE ?", (_day_prefix(day),))
+    if not bars and not alerts:
+        return _empty(_SPEC_TIMELINE)
+
+    def keep(sym: str) -> bool:
+        return board is None or _board_of(mapping, sym) == board
+
+    b = pd.DataFrame([tuple(r) for r in bars if keep(r["symbol"])], columns=["symbol", "minute", "spread_bps", "volume"])
+    a = pd.DataFrame([tuple(r) for r in alerts if keep(r["symbol"])], columns=["symbol", "minute"])
+    if b.empty and a.empty:
+        return _empty(_SPEC_TIMELINE)
+    g = b.groupby("minute").agg(n_bars=("symbol", "size"), volume=("volume", "sum"), spread_median=("spread_bps", "median"))
+    n_alerts = a.groupby("minute").size().rename("n_alerts")
+    out = g.join(n_alerts, how="outer").fillna({"n_bars": 0, "volume": 0, "n_alerts": 0}).sort_index().reset_index()
+    return _frame({
+        "minute": out["minute"].tolist(), "n_bars": out["n_bars"].astype(int).tolist(),
+        "volume": out["volume"].astype(int).tolist(), "spread_median": out["spread_median"].astype(float).tolist(),
+        "n_alerts": out["n_alerts"].astype(int).tolist(),
+    }, _SPEC_TIMELINE)
 
 
 # ------------------------------------------------------------------------------------------ (e) status
