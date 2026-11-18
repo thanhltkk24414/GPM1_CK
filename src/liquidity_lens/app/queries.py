@@ -22,6 +22,7 @@ from typing import Any, Sequence
 import pandas as pd
 
 from liquidity_lens import config
+from liquidity_lens.analytics.calibration import calibrate_thresholds
 from liquidity_lens.analytics.materialize import effective_flag
 from liquidity_lens.analytics.sessions import BoardFlagTimeline
 from liquidity_lens.data.symbol_board import load_symbol_board
@@ -48,6 +49,14 @@ _SPEC_ALERTS = {
     "minute": "ts", "symbol": "str", "board": "str", "metric": "str", "value": "float", "z": "float",
     "severity": "str", "message": "str",
 }
+_SPEC_EPISODES = {
+    "symbol": "str", "board": "str", "metric": "str", "start": "ts", "end": "ts", "n_alerts": "int",
+    "duration_minutes": "int", "peak_z": "float", "peak_severity": "str",
+}
+_SPEC_THRESHOLDS = {
+    "metric": "str", "watch": "float", "alert": "float", "n_obs": "int", "n_sessions": "int", "provisional": "bool",
+    "calibration_dates": "str",
+}
 _SPEC_STATUS = {
     "last_received_at": "ts", "age_seconds": "float", "frames_recent": "int", "window_minutes": "int",
     "frames_total": "int", "last_event": "str", "last_event_at": "ts",
@@ -58,6 +67,8 @@ RANKING_COLUMNS = list(_SPEC_RANKING)
 SERIES_COLUMNS = list(_SPEC_SERIES)
 BOOK_COLUMNS = list(_SPEC_BOOK)
 ALERT_COLUMNS = list(_SPEC_ALERTS)
+EPISODE_COLUMNS = list(_SPEC_EPISODES)
+THRESHOLD_COLUMNS = list(_SPEC_THRESHOLDS)
 STATUS_COLUMNS = list(_SPEC_STATUS)
 
 
@@ -111,6 +122,8 @@ def _frame(data: dict[str, Sequence[Any]], spec: dict[str, str]) -> pd.DataFrame
             s = pd.Series(vals, dtype="float64")
         elif kind == "int":
             s = pd.Series(vals, dtype="int64")
+        elif kind == "bool":
+            s = pd.Series(vals, dtype="bool")
         elif kind == "Int":
             s = pd.Series(vals, dtype="Int64")
         else:  # str, date
@@ -297,6 +310,63 @@ def alerts_list(
     if board is not None:
         df = df[df["board"] == board]
     return _from_df(df, _SPEC_ALERTS)
+
+
+def alert_episodes(
+    conn: sqlite3.Connection,
+    day: date | None = None,
+    board: str | None = None,
+    symbol: str | None = None,
+    metric: str | None = None,
+    gap_minutes: int = 5,
+) -> pd.DataFrame:
+    """Alerts merged into episodes: alerts of the same symbol and metric at most `gap_minutes` apart are one episode
+    (same rule as analytics.calibration.count_episodes). The alerts table is not changed.
+
+    Columns: symbol, board, metric, start, end, n_alerts, duration_minutes (end - start), peak_z (signed z of the
+    alert with the largest |z|), peak_severity (ALERT if any alert of the episode is ALERT, else WATCH).
+    Order: start, symbol, metric. A volume episode means volume rose unusually (volume z-scores are never very negative).
+    """
+    a = alerts_list(conn, day=day, board=board, symbol=symbol, metric=metric)
+    if a.empty:
+        return _empty(_SPEC_EPISODES)
+    a = a.sort_values(["symbol", "metric", "minute"]).reset_index(drop=True)
+    gap = a.groupby(["symbol", "metric"])["minute"].diff()
+    a["episode"] = ((gap.isna()) | (gap > pd.Timedelta(minutes=gap_minutes))).cumsum()
+    rows = []
+    for _, g in a.groupby("episode", sort=False):
+        peak = g.loc[g["z"].abs().idxmax()]
+        start, end = g["minute"].min(), g["minute"].max()
+        rows.append({
+            "symbol": g["symbol"].iloc[0], "board": g["board"].iloc[0], "metric": g["metric"].iloc[0],
+            "start": start, "end": end, "n_alerts": len(g), "duration_minutes": int((end - start).total_seconds() // 60),
+            "peak_z": float(peak["z"]), "peak_severity": "ALERT" if (g["severity"] == "ALERT").any() else "WATCH",
+        })
+    out = pd.DataFrame(rows).sort_values(["start", "symbol", "metric"]).reset_index(drop=True)
+    return _from_df(out, _SPEC_EPISODES)
+
+
+def alert_thresholds(conn: sqlite3.Connection, dates: Sequence[str] | None = None) -> pd.DataFrame:
+    """Per-metric alert thresholds (percentiles of |z|) computed from the calibration sessions, read-only.
+
+    Columns: metric, watch, alert, n_obs, n_sessions (calibration sessions that had z-scores), provisional (fewer than
+    config.THRESHOLD_FINAL_MIN_SESSIONS sessions: in-sample, not final), calibration_dates. Uses `dates` or
+    config.CALIBRATION_DATES; if that list changed after the last materialize, the alerts table may have been written
+    with other thresholds. Empty when no calibration session has z-scores.
+    """
+    cal_dates = list(dates) if dates is not None else list(config.CALIBRATION_DATES)
+    try:
+        t = calibrate_thresholds(conn, cal_dates)
+    except sqlite3.OperationalError:
+        return _empty(_SPEC_THRESHOLDS)
+    if not t.by_metric:
+        return _empty(_SPEC_THRESHOLDS)
+    return _frame({
+        "metric": list(t.by_metric), "watch": [m.watch for m in t.by_metric.values()],
+        "alert": [m.alert for m in t.by_metric.values()], "n_obs": [m.n_obs for m in t.by_metric.values()],
+        "n_sessions": [len(t.dates)] * len(t.by_metric), "provisional": [t.provisional] * len(t.by_metric),
+        "calibration_dates": [",".join(t.dates)] * len(t.by_metric),
+    }, _SPEC_THRESHOLDS)
 
 
 # ------------------------------------------------------------------------------------------ (e) status
