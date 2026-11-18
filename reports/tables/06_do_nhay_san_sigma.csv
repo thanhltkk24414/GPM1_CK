@@ -1,0 +1,4 @@
+﻿Ngày,Sàn σ (phần trăm của |μ|),Đang áp dụng,Ngưỡng WATCH,Ngưỡng ALERT,Số z-score (ngày hiệu chỉnh),Cảnh báo spread (WATCH + ALERT),Trong đó ALERT,Số đợt,Thanh gắn cờ (mọi chỉ số),max |z|,Trong mẫu / ngoài mẫu
+2026-11-18,0.0,,2.748737,5.294651,42109,2106,422,1132,5780,3132.001646,trong mẫu
+2026-11-18,0.05,,2.188735,5.294557,46034,2302,461,1148,6132,157.170923,trong mẫu
+2026-11-18,0.1,*,2.16976,5.294512,46034,2302,461,1139,6133,78.585462,trong mẫu

@@ -72,3 +72,7 @@ THRESHOLD_FINAL_MIN_SESSIONS = 4
 # (sigma/mean about 0.05%): one tick of change then gave z of 1000 to 3000. 10% was chosen from the 2026-11-18 data (design.md
 # 2.2); a tick-based floor would be better once the tick table is verified [Kiểm tra]. OBI3 and volume keep no floor.
 SPREAD_SIGMA_FLOOR_REL = 0.10
+
+
+# Rehearsal session (collector started late, a test of the pipeline): left out of the report tables by default.
+REHEARSAL_DATES = ("2026-11-17",)
