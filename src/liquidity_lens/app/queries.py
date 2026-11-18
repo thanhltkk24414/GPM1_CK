@@ -1,0 +1,333 @@
+"""Read-only query layer for the dashboard (docs/design.md section 5: the dashboard only reads SQLite).
+
+Rules every function follows:
+- It only reads. The database is opened with SQLite URI ``mode=ro`` (and ``PRAGMA query_only``); nothing here can write,
+  call the network or touch credentials.
+- The session flag of a snapshot is the EFFECTIVE flag of the symbol's own board (``session_flag`` table by board, then
+  the per-board fallback schedule), never the ``book_snapshot.session_flag`` column, which holds the HOSE flag for every
+  symbol (design.md 1.1).
+- No data, a missing table or an unknown symbol gives an EMPTY DataFrame with the documented columns and dtypes, not an
+  exception. Only an unusable database file raises ``DatabaseUnavailable`` so the caller can show a clear message.
+- Timestamps are returned as tz-aware pandas Timestamps in Asia/Ho_Chi_Minh; prices are integer VND.
+- ``metrics_1m`` and ``alerts`` are derived tables written by ``scripts/materialize.py``; before materialize they are
+  empty, and so are the results built from them.
+"""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any, Sequence
+
+import pandas as pd
+
+from liquidity_lens import config
+from liquidity_lens.analytics.materialize import effective_flag
+from liquidity_lens.analytics.sessions import BoardFlagTimeline
+from liquidity_lens.data.symbol_board import load_symbol_board
+
+TZ_NAME = "Asia/Ho_Chi_Minh"
+RECENT_FRAME_SCAN_LIMIT = 300_000   # newest raw_message rows examined when counting recent frames
+
+# column -> kind. Kinds: str, float, int, Int (nullable int), ts, date, bool.
+_SPEC_DAYS = {"day": "date"}
+_SPEC_SYMBOLS = {"symbol": "str", "board": "str"}
+_SPEC_RANKING = {
+    "rank": "int", "symbol": "str", "board": "str", "spread_bps_median": "float",
+    "depth_bid3_median": "float", "depth_ask3_median": "float", "volume_total": "int", "n_bars": "int",
+}
+_SPEC_SERIES = {
+    "minute": "ts", "spread_bps": "float", "obi1": "float", "obi3": "float", "depth_bid3": "Int", "depth_ask3": "Int",
+    "volume": "Int", "z_obi3": "float", "z_spread_bps": "float", "z_volume": "float", "session_flag": "str",
+}
+_SPEC_BOOK = {
+    "level": "int", "bid_price": "Int", "bid_qty": "Int", "ask_price": "Int", "ask_qty": "Int",
+    "snapshot_ts": "ts", "session_flag": "str", "quality_flags": "str",
+}
+_SPEC_ALERTS = {
+    "minute": "ts", "symbol": "str", "board": "str", "metric": "str", "value": "float", "z": "float",
+    "severity": "str", "message": "str",
+}
+_SPEC_STATUS = {
+    "last_received_at": "ts", "age_seconds": "float", "frames_recent": "int", "window_minutes": "int",
+    "frames_total": "int", "last_event": "str", "last_event_at": "ts",
+}
+DAY_COLUMNS = list(_SPEC_DAYS)
+SYMBOL_COLUMNS = list(_SPEC_SYMBOLS)
+RANKING_COLUMNS = list(_SPEC_RANKING)
+SERIES_COLUMNS = list(_SPEC_SERIES)
+BOOK_COLUMNS = list(_SPEC_BOOK)
+ALERT_COLUMNS = list(_SPEC_ALERTS)
+STATUS_COLUMNS = list(_SPEC_STATUS)
+
+
+class DatabaseUnavailable(Exception):
+    """The database file is missing or is not a readable SQLite database."""
+
+
+# ------------------------------------------------------------------------------------------ plumbing
+def connect_ro(path: str | Path) -> sqlite3.Connection:
+    """Open `path` read-only. Never creates the file. Raises DatabaseUnavailable if it is missing or not SQLite."""
+    p = Path(path)
+    if not p.is_file():
+        raise DatabaseUnavailable(f"database file not found: {p}")
+    try:
+        conn = sqlite3.connect(f"{p.resolve().as_uri()}?mode=ro", uri=True)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA query_only=ON")
+        conn.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchall()
+    except sqlite3.DatabaseError as exc:
+        raise DatabaseUnavailable(f"cannot open {p} as a SQLite database: {exc}") from exc
+    return conn
+
+
+def _rows(conn: sqlite3.Connection, sql: str, params: Sequence[Any] = ()) -> list[sqlite3.Row]:
+    """Run a SELECT. A missing table or column (database from before a feature) gives no rows; a damaged file raises
+    DatabaseUnavailable."""
+    try:
+        return conn.execute(sql, tuple(params)).fetchall()
+    except sqlite3.OperationalError as exc:
+        if "no such table" in str(exc) or "no such column" in str(exc):
+            return []
+        raise DatabaseUnavailable(f"query failed: {exc}") from exc
+    except sqlite3.DatabaseError as exc:
+        raise DatabaseUnavailable(f"query failed: {exc}") from exc
+
+
+def _ts_series(values: Sequence[Any]) -> pd.Series:
+    if len(values) == 0:
+        return pd.Series([], dtype=f"datetime64[ns, {TZ_NAME}]")
+    return pd.to_datetime(pd.Series(values), utc=True, format="ISO8601").dt.tz_convert(TZ_NAME)
+
+
+def _frame(data: dict[str, Sequence[Any]], spec: dict[str, str]) -> pd.DataFrame:
+    """DataFrame with exactly the columns and dtypes of `spec`, whether or not `data` has rows."""
+    cols: dict[str, pd.Series] = {}
+    for name, kind in spec.items():
+        vals = list(data.get(name, ()))
+        if kind == "ts":
+            s = _ts_series(vals)
+        elif kind == "float":
+            s = pd.Series(vals, dtype="float64")
+        elif kind == "int":
+            s = pd.Series(vals, dtype="int64")
+        elif kind == "Int":
+            s = pd.Series(vals, dtype="Int64")
+        else:  # str, date
+            s = pd.Series(vals, dtype="object")
+        cols[name] = s.reset_index(drop=True)
+    return pd.DataFrame(cols, columns=list(spec))
+
+
+def _empty(spec: dict[str, str]) -> pd.DataFrame:
+    return _frame({}, spec)
+
+
+def _from_df(df: pd.DataFrame, spec: dict[str, str]) -> pd.DataFrame:
+    return _frame({c: df[c].tolist() if c in df else [] for c in spec}, spec) if len(df) else _empty(spec)
+
+
+def _board_map(conn: sqlite3.Connection) -> dict[str, str] | None:
+    """{symbol: board}; None when the mapping is absent or empty (legacy database: every symbol is HOSE, as in
+    materialize)."""
+    return load_symbol_board(conn) or None
+
+
+def _board_of(mapping: dict[str, str] | None, symbol: str) -> str | None:
+    return config.DEFAULT_BOARD if mapping is None else mapping.get(symbol)
+
+
+def _iso_ms(ts: datetime) -> str:
+    return ts.astimezone(config.TZ).isoformat(timespec="milliseconds")
+
+
+def _day_prefix(day: date) -> str:
+    return day.isoformat() + "%"
+
+
+# ------------------------------------------------------------------------------------------ filters
+def available_days(conn: sqlite3.Connection) -> pd.DataFrame:
+    """Trading days that have minute bars. Columns: day (datetime.date), ascending."""
+    rows = _rows(conn, "SELECT DISTINCT substr(minute, 1, 10) AS d FROM metrics_1m ORDER BY d")
+    return _frame({"day": [date.fromisoformat(r["d"]) for r in rows]}, _SPEC_DAYS)
+
+
+def list_symbols(conn: sqlite3.Connection, day: date, board: str | None = None) -> pd.DataFrame:
+    """Symbols that have minute bars on `day`, with their board (None if not in symbol_board)."""
+    mapping = _board_map(conn)
+    rows = _rows(conn, "SELECT DISTINCT symbol FROM metrics_1m WHERE minute LIKE ? ORDER BY symbol", (_day_prefix(day),))
+    pairs = [(r["symbol"], _board_of(mapping, r["symbol"])) for r in rows]
+    if board is not None:
+        pairs = [p for p in pairs if p[1] == board]
+    return _frame({"symbol": [p[0] for p in pairs], "board": [p[1] for p in pairs]}, _SPEC_SYMBOLS)
+
+
+# ------------------------------------------------------------------------------------------ (a) ranking
+def liquidity_ranking(conn: sqlite3.Connection, day: date, board: str | None = None) -> pd.DataFrame:
+    """Liquidity ranking of one day, optionally one board. One row per symbol with minute bars.
+
+    Columns: rank (1 = best), symbol, board, spread_bps_median (median of the minute bars' spread_bps),
+    depth_bid3_median / depth_ask3_median (median shares on the best 3 levels per side), volume_total (shares matched in
+    continuous trading, from the bars: opening auction match excluded, see design.md), n_bars.
+    Order: spread_bps_median ascending (tighter = more liquid), then total 3-level depth descending, then symbol.
+    The ranking describes quoted liquidity of the visible book; it is not a price forecast or a recommendation.
+    """
+    rows = _rows(
+        conn,
+        "SELECT symbol, spread_bps, depth_bid3, depth_ask3, volume FROM metrics_1m WHERE minute LIKE ?",
+        (_day_prefix(day),),
+    )
+    if not rows:
+        return _empty(_SPEC_RANKING)
+    mapping = _board_map(conn)
+    df = pd.DataFrame([tuple(r) for r in rows], columns=["symbol", "spread_bps", "depth_bid3", "depth_ask3", "volume"])
+    df["board"] = [_board_of(mapping, s) for s in df["symbol"]]
+    if board is not None:
+        df = df[df["board"] == board]
+    if df.empty:
+        return _empty(_SPEC_RANKING)
+    g = df.groupby("symbol", sort=True)
+    out = pd.DataFrame({
+        "board": g["board"].first(),
+        "spread_bps_median": g["spread_bps"].median(),
+        "depth_bid3_median": g["depth_bid3"].median(),
+        "depth_ask3_median": g["depth_ask3"].median(),
+        "volume_total": g["volume"].sum(),
+        "n_bars": g["volume"].size(),
+    }).reset_index()
+    out["_depth"] = out["depth_bid3_median"].fillna(0) + out["depth_ask3_median"].fillna(0)
+    out = out.sort_values(["spread_bps_median", "_depth", "symbol"], ascending=[True, False, True], na_position="last")
+    out["rank"] = range(1, len(out) + 1)
+    return _from_df(out, _SPEC_RANKING)
+
+
+# ------------------------------------------------------------------------------------------ (b) series
+def symbol_series(conn: sqlite3.Connection, symbol: str, day: date) -> pd.DataFrame:
+    """Minute bars of one symbol on `day`, ascending by minute.
+
+    Columns: minute, spread_bps, obi1, obi3, depth_bid3, depth_ask3, volume, z_obi3, z_spread_bps, z_volume and
+    session_flag = effective flag of the symbol's board at the first second of that minute (None for a symbol outside
+    symbol_board). Bars exist only in continuous matching, so the flag is normally LO; at a flag change inside the
+    minute (e.g. UPCOM 13:00:01) it can still show the previous phase. z columns are descriptive statistics.
+    """
+    rows = _rows(
+        conn,
+        "SELECT minute, spread_bps, obi1, obi3, depth_bid3, depth_ask3, volume, z_obi3, z_spread_bps, z_volume "
+        "FROM metrics_1m WHERE symbol = ? AND minute LIKE ? ORDER BY minute",
+        (symbol, _day_prefix(day)),
+    )
+    if not rows:
+        return _empty(_SPEC_SERIES)
+    board = _board_of(_board_map(conn), symbol)
+    timeline = BoardFlagTimeline.load(conn, day)
+    data: dict[str, list] = {c: [] for c in _SPEC_SERIES if c != "session_flag"}
+    flags: list[str | None] = []
+    for r in rows:
+        for c in data:
+            data[c].append(r[c])
+        start = datetime.fromisoformat(r["minute"]).astimezone(config.TZ)
+        flags.append(effective_flag(timeline.flag_at(board, _iso_ms(start)), start, board))
+    data["session_flag"] = flags
+    return _frame(data, _SPEC_SERIES)
+
+
+# ------------------------------------------------------------------------------------------ (c) book
+def book_at(conn: sqlite3.Connection, symbol: str, at: datetime) -> pd.DataFrame:
+    """Three-level order book of `symbol`: the latest stored snapshot at or before `at` on the same day.
+
+    One row per level (1..3). Columns: level, bid_price, bid_qty, ask_price, ask_qty (nullable: a side can have fewer
+    than 3 levels), snapshot_ts (the snapshot's own time, which can be earlier than `at`), session_flag (effective flag
+    of the symbol's board at snapshot_ts), quality_flags (collector's flags, e.g. EMPTY_BID). Empty if there is no
+    snapshot that day up to `at`. Duplicate frames are not stored (design.md 3), so the book is the last CHANGE.
+    """
+    at = at.astimezone(config.TZ) if at.tzinfo else at.replace(tzinfo=config.TZ)
+    day = at.date()
+    rows = _rows(
+        conn,
+        "SELECT * FROM book_snapshot WHERE symbol = ? AND ts >= ? AND ts <= ? ORDER BY ts DESC, rowid DESC LIMIT 1",
+        (symbol, day.isoformat(), _iso_ms(at)),
+    )
+    if not rows:
+        return _empty(_SPEC_BOOK)
+    r = rows[0]
+    ts = datetime.fromisoformat(r["ts"]).astimezone(config.TZ)
+    board = _board_of(_board_map(conn), symbol)
+    flag = effective_flag(BoardFlagTimeline.load(conn, day).flag_at(board, _iso_ms(ts)), ts, board)
+    return _frame({
+        "level": [1, 2, 3],
+        "bid_price": [r[f"bid_p{i}"] for i in (1, 2, 3)], "bid_qty": [r[f"bid_q{i}"] for i in (1, 2, 3)],
+        "ask_price": [r[f"ask_p{i}"] for i in (1, 2, 3)], "ask_qty": [r[f"ask_q{i}"] for i in (1, 2, 3)],
+        "snapshot_ts": [r["ts"]] * 3, "session_flag": [flag] * 3, "quality_flags": [r["flags"] or ""] * 3,
+    }, _SPEC_BOOK)
+
+
+# ------------------------------------------------------------------------------------------ (d) alerts
+def alerts_list(
+    conn: sqlite3.Connection,
+    day: date | None = None,
+    board: str | None = None,
+    symbol: str | None = None,
+    metric: str | None = None,
+) -> pd.DataFrame:
+    """Statistical-anomaly alerts, ascending by minute, symbol, metric. Filters are optional.
+
+    Columns: minute, symbol, board, metric (obi3 / spread_bps / volume), value, z, severity (WATCH / ALERT), message.
+    An alert only says a value is unusual relative to the symbol's own recent minutes; it is not a forecast.
+    """
+    where, params = [], []
+    if day is not None:
+        where.append("minute LIKE ?")
+        params.append(_day_prefix(day))
+    if symbol is not None:
+        where.append("symbol = ?")
+        params.append(symbol)
+    if metric is not None:
+        where.append("metric = ?")
+        params.append(metric)
+    sql = "SELECT minute, symbol, metric, value, z, severity, message FROM alerts"
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    rows = _rows(conn, sql + " ORDER BY minute, symbol, metric", params)
+    if not rows:
+        return _empty(_SPEC_ALERTS)
+    mapping = _board_map(conn)
+    df = pd.DataFrame([tuple(r) for r in rows],
+                      columns=["minute", "symbol", "metric", "value", "z", "severity", "message"])
+    df["board"] = [_board_of(mapping, s) for s in df["symbol"]]
+    if board is not None:
+        df = df[df["board"] == board]
+    return _from_df(df, _SPEC_ALERTS)
+
+
+# ------------------------------------------------------------------------------------------ (e) status
+def data_status(conn: sqlite3.Connection, now: datetime | None = None, window_minutes: int = 5) -> pd.DataFrame:
+    """One row describing how fresh the collected data is, for the dashboard's connection status.
+
+    Columns: last_received_at (newest raw_message), age_seconds (now - last_received_at; NaN without data),
+    frames_recent (frames received in the last `window_minutes` before `now`; counts within the newest
+    RECENT_FRAME_SCAN_LIMIT rows), window_minutes, frames_total, last_event / last_event_at (newest collector_events
+    row, e.g. CONNECT, DISCONNECT). It only reports what is in the file; whether the collector is alive now is for the
+    caller to judge from age_seconds and last_event. Never raises for an empty database.
+    """
+    now = (now or datetime.now(config.TZ)).astimezone(config.TZ)
+    last = _rows(conn, "SELECT received_at FROM raw_message ORDER BY id DESC LIMIT 1")
+    total = _rows(conn, "SELECT COALESCE(MAX(id), 0) AS n FROM raw_message")  # append-only: max id = rows stored; COUNT(*) is slow
+    cutoff = _iso_ms(now - pd.Timedelta(minutes=window_minutes).to_pytimedelta())
+    recent = _rows(
+        conn,
+        f"SELECT COUNT(*) AS n FROM (SELECT received_at FROM raw_message ORDER BY id DESC LIMIT {RECENT_FRAME_SCAN_LIMIT})"
+        " WHERE received_at >= ?",
+        (cutoff,),
+    )
+    event = _rows(conn, "SELECT event, ts FROM collector_events ORDER BY id DESC LIMIT 1")
+    last_ts = last[0]["received_at"] if last else None
+    age = (now - datetime.fromisoformat(last_ts).astimezone(config.TZ)).total_seconds() if last_ts else float("nan")
+    return _frame({
+        "last_received_at": [last_ts] if last_ts else [None],
+        "age_seconds": [age],
+        "frames_recent": [recent[0]["n"] if recent else 0],
+        "window_minutes": [window_minutes],
+        "frames_total": [total[0]["n"] if total else 0],
+        "last_event": [event[0]["event"] if event else None],
+        "last_event_at": [event[0]["ts"] if event else None],
+    }, _SPEC_STATUS)

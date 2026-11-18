@@ -11,6 +11,7 @@ dependencies = ["tzdata", "websockets>=14"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+app = ["pandas>=2.0", "plotly>=5.18", "streamlit>=1.30"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
