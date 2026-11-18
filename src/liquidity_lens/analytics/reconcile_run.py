@@ -80,14 +80,27 @@ def _dots(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
 
-def format_plan(plan: Plan) -> str:
-    targets = plan.targets()
+def already_saved(conn: sqlite3.Connection, day: date) -> set[tuple[str, str]]:
+    """(kind, code) pairs that daily_summary already holds for `day` (empty when the table does not exist)."""
+    try:
+        return {(r[0], r[1]) for r in conn.execute(
+            "SELECT kind, code FROM daily_summary WHERE trading_date = ?", (day.isoformat(),))}
+    except sqlite3.OperationalError:
+        return set()
+
+
+def format_plan(plan: Plan, saved: "set[tuple[str, str]] | None" = None) -> str:
+    saved = saved or set()
+    targets = [t for t in plan.targets() if t not in saved]
     lines = [f"Reconciliation plan for {plan.day.isoformat()}: securitiesSummary, one request per code for the day",
              f"  Indices ({len(plan.indices)}): " + ", ".join(plan.indices) + "  (VNINDEX is called first)",
              f"  Symbols ({len(plan.symbols)}): the {PER_BOARD} highest traded values per board, from trade_tick"]
     lines.append(f"    {'symbol':<8}{'board':<7}{'value (VND)':>20}{'quantity':>16}")
     for s in plan.symbols:
         lines.append(f"    {s.symbol:<8}{s.board:<7}{_dots(s.value):>20}{_dots(s.qty):>16}")
+    if saved:
+        done = [c for k, c in plan.targets() if (k, c) in saved]
+        lines.append(f"  resume: already saved ({len(done)}), not requested again: " + ", ".join(done))
     lines.append(f"  Planned calls: {len(targets)} calls to securitiesSummary (limit {rc.MAX_INDICES} indices + {rc.MAX_SYMBOLS} symbols); "
                  f"the run stops when X-RateLimit-Remaining <= {rc.STOP_AT_REMAINING}")
     return "\n".join(lines)
@@ -121,6 +134,8 @@ def main(
     ap.add_argument("--db", default=str(config.DB_PATH), help="SQLite path (default: config.DB_PATH)")
     ap.add_argument("--date", help="trading date YYYY-MM-DD (default: today, Asia/Ho_Chi_Minh)")
     ap.add_argument("--dry-run", action="store_true", help="print the plan only: no token, no network, no table")
+    ap.add_argument("--resume", action="store_true",
+                    help="skip the codes daily_summary already holds for the date (after an interrupted run); report covers all rows")
     args = ap.parse_args(argv)
     try:
         day = date.fromisoformat(args.date) if args.date else datetime.now(config.TZ).date()
@@ -135,15 +150,30 @@ def main(
     ro = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     try:
         plan = plan_targets(ro, day)
+        saved = already_saved(ro, day) if args.resume else set()
     finally:
         ro.close()
     if not plan.symbols:
         emit(f"ERROR: no trade_tick (or no symbol_board) for {day.isoformat()} in {path}: nothing to reconcile")
         return 2
-    emit(format_plan(plan))
+    targets = [t for t in plan.targets() if t not in saved]
+    emit(format_plan(plan, saved))
     if args.dry_run:
         emit("")
         emit("dry-run: no token requested, no network call, no table created, database opened read-only.")
+        return 0
+    if not targets:
+        emit("")
+        emit("Nothing left to fetch: everything planned is already saved. Report from the saved rows:")
+        ro = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            rows = rc.reconcile_day(ro, day)
+        finally:
+            ro.close()
+        emit("")
+        emit(rc.format_reconciliation(rows, day))
+        emit("")
+        emit(rc.format_explanations(rows))
         return 0
 
     if env is None:
@@ -179,9 +209,13 @@ def main(
             emit(f"  NOTE {o.code}: the response says there are more pages; only one request per code is made")
 
     try:
-        result = rc.collect_summaries(plan.targets(), fetch, on_result=on_result)
+        result = rc.collect_summaries(targets, fetch, on_result=on_result)
     except AuthError as exc:
         emit(f"ERROR: token request failed: {exc}")
+        return 1
+    except OSError as exc:       # URLError, timeouts, connection resets: only the type is printed (the message can hold URLs)
+        emit(f"ERROR: network failure ({type(exc).__name__}) before any data was fetched; nothing was saved. "
+             "This is usually transient: retry later.")
         return 1
 
     ok = [o for o in result.outcomes if o.status == 200 and not o.error and o.records]
@@ -206,7 +240,7 @@ def main(
         emit("")
         emit(rej)
     emit("")
-    emit(f"Calls made: {len(result.outcomes)} of {len(plan.targets())} planned.")
+    emit(f"Calls made: {len(result.outcomes)} of {len(targets)} planned.")
     if result.stopped_reason:
         emit(f"Stopped: {result.stopped_reason}. Not called: "
              + ", ".join(f"{k} {c}" for k, c in result.skipped))

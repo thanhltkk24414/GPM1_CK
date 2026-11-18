@@ -76,10 +76,10 @@ class SummaryRecord:
     total_match_value: int | None
     total_deal: int | None
     total_deal_value: int | None
-    open: int | None
-    high: int | None
-    low: int | None
-    close: int | None
+    open: int | float | None
+    high: int | float | None
+    low: int | float | None
+    close: int | float | None
     raw: dict = field(repr=False, compare=False, default_factory=dict)
 
 
@@ -90,6 +90,21 @@ def _to_int(value: object, name: str) -> int | None:
     if not _INT_RE.match(text):
         raise ValueError(f"{name}: expected an integer string, got {value!r}")
     return int(text)
+
+
+_DEC_RE = re.compile(r"^-?\d+\.\d+$")
+
+
+def _to_number(value: object, name: str) -> int | float | None:
+    """Integer string -> int, plain decimal string -> float (index points such as '1722.17'), None -> None, else ValueError."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if _INT_RE.match(text):
+        return int(text)
+    if _DEC_RE.match(text):
+        return float(text)
+    raise ValueError(f"{name}: expected a number string, got {value!r}")
 
 
 def parse_summary_record(rec: Mapping[str, object]) -> SummaryRecord:
@@ -104,8 +119,9 @@ def parse_summary_record(rec: Mapping[str, object]) -> SummaryRecord:
         raise ValueError(f"tradingDate: expected YYYY/MM/DD, got {rec['tradingDate']!r}") from None
     ints = {k: _to_int(rec[f], f) for k, f in (
         ("total_match", "totalMatch"), ("total_match_value", "totalMatchValue"), ("total_deal", "totalDeal"),
-        ("total_deal_value", "totalDealValue"), ("open", "open"), ("high", "high"), ("low", "low"), ("close", "close"))}
-    return SummaryRecord(symbol=str(rec["symbol"]), trading_date=day, raw=dict(rec), **ints)
+        ("total_deal_value", "totalDealValue"))}
+    prices = {k: _to_number(rec[k], k) for k in ("open", "high", "low", "close")}   # decimals for an index, VND for a stock
+    return SummaryRecord(symbol=str(rec["symbol"]), trading_date=day, raw=dict(rec), **ints, **prices)
 
 
 # ------------------------------------------------------------------------------------------------ request
@@ -227,7 +243,9 @@ def collect_summaries(
         outcomes.append(out)
         if on_result is not None:
             on_result(out)          # lets the caller report each answer as it arrives (names and status only)
-        if out.status not in (200, 400):
+        if out.status == 0:
+            reason = f"network failure at {kind} {code} ({out.error}); what was fetched is kept, retry later"
+        elif out.status not in (200, 400):
             reason = f"HTTP status {out.status} for {kind} {code}: {out.error or 'no detail'}"
         elif out.remaining is None:
             reason = f"X-RateLimit-Remaining header missing after {kind} {code}: stopped instead of guessing"

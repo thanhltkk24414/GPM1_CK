@@ -1,0 +1,65 @@
+Reconciliation plan for 2026-11-18: securitiesSummary, one request per code for the day
+  Indices (3): VNINDEX, HNXINDEX, UPCOMINDEX  (VNINDEX is called first)
+  Symbols (15): the 5 highest traded values per board, from trade_tick
+    symbol  board           value (VND)        quantity
+    FPT     HOSE        764.594.000.000      16.204.800
+    HPG     HOSE        454.061.075.000      21.967.200
+    VIC     HOSE        443.048.170.000       1.799.100
+    VCB     HOSE        419.116.720.000       8.194.000
+    VIX     HOSE        370.484.750.000      29.169.100
+    MSR     UPCOM       134.496.460.000       2.596.000
+    PVS     HNX         108.890.900.000       4.019.900
+    SHS     HNX         104.283.260.000       7.991.500
+    CEO     HNX          68.872.510.000       5.725.200
+    MBS     HNX          58.610.030.000       3.754.000
+    IDC     HNX          30.970.400.000         914.600
+    PHP     UPCOM        23.860.640.000         533.900
+    VGI     UPCOM        20.383.700.000         293.000
+    ACV     UPCOM        18.280.620.000         482.100
+    VCP     UPCOM        15.940.290.000         407.800
+  resume: already saved (17), not requested again: VNINDEX, HNXINDEX, UPCOMINDEX, FPT, HPG, VIC, VCB, VIX, MSR, PVS, SHS, CEO, MBS, IDC, PHP, VGI, ACV
+  Planned calls: 1 calls to securitiesSummary (limit 3 indices + 15 symbols); the run stops when X-RateLimit-Remaining <= 2
+
+Requesting a read-only token (apiKey and apiSecret only), then calling securitiesSummary.
+  symbol VCP: HTTP 200, X-RateLimit-Remaining 19, records 1
+  Field names received for VCP (names only): symbol, tradingDate, priceChange, priceChangePercentage, open, high, low, close, average, totalMatch, totalMatchValue, totalBuy, totalTradeBuy, totalSell, totalTradeSell, totalForeignBuy, totalForeignBuyValue, totalForeignSell, totalForeignSellValue, remainForeignRoom, totalForeignRoom, totalDeal, totalDealValue, openInterest, settlementPrice
+  Response envelope members: code, msg, data, pageSize, pageIndex, pagesCount, itemsCount
+
+Saved 1 row(s) to daily_summary (rerunning replaces rows with the same kind, code and date).
+
+Volume reconciliation 2026-11-18: trade_tick total vs securitiesSummary totalMatch (shares; difference = websocket - REST; tolerance 0.00%)
+
+kind   code        board        trade_tick      totalMatch          diff  rel diff  value rel  HOSE open match  note
+index  HNXINDEX    HNX          47.830.400      47.846.655       -16.255    -0,03%     +0,27%                0  [Kiểm tra] index total may include securities the collector does not follow (covered warrants, ETFs, funds); the websocket side is the sum of the followed stocks of that board
+index  UPCOMINDEX  UPCOM        17.115.200      16.191.523       923.677    +5,70%    +12,52%                0  [Kiểm tra] index total may include securities the collector does not follow (covered warrants, ETFs, funds); the websocket side is the sum of the followed stocks of that board
+index  VNINDEX     HOSE        529.830.900     530.482.568      -651.668    -0,12%     -0,17%        4.755.800  [Kiểm tra] index total may include securities the collector does not follow (covered warrants, ETFs, funds); the websocket side is the sum of the followed stocks of that board
+symbol ACV         UPCOM           482.100         482.100             0    +0,00%     +0,00%                0  
+symbol CEO         HNX           5.725.200       5.725.200             0    +0,00%     +0,00%                0  
+symbol FPT         HOSE         16.204.800      16.204.800             0    +0,00%     +0,00%          164.800  
+symbol HPG         HOSE         21.967.200      21.967.200             0    +0,00%     +0,00%          130.400  
+symbol IDC         HNX             914.600         914.600             0    +0,00%     +0,00%                0  
+symbol MBS         HNX           3.754.000       3.754.000             0    +0,00%     +0,00%                0  
+symbol MSR         UPCOM         2.596.000       2.596.000             0    +0,00%     +0,00%                0  
+symbol PHP         UPCOM           533.900         533.900             0    +0,00%     +0,00%                0  
+symbol PVS         HNX           4.019.900       4.019.900             0    +0,00%     +0,00%                0  
+symbol SHS         HNX           7.991.500       7.991.500             0    +0,00%     +0,00%                0  
+symbol VCB         HOSE          8.194.000       8.194.000             0    +0,00%     +0,00%          131.500  
+symbol VCP         UPCOM           407.800         407.800             0    +0,00%     +0,00%                0  
+symbol VGI         UPCOM           293.000         293.000             0    +0,00%     +0,00%                0  
+symbol VIC         HOSE          1.799.100       1.799.100             0    +0,00%     +0,00%            3.500  
+symbol VIX         HOSE         29.169.100      29.169.100             0    +0,00%     +0,00%          145.900  
+
+By board (symbols only)
+  board    compared   match  median |rel|  max |rel|
+  HNX             5       5         0,00%      0,00%
+  HOSE            5       5         0,00%      0,00%
+  UPCOM           5       5         0,00%      0,00%
+
+Data: securitiesSummary REST totals (daily_summary) and the collector's trade_tick. Not compared: negotiated trades (totalDeal) are not in trade_tick. [Kiểm tra] whether totalMatch includes the ATO/ATC matches.
+
+Explanations of differences (difference = trade_tick - totalMatch, shares; only exact numeric coincidences are named, causes are not verified)
+  HNXINDEX (HNX): diff -16.255; ATO HOSE 0, ATC 4.063.500, totalDeal 13.033.811: [Kiểm tra] chưa giải thích được
+  UPCOMINDEX (UPCOM): diff 923.677; ATO HOSE 0, ATC 0, totalDeal 10.671.493: [Kiểm tra] chưa giải thích được
+  VNINDEX (HOSE): diff -651.668; ATO HOSE 4.755.800, ATC 60.004.600, totalDeal 241.268.186: [Kiểm tra] chưa giải thích được
+
+Calls made: 1 of 1 planned.

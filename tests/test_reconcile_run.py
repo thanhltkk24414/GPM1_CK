@@ -298,3 +298,92 @@ def test_script_wrapper_dry_run_via_subprocess_needs_no_keys_and_no_network(tmp_
                        capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
     assert r.returncode == 0, r.stderr
     assert "dry-run" in r.stdout and "VNINDEX" in r.stdout
+
+
+def test_network_failure_is_reported_cleanly_without_traceback_or_secrets(tmp_path):
+    import urllib.error
+
+    path = _db(tmp_path)
+
+    def broken(method, url, headers, body):
+        raise urllib.error.URLError(f"[SSL: UNEXPECTED_EOF_WHILE_READING] while sending {KEY} to {url}")
+
+    before = _sha(path)
+    code, text = _run(path, broken)
+    assert code == 1 and "network" in text.lower() and "URLError" in text
+    assert "Traceback" not in text and KEY not in text and SECRET not in text
+    assert "retry" in text.lower()                                         # tells the user it can simply be run again
+    assert _sha(path) == before                                            # nothing was written
+
+
+def test_network_failure_in_the_middle_stops_the_run_and_keeps_what_was_already_fetched(tmp_path):
+    import urllib.error
+
+    path = _db(tmp_path)
+    ssi = FakeSSI(_rest_matching_the_stream(path))
+    calls = {"n": 0}
+
+    def flaky(method, url, headers, body):
+        calls["n"] += 1
+        if calls["n"] == 6:                                                # token call + 4 summaries succeed, the 5th summary fails
+            raise urllib.error.URLError("connection reset")
+        return ssi(method, url, headers, body)
+
+    code, text = _run(path, flaky)
+    conn = sqlite3.connect(path)
+    assert code == 0
+    assert conn.execute("SELECT COUNT(*) FROM daily_summary").fetchone()[0] == 4      # what was fetched is kept
+    assert calls["n"] == 6                                                            # no more calls after the failure
+    assert "Stopped" in text and "network failure" in text.lower() and "retry" in text.lower()
+
+
+# ------------------------------------------------------------------------------------------ resume
+def _prefetched(path, codes):
+    conn = sqlite3.connect(path)
+    rest = _rest_matching_the_stream(path)
+    for kind, code in codes:
+        q, v, d = rest[code]
+        rc.save_summary(conn, kind, code, [rc.parse_summary_record(S.record(code, "2026/11/18", q, v, deal=d))], rc.datetime.now(rc.config.TZ))
+    conn.close()
+
+
+def test_resume_calls_only_what_is_missing_and_reports_everything(tmp_path):
+    path = _db(tmp_path)
+    plan = rr.plan_targets(sqlite3.connect(path), DAY).targets()
+    done, missing = plan[:10], plan[10:]
+    _prefetched(path, done)
+    ssi = FakeSSI(_rest_matching_the_stream(path))
+    code, text = _run(path, ssi, ENV, "--resume")
+    assert code == 0, text
+    assert ssi.summary_codes() == [c for _, c in missing]                      # nothing already saved is requested again
+    assert "already saved" in text.lower() and "6 call" in text
+    conn = sqlite3.connect(path)
+    assert conn.execute("SELECT COUNT(*) FROM daily_summary").fetchone()[0] == 16
+    assert text.count("symbol H04") >= 1 and "Volume reconciliation" in text      # the report covers old and new rows
+
+
+def test_resume_with_everything_saved_makes_no_request_and_no_token_call(tmp_path):
+    path = _db(tmp_path)
+    plan = rr.plan_targets(sqlite3.connect(path), DAY).targets()
+    _prefetched(path, plan)
+    code, text = _run(path, _fail_http, ENV, "--resume")
+    assert code == 0 and "nothing left to fetch" in text.lower() and "Volume reconciliation" in text
+
+
+def test_resume_dry_run_lists_what_is_already_saved_and_touches_nothing(tmp_path):
+    path = _db(tmp_path)
+    plan = rr.plan_targets(sqlite3.connect(path), DAY).targets()
+    _prefetched(path, plan[:4])
+    before = _sha(path)
+    code, text = _run(path, _fail_http, {}, "--resume", "--dry-run")
+    assert code == 0 and "already saved (4)" in text and "12 call" in text
+    assert _sha(path) == before
+
+
+def test_without_resume_every_target_is_called_again(tmp_path):
+    path = _db(tmp_path)
+    plan = rr.plan_targets(sqlite3.connect(path), DAY).targets()
+    _prefetched(path, plan[:4])
+    ssi = FakeSSI(_rest_matching_the_stream(path))
+    _run(path, ssi)
+    assert len(ssi.summary_codes()) == 16

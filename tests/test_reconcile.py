@@ -333,3 +333,30 @@ def test_format_reconciliation_lists_each_symbol_and_board_and_labels_the_data(t
     for needle in ("2026-11-18", "BBB", "-20.000", "HOSE", "UPCOM", "totalMatch", "trade_tick"):
         assert needle in text, needle
     assert "securitiesSummary" in text
+
+
+# ------------------------------------------------------------------------------------------ index records (decimal index points)
+def _index_record():
+    rec = S.record("VNINDEX", "2026/11/18", 650_000_000, 15_000_000_000_000)
+    rec.update({"open": "1722.17", "high": "1730.5", "low": "1718.0", "close": "1725.43"})   # SAMPLE index points
+    return rec
+
+
+def test_index_record_with_decimal_index_points_is_accepted_and_totals_stay_strict_integers():
+    p = rc.parse_summary_record(_index_record())
+    assert p.open == pytest.approx(1722.17) and p.close == pytest.approx(1725.43) and p.total_match == 650_000_000
+    bad = _index_record()
+    bad["totalMatch"] = "650000000.5"
+    with pytest.raises(ValueError):
+        rc.parse_summary_record(bad)                                           # quantity and value are still never truncated
+    junk = _index_record()
+    junk["close"] = "1,725.43"
+    with pytest.raises(ValueError):
+        rc.parse_summary_record(junk)
+
+
+def test_decimal_index_points_are_stored_without_loss(tmp_path):
+    conn = init_db(tmp_path / "i.db")
+    rc.save_summary(conn, "index", "VNINDEX", [rc.parse_summary_record(_index_record())], NOW)
+    r = conn.execute("SELECT open, close, total_match FROM daily_summary").fetchone()
+    assert r["open"] == pytest.approx(1722.17) and r["close"] == pytest.approx(1725.43) and r["total_match"] == 650_000_000
