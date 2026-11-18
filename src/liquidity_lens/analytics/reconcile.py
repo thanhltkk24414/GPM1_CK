@@ -137,6 +137,7 @@ class SummaryResponse:
     error: str | None = None
     truncated: bool = False                  # the response says there are more pages; they are NOT fetched
     items_count: int | None = None
+    body_keys: tuple[str, ...] = ()          # names (never values) of the members of the response body, for the run report
 
 
 def _header(headers: Mapping[str, str], name: str) -> str | None:
@@ -182,14 +183,17 @@ def fetch_summary(
             raise ValueError("body is not an object")
     except ValueError:
         return SummaryResponse(**base, error=f"HTTP {status}: unreadable response body")
+    keys = tuple(body)
     if status != 200:
-        return SummaryResponse(**base, error=f"{body.get('code', f'HTTP {status}')}: {body.get('msg', '')}".strip())
+        return SummaryResponse(**base, body_keys=keys,
+                               error=f"{body.get('code', f'HTTP {status}')}: {body.get('msg', '')}".strip())
     try:
         records = sorted((parse_summary_record(r) for r in body.get("data") or []), key=lambda r: r.trading_date)
     except ValueError as exc:
-        return SummaryResponse(**base, error=f"unexpected record: {exc}")
+        return SummaryResponse(**base, body_keys=keys, error=f"unexpected record: {exc}")
     pages = _int_or_none(str(body.get("pagesCount"))) or 1
-    return SummaryResponse(**base, records=records, truncated=pages > 1, items_count=_int_or_none(str(body.get("itemsCount"))))
+    return SummaryResponse(**base, records=records, truncated=pages > 1, body_keys=keys,
+                           items_count=_int_or_none(str(body.get("itemsCount"))))
 
 
 # ------------------------------------------------------------------------------------------------ rate-limited collection
@@ -204,6 +208,7 @@ def collect_summaries(
     targets: Sequence[tuple[str, str]],
     fetch: Callable[[str, str], SummaryResponse],
     stop_at_remaining: int = STOP_AT_REMAINING,
+    on_result: Callable[[SummaryResponse], None] | None = None,
 ) -> CollectResult:
     """Call `fetch(kind, code)` once per target, in order, and stop as soon as the rate limit says to.
 
@@ -220,6 +225,8 @@ def collect_summaries(
     for i, (kind, code) in enumerate(targets):
         out = fetch(kind, code)
         outcomes.append(out)
+        if on_result is not None:
+            on_result(out)          # lets the caller report each answer as it arrives (names and status only)
         if out.status not in (200, 400):
             reason = f"HTTP status {out.status} for {kind} {code}: {out.error or 'no detail'}"
         elif out.remaining is None:
@@ -299,6 +306,10 @@ class WsTotals:
     qty: int
     value: int            # sum of price * qty in VND
     opening_qty: int = 0  # HOSE opening-match ticks (config.OPENING_MATCH_WINDOW): in trade_tick, not in the minute bars
+    atc_qty: int = 0      # ticks stamped from ATC_PRINT_FROM on HOSE and HNX (the closing-auction match)
+
+
+ATC_PRINT_FROM = "14:45:00"   # [Giả định] closing-auction matches were stamped 14:45:00.0xx on 17-18/11 (HOSE and HNX); UPCOM has none
 
 
 def _opening_bounds() -> tuple[str, str]:
@@ -317,11 +328,18 @@ def ws_totals(conn: sqlite3.Connection, day: date) -> dict[str, WsTotals]:
         opening = {r[0]: r[1] for r in conn.execute(
             "SELECT symbol, SUM(qty) FROM trade_tick WHERE ts LIKE ? AND substr(ts, 12, 8) >= ? AND substr(ts, 12, 8) < ? "
             "GROUP BY symbol", (prefix, lo, hi))}
+        atc = {r[0]: r[1] for r in conn.execute(
+            "SELECT symbol, SUM(qty) FROM trade_tick WHERE ts LIKE ? AND substr(ts, 12, 8) >= ? GROUP BY symbol",
+            (prefix, ATC_PRINT_FROM))}
     except sqlite3.OperationalError:
         return {}
     mapping = load_symbol_board(conn)
     return {
-        s: WsTotals(int(q), int(v), int(opening.get(s, 0)) if (not mapping or mapping.get(s) == "HOSE") else 0)
+        s: WsTotals(
+            int(q), int(v),
+            int(opening.get(s, 0)) if (not mapping or mapping.get(s) == "HOSE") else 0,
+            int(atc.get(s, 0)) if (not mapping or mapping.get(s) in ("HOSE", "HNX")) else 0,
+        )
         for s, (q, v) in total.items()
     }
 
@@ -333,10 +351,11 @@ def ws_board_totals(conn: sqlite3.Connection, day: date) -> dict[str, WsTotals]:
     for s, t in ws_totals(conn, day).items():
         b = mapping.get(s)
         if b:
-            acc = out.setdefault(b, [0, 0, 0])
+            acc = out.setdefault(b, [0, 0, 0, 0])
             acc[0] += t.qty
             acc[1] += t.value
             acc[2] += t.opening_qty
+            acc[3] += t.atc_qty
     return {b: WsTotals(*v) for b, v in out.items()}
 
 
@@ -357,6 +376,27 @@ class ReconcileRow:
     value_rel_diff: float
     opening_qty: int
     note: str
+    atc_qty: int = 0
+    rest_deal: int | None = None  # totalDeal (negotiated trades): a separate REST field, not in trade_tick
+    explanation: str = ""
+
+
+def explain_difference(diff: int, opening: int, atc: int, deal: int) -> str:
+    """Say which known amount a difference (websocket minus REST, in shares) equals, if any. Only an EXACT numeric
+    coincidence with the HOSE opening match, the ATC match, the negotiated volume (totalDeal) or a sum of them is reported,
+    and always as unverified: nothing else is guessed. Otherwise the difference is left as [Kiểm tra]."""
+    if diff == 0:
+        return "khớp"
+    parts = (("totalDeal (thỏa thuận)", deal), ("khớp mở cửa HOSE", opening), ("ATC", atc))
+    candidates = [(name, amount) for name, amount in parts]
+    candidates += [("khớp mở cửa + ATC", opening + atc), ("totalDeal + ATC", deal + atc),
+                   ("totalDeal + khớp mở cửa", deal + opening), ("totalDeal + khớp mở cửa + ATC", deal + opening + atc)]
+    for name, amount in candidates:
+        if amount > 0 and abs(diff) == amount:
+            side = ("REST (totalMatch) nhiều hơn trade_tick" if diff < 0 else "trade_tick nhiều hơn REST (totalMatch)")
+            return (f"{side} đúng {amount:,} cp = {name} (trùng số học; [Kiểm tra] nguyên nhân chưa được xác minh)"
+                    .replace(",", "."))
+    return "[Kiểm tra] chưa giải thích được"
 
 
 def _rel(ws: int, rest: int | None) -> float:
@@ -369,7 +409,7 @@ def reconcile_day(conn: sqlite3.Connection, day: date, tolerance: float = 0.0) -
     Empty when there is no daily_summary table or no row for the day."""
     try:
         summary = conn.execute(
-            "SELECT kind, code, trading_date, total_match, total_match_value FROM daily_summary WHERE trading_date = ? "
+            "SELECT kind, code, trading_date, total_match, total_match_value, total_deal FROM daily_summary WHERE trading_date = ? "
             "ORDER BY kind = 'symbol', code", (day.isoformat(),)).fetchall()
     except sqlite3.OperationalError:
         return []
@@ -379,7 +419,7 @@ def reconcile_day(conn: sqlite3.Connection, day: date, tolerance: float = 0.0) -
     by_symbol, by_board = ws_totals(conn, day), ws_board_totals(conn, day)
     rows: list[ReconcileRow] = []
     for r in summary:
-        kind, code, rest_qty, rest_value = r[0], r[1], r[3], r[4]
+        kind, code, rest_qty, rest_value, rest_deal = r[0], r[1], r[3], r[4], r[5]
         note = ""
         if kind == "index":
             board = INDEX_BOARD.get(code)
@@ -389,15 +429,19 @@ def reconcile_day(conn: sqlite3.Connection, day: date, tolerance: float = 0.0) -
             board = mapping.get(code) if mapping else config.DEFAULT_BOARD
             ws = by_symbol.get(code)
         if ws is None:
-            ws = WsTotals(0, 0, 0)
-            note = (note + "; " if note else "") + "no websocket trades for this symbol on that day" if kind == "symbol" else note
+            ws = WsTotals(0, 0, 0, 0)
+            if kind == "symbol":
+                note = (note + "; " if note else "") + "no websocket trades for this symbol on that day"
         if rest_qty is None:
             rows.append(ReconcileRow(kind, code, board, r[2], ws.qty, None, None, float("nan"), False, ws.value, rest_value,
-                                     float("nan"), ws.opening_qty, (note + "; " if note else "") + "totalMatch is null"))
+                                     float("nan"), ws.opening_qty, (note + "; " if note else "") + "totalMatch is null",
+                                     ws.atc_qty, rest_deal, "[Kiểm tra] REST totalMatch is null"))
             continue
         cmp = reconcile_volume(ws.qty, int(rest_qty), tolerance)
-        rows.append(ReconcileRow(kind, code, board, r[2], ws.qty, int(rest_qty), cmp.diff, cmp.rel_diff, cmp.match, ws.value,
-                                 rest_value, _rel(ws.value, rest_value), ws.opening_qty, note))
+        rows.append(ReconcileRow(
+            kind, code, board, r[2], ws.qty, int(rest_qty), cmp.diff, cmp.rel_diff, cmp.match, ws.value, rest_value,
+            _rel(ws.value, rest_value), ws.opening_qty, note, ws.atc_qty, rest_deal,
+            explain_difference(cmp.diff, ws.opening_qty, ws.atc_qty, rest_deal or 0)))
     return rows
 
 
@@ -450,4 +494,21 @@ def format_reconciliation(rows: Sequence[ReconcileRow], day: date, tolerance: fl
             lines.append(f"  {b:<7}{s.n:>10}{s.n_match:>8}{_pct(s.median_abs_rel_diff).lstrip('+'):>14}{_pct(s.max_abs_rel_diff).lstrip('+'):>11}")
     lines += ["", "Data: securitiesSummary REST totals (daily_summary) and the collector's trade_tick. Not compared: negotiated "
               "trades (totalDeal) are not in trade_tick. [Kiểm tra] whether totalMatch includes the ATO/ATC matches."]
+    return "\n".join(lines)
+
+
+def format_explanations(rows: Sequence[ReconcileRow]) -> str:
+    """One line per row whose quantity differs: the difference, the known amounts and the explanation (or [Kiểm tra])."""
+    lines = ["Explanations of differences (difference = trade_tick - totalMatch, shares; only exact numeric coincidences are "
+             "named, causes are not verified)"]
+    shown = 0
+    for r in rows:
+        if r.diff == 0:
+            continue
+        shown += 1
+        diff = "n/a" if r.diff is None else _dots(r.diff)
+        lines.append(f"  {r.code} ({r.board or '?'}): diff {diff}; ATO HOSE {_dots(r.opening_qty)}, ATC {_dots(r.atc_qty)}, "
+                     f"totalDeal {_dots(r.rest_deal)}: {r.explanation}")
+    if not shown:
+        lines.append("  no difference to explain")
     return "\n".join(lines)
