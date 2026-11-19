@@ -1,27 +1,28 @@
 # Bảng số liệu cho báo cáo Liquidity Lens
 
-- Cơ sở dữ liệu: `liquidity_lens.db` (mở chỉ đọc). Tạo lúc 2026-11-18 22:37 (giờ Asia/Ho_Chi_Minh).
-- Ngày đưa vào bảng: 2026-11-18.
-- Ngày loại mặc định (phiên dượt, collector khởi động muộn): 2026-11-17.
+- Cơ sở dữ liệu: `export_copy.db` (mở chỉ đọc). Tạo lúc 2026-11-19 15:54 (giờ Asia/Ho_Chi_Minh).
+- Ngày đưa vào bảng: 2026-11-18, 2026-11-19.
+- Ngày loại mặc định (phiên dượt, collector khởi động muộn): (không).
 - Mọi số lấy từ cơ sở dữ liệu, không điền tay; ô không tính được để trống kèm ghi chú.
 - OBI và z-score là chỉ báo mô tả, không dự báo giá. Công cụ phân tích học thuật, không phải khuyến nghị đầu tư.
 
 ## 1. Tổng quan thu thập theo ngày
 
-Nguồn: Bảng DB: raw_message, book_snapshot, metrics_1m, collector_events, symbol_board. Ngày: 2026-11-18.
+Nguồn: Bảng DB: raw_message, book_snapshot, metrics_1m, collector_events, symbol_board. Ngày: 2026-11-18, 2026-11-19.
 
 Đơn vị: frame, snapshot, thanh phút và số mã là số đếm; gián đoạn tính bằng giây, giờ Asia/Ho_Chi_Minh
 
 | Ngày | Frame quote | Frame trade | Frame market_flag | Snapshot sổ lệnh | Số mã có snapshot HOSE | Số mã có snapshot HNX | Số mã có snapshot UPCOM | Số mã có snapshot ngoài symbol_board | Thanh phút (metrics_1m) | Frame quote không thành snapshot (trùng khung trước) | Gián đoạn kết nối trong giờ giao dịch (số khoảng) | Gián đoạn kết nối trong giờ giao dịch (giây) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-18 | 853.426 | 383.238 | 35 | 656.562 | 407 | 280 | 612 | 0 | 68.502 | 196.864 | 0 | 0 |
+| 2026-11-19 | 810.485 | 342.172 | 35 | 615.499 | 407 | 277 | 608 | 0 | 67.717 | 194.986 | 0 | 0 |
 
 - Frame quote không thành snapshot = frame quote nhận được trừ snapshot lưu; quote là snapshot đầy đủ nên khung trùng khung trước không mang thông tin mới và bị bỏ (docs/design.md mục 3). Collector khởi động lại có thể làm lệch một ít khung [Kiểm tra].
 - Gián đoạn = khoảng không có kết nối WebSocket dựng lại từ collector_events; chỉ phần nằm trong giờ giao dịch (09:00-11:30 và 13:00-15:00, không tính nghỉ trưa) được đếm. Khoảng đang mở tính đến 15:00.
 
 ## 2. Cờ phiên quan sát theo sàn
 
-Nguồn: Bảng DB: session_flag. Ngày: 2026-11-18.
+Nguồn: Bảng DB: session_flag. Ngày: 2026-11-18, 2026-11-19.
 
 Đơn vị: giờ:phút:giây, Asia/Ho_Chi_Minh
 
@@ -42,19 +43,35 @@ Nguồn: Bảng DB: session_flag. Ngày: 2026-11-18.
 | 2026-11-18 | UPCOM | 2 | BREAK | 11:30:01 |
 | 2026-11-18 | UPCOM | 3 | LO | 13:00:01 |
 | 2026-11-18 | UPCOM | 4 | C | 15:00:06 |
+| 2026-11-19 | HOSE | 1 | ATO | 09:00:01 |
+| 2026-11-19 | HOSE | 2 | LO | 09:15:00 |
+| 2026-11-19 | HOSE | 3 | BREAK | 11:30:00 |
+| 2026-11-19 | HOSE | 4 | LO | 13:00:00 |
+| 2026-11-19 | HOSE | 5 | ATC | 14:30:00 |
+| 2026-11-19 | HOSE | 6 | C | 14:45:01 |
+| 2026-11-19 | HNX | 1 | LO | 09:00:00 |
+| 2026-11-19 | HNX | 2 | BREAK | 11:30:00 |
+| 2026-11-19 | HNX | 3 | LO | 13:00:00 |
+| 2026-11-19 | HNX | 4 | ATC | 14:30:00 |
+| 2026-11-19 | HNX | 5 | C | 14:45:00 |
+| 2026-11-19 | UPCOM | 1 | LO | 09:00:03 |
+| 2026-11-19 | UPCOM | 2 | BREAK | 11:30:00 |
+| 2026-11-19 | UPCOM | 3 | LO | 13:00:00 |
+| 2026-11-19 | UPCOM | 4 | C | 15:00:07 |
 
 - Giờ là thời điểm t của thông điệp cờ (giờ Việt Nam). Cờ chỉ được gửi khi đổi trạng thái; cờ lặp lại liên tiếp được tính một lần.
 - Tên cờ quan sát: ATO, LO (khớp liên tục), BREAK (nghỉ trưa), ATC, C (đóng cửa); HNX không có ATO, UPCOM không có ATC (quan sát 17-18/11). Cờ DER không nằm trong phạm vi.
 
 ## 3. Chất lượng dữ liệu
 
-Nguồn: Bảng DB: book_snapshot (cột flags), market_ref, symbol_board, raw_message. Ngày: 2026-11-18.
+Nguồn: Bảng DB: book_snapshot (cột flags), market_ref, symbol_board, raw_message. Ngày: 2026-11-18, 2026-11-19.
 
 Đơn vị: số snapshot; tỉ lệ trong [0, 1] (markdown hiển thị phần trăm); số mã
 
 | Ngày | Snapshot | EMPTY_BID | EMPTY_ASK | CROSSED | BID_ORDER | ASK_ORDER | OUT_OF_BAND | OFF_TICK | BAD_QTY | Tỉ lệ snapshot không có market_ref | Frame quote trùng bị bỏ | Số mã không có snapshot HOSE | Số mã không có snapshot HNX | Số mã không có snapshot UPCOM |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-18 | 656.562 | 4.444 | 3.474 | 0 | 0 | 0 | 0 | 0 | 0 | 100,00% | 196.864 | 3 | 19 | 196 |
+| 2026-11-19 | 615.499 | 7.108 | 2.888 | 0 | 0 | 0 | 0 | 0 | 0 | 100,00% | 194.986 | 3 | 22 | 200 |
 
 - Cờ chất lượng là cột flags của book_snapshot (EMPTY_BID, EMPTY_ASK: một phía sổ trống; CROSSED: bid1 >= ask1). Snapshot có CROSSED, BID_ORDER, ASK_ORDER, OUT_OF_BAND hoặc BAD_QTY bị loại khỏi thanh phút.
 - market_ref không được điền (server không gửi trần/sàn/tham chiếu qua WebSocket), nên tỉ lệ snapshot không có market_ref gần 100% và kiểm tra OUT_OF_BAND không chạy (docs/design.md mục 1).
@@ -62,7 +79,7 @@ Nguồn: Bảng DB: book_snapshot (cột flags), market_ref, symbol_board, raw_m
 
 ## 4. Khớp định kỳ ATO/ATC theo sàn
 
-Nguồn: Bảng DB: trade_tick, symbol_board. Ngày: 2026-11-18.
+Nguồn: Bảng DB: trade_tick, symbol_board. Ngày: 2026-11-18, 2026-11-19.
 
 Đơn vị: tick, cổ phiếu, VND (price × qty); tỉ lệ trong [0, 1]
 
@@ -71,6 +88,9 @@ Nguồn: Bảng DB: trade_tick, symbol_board. Ngày: 2026-11-18.
 | 2026-11-18 | HOSE | ATO | 3.852 | 4.755.800 | 98.562.818.000 | 0,90% | 0,88% | không (loại khỏi volume thanh theo cửa sổ khớp mở cửa HOSE) |
 | 2026-11-18 | HOSE | ATC | 18.889 | 60.004.600 | 1.327.408.259.000 | 11,33% | 11,92% | không (sau 14:30 không có thanh phút liên tục, nên khớp ATC không nằm trong chỉ số nào) |
 | 2026-11-18 | HNX | ATC | 1.688 | 4.063.500 | 58.460.840.000 | 8,50% | 9,90% | không (sau 14:30 không có thanh phút liên tục, nên khớp ATC không nằm trong chỉ số nào) |
+| 2026-11-19 | HOSE | ATO | 3.979 | 4.779.600 | 105.331.858.000 | 1,07% | 1,13% | không (loại khỏi volume thanh theo cửa sổ khớp mở cửa HOSE) |
+| 2026-11-19 | HOSE | ATC | 12.567 | 41.241.100 | 873.621.790.000 | 9,25% | 9,38% | không (sau 14:30 không có thanh phút liên tục, nên khớp ATC không nằm trong chỉ số nào) |
+| 2026-11-19 | HNX | ATC | 1.246 | 2.840.400 | 38.647.330.000 | 6,01% | 6,60% | không (sau 14:30 không có thanh phút liên tục, nên khớp ATC không nằm trong chỉ số nào) |
 
 - ATO của HOSE: tick đóng dấu trong cửa sổ 09:15:00-09:15:01 (config.OPENING_MATCH_WINDOW). ATC: tick đóng dấu từ 14:45:00 của HOSE và HNX [Giả định, theo quan sát 17-18/11; rc.ATC_PRINT_FROM].
 - Tỉ lệ = khớp định kỳ chia tổng khối lượng (hoặc giá trị) cả ngày của cùng sàn, tính trên các mã trong symbol_board và trade_tick, gồm cả khớp định kỳ.
@@ -79,7 +99,7 @@ Nguồn: Bảng DB: trade_tick, symbol_board. Ngày: 2026-11-18.
 
 ## 5. Cảnh báo theo ngày và theo chỉ số
 
-Nguồn: Bảng DB: alerts, metrics_1m (z-score đã lưu). Ngày: 2026-11-18.
+Nguồn: Bảng DB: alerts, metrics_1m (z-score đã lưu). Ngày: 2026-11-18, 2026-11-19.
 
 Đơn vị: số cảnh báo, số đợt, số thanh; z không có đơn vị; tỉ lệ trong [0, 1]
 
@@ -89,6 +109,10 @@ Nguồn: Bảng DB: alerts, metrics_1m (z-score đã lưu). Ngày: 2026-11-18.
 | 2026-11-18 | spread_bps | 1.841 | 461 | 1.139 | 46.034 | 2,1698 | 5,2945 | 2026-11-18 | trong mẫu | tạm thời | có |  |  |  |
 | 2026-11-18 | volume | 1.849 | 463 | 1.775 | 46.234 | 2,8108 | 10,0097 | 2026-11-18 | trong mẫu | tạm thời | có |  |  |  |
 | 2026-11-18 | tất cả | 5.531 | 1.385 | 4.049 |  |  |  | 2026-11-18 | trong mẫu | tạm thời | có | 68.502 | 6.133 | 8,95% |
+| 2026-11-19 | obi3 | 1.814 | 452 | 1.126 | 45.057 | 2,6203 | 4,2696 | 2026-11-18 | ngoài mẫu | tạm thời | có |  |  |  |
+| 2026-11-19 | spread_bps | 1.829 | 381 | 1.104 | 45.057 | 2,1698 | 5,2945 | 2026-11-18 | ngoài mẫu | tạm thời | có |  |  |  |
+| 2026-11-19 | volume | 1.831 | 457 | 1.728 | 45.702 | 2,8108 | 10,0097 | 2026-11-18 | ngoài mẫu | tạm thời | có |  |  |  |
+| 2026-11-19 | tất cả | 5.474 | 1.290 | 3.958 |  |  |  | 2026-11-18 | ngoài mẫu | tạm thời | có | 67.717 | 6.042 | 8,92% |
 
 - Ngưỡng hiện hành: WATCH = p95, ALERT = p99 của |z| từng chỉ số, hiệu chỉnh trên 2026-11-18 (ngưỡng tạm thời: cần 4 phiên).
 - 'trong mẫu': ngày nằm trong các ngày hiệu chỉnh, nên tỉ lệ vượt ngưỡng xấp xỉ 5% (WATCH trở lên) và 1% (ALERT) theo cấu trúc, chưa phải kiểm định; 'ngoài mẫu': ngày không dùng để hiệu chỉnh, mới cho biết ngưỡng có ổn định không.
@@ -96,7 +120,7 @@ Nguồn: Bảng DB: alerts, metrics_1m (z-score đã lưu). Ngày: 2026-11-18.
 
 ## 6. Độ nhạy sàn σ của spread_bps (không sàn, 5%, 10%)
 
-Nguồn: Bảng DB: metrics_1m (spread_bps, z_*). Ngày: 2026-11-18.
+Nguồn: Bảng DB: metrics_1m (spread_bps, z_*). Ngày: 2026-11-18, 2026-11-19.
 
 Đơn vị: z không có đơn vị; sàn là tỉ lệ so với |μ| (markdown hiển thị phần trăm)
 
@@ -105,6 +129,9 @@ Nguồn: Bảng DB: metrics_1m (spread_bps, z_*). Ngày: 2026-11-18.
 | 2026-11-18 | 0,00% |  | 2,7487 | 5,2947 | 42.109 | 2.106 | 422 | 1.132 | 5.780 | 3.132,0016 | trong mẫu |
 | 2026-11-18 | 5,00% |  | 2,1887 | 5,2946 | 46.034 | 2.302 | 461 | 1.148 | 6.132 | 157,1709 | trong mẫu |
 | 2026-11-18 | 10,00% | * | 2,1698 | 5,2945 | 46.034 | 2.302 | 461 | 1.139 | 6.133 | 78,5855 | trong mẫu |
+| 2026-11-19 | 0,00% |  | 2,7487 | 5,2947 | 42.109 | 2.028 | 381 | 1.065 | 5.689 | 14.290,883 | ngoài mẫu |
+| 2026-11-19 | 5,00% |  | 2,1887 | 5,2946 | 46.034 | 2.182 | 379 | 1.103 | 6.017 | 352,5164 | ngoài mẫu |
+| 2026-11-19 | 10,00% | * | 2,1698 | 5,2945 | 46.034 | 2.210 | 381 | 1.104 | 6.042 | 176,2582 | ngoài mẫu |
 
 - Cùng nội dung với bảng 'Độ nhạy sàn σ của spread_bps' của scripts/materialize.py; z tính lại từ spread_bps đã lưu (cửa sổ 30 thanh, tối thiểu 15), ngưỡng hiệu chỉnh lại theo từng mức sàn trên 2026-11-18.
 - Sàn σ: σ_eff = max(σ, sàn × |μ|). Dòng có dấu * là mức đang áp dụng (config.SPREAD_SIGMA_FLOOR_REL). Số cảnh báo luôn xấp xỉ 5% và 1% số z theo cách hiệu chỉnh trong mẫu; điều thay đổi thật là bar nào bị gắn cờ và thang của z.
@@ -117,21 +144,30 @@ Nguồn: Bảng DB: metrics_1m (spread_bps, z_*). Ngày: 2026-11-18.
   10% *           2.17    5.29       46034           2302          461      1139                       6133      78.6
 ```
 
+```
+Độ nhạy sàn σ của spread_bps, đánh giá trên 2026-11-19 (floor = tỉ lệ của trung bình cửa sổ dùng làm σ tối thiểu; đang áp dụng: 10%; ngưỡng được hiệu chỉnh lại theo từng dòng nên số cảnh báo xấp xỉ 5% số quan sát theo cấu trúc)
+  floor          WATCH   ALERT  n z-scores  spread alerts  ALERT-level  episodes  bars flagged (any metric)   max |z|
+  no floor        2.75    5.29       42109           2028          381      1065                       5689   14290.9
+  5%              2.19    5.29       46034           2182          379      1103                       6017     352.5
+  10% *           2.17    5.29       46034           2210          381      1104                       6042     176.3
+```
+
 ## 7. Bề rộng cửa sổ 30 thanh theo số phút thực
 
-Nguồn: Bảng DB: metrics_1m (spread_bps). Ngày: 2026-11-18.
+Nguồn: Bảng DB: metrics_1m (spread_bps). Ngày: 2026-11-18, 2026-11-19.
 
 Đơn vị: phút
 
 | Ngày | Số cửa sổ | Trung vị (phút) | p90 (phút) | p99 (phút) |
 | --- | --- | --- | --- | --- |
 | 2026-11-18 | 46.034 | 31 | 67 | 118 |
+| 2026-11-19 | 45.057 | 31 | 66 | 118 |
 
 - Cửa sổ z-score là 30 thanh (không phải 30 phút): phút không có thanh (sổ không đổi) bị bỏ qua. Bề rộng = số phút từ thanh cũ nhất trong cửa sổ đến thanh hiện tại, tính cho mỗi thanh spread có đủ lịch sử, theo nhóm (mã, buổi sáng hoặc chiều).
 
 ## 8. Đối chiếu tổng khối lượng với securitiesSummary
 
-Nguồn: Bảng DB: daily_summary, trade_tick, symbol_board. Ngày: 2026-11-18.
+Nguồn: Bảng DB: daily_summary, trade_tick, symbol_board. Ngày: 2026-11-18, 2026-11-19.
 
 Đơn vị: cổ phiếu, VND; chênh = trade_tick trừ totalMatch
 
@@ -155,13 +191,31 @@ Nguồn: Bảng DB: daily_summary, trade_tick, symbol_board. Ngày: 2026-11-18.
 | 2026-11-18 | symbol | VGI | UPCOM | 293.000 | 293.000 | 0 | 0,00% | 20.383.700.000 | 20.383.700.000 | 0,00% | khớp |  |
 | 2026-11-18 | symbol | VIC | HOSE | 1.799.100 | 1.799.100 | 0 | 0,00% | 443.048.170.000 | 443.048.170.000 | 0,00% | khớp |  |
 | 2026-11-18 | symbol | VIX | HOSE | 29.169.100 | 29.169.100 | 0 | 0,00% | 370.484.750.000 | 370.484.750.000 | 0,00% | khớp |  |
+| 2026-11-19 | index | HNXINDEX | HNX | 47.233.500 | 47.360.607 | -127.107 | -0,27% | 585.159.930.000 | 584.002.928.200 | 0,20% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-19 | index | UPCOMINDEX | UPCOM | 16.728.200 | 15.977.498 | 750.702 | 4,70% | 260.625.060.000 | 226.222.396.600 | 15,21% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-19 | index | VNINDEX | HOSE | 445.788.000 | 446.323.173 | -535.173 | -0,12% | 9.311.850.444.000 | 9.327.875.795.490 | -0,17% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-19 | symbol | ACV | UPCOM | 436.400 | 436.400 | 0 | 0,00% | 16.460.310.000 | 16.460.310.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | CEO | HNX | 5.234.600 | 5.234.600 | 0 | 0,00% | 61.954.100.000 | 61.954.100.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | FPT | HOSE | 18.437.700 | 18.437.700 | 0 | 0,00% | 852.509.975.000 | 852.509.975.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | HNG | UPCOM | 2.429.300 | 2.429.300 | 0 | 0,00% | 13.770.900.000 | 13.770.900.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | HPG | HOSE | 15.354.200 | 15.354.200 | 0 | 0,00% | 313.837.170.000 | 313.837.170.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | HUT | HNX | 8.110.400 | 8.110.400 | 0 | 0,00% | 99.621.650.000 | 99.621.650.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | MBS | HNX | 2.543.700 | 2.543.700 | 0 | 0,00% | 39.558.620.000 | 39.558.620.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | MSR | UPCOM | 844.400 | 844.400 | 0 | 0,00% | 43.340.350.000 | 43.340.350.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | PHP | UPCOM | 351.500 | 351.500 | 0 | 0,00% | 15.716.630.000 | 15.716.630.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | PVS | HNX | 2.403.900 | 2.403.900 | 0 | 0,00% | 64.200.960.000 | 64.200.960.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | SHS | HNX | 7.903.600 | 7.903.600 | 0 | 0,00% | 103.895.880.000 | 103.895.880.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | VGI | UPCOM | 223.100 | 223.100 | 0 | 0,00% | 15.203.690.000 | 15.203.690.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | VIC | HOSE | 1.778.600 | 1.778.600 | 0 | 0,00% | 428.411.800.000 | 428.411.800.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | VIX | HOSE | 30.610.400 | 30.610.400 | 0 | 0,00% | 391.182.250.000 | 391.182.250.000 | 0,00% | khớp |  |
+| 2026-11-19 | symbol | VPB | HOSE | 16.907.300 | 16.907.300 | 0 | 0,00% | 350.454.200.000 | 350.454.200.000 | 0,00% | khớp |  |
 
 - Mã: tổng trade_tick (mọi tick của ngày, gồm khớp mở cửa và ATC, không gồm thỏa thuận) so với totalMatch. Chỉ số: tổng các mã collector theo dõi của sàn đó so với totalMatch của chỉ số; phạm vi của totalMatch chỉ số chưa rõ [Kiểm tra].
 - Giải thích chỉ nêu khi chênh trùng đúng số học với khớp mở cửa, ATC, totalDeal hoặc tổng của chúng; nguyên nhân chưa được xác minh.
 
 ## 9. Top 10 mã theo giá trị khớp và theo spread trung vị, mỗi sàn
 
-Nguồn: Bảng DB: trade_tick, metrics_1m, symbol_board. Ngày: 2026-11-18.
+Nguồn: Bảng DB: trade_tick, metrics_1m, symbol_board. Ngày: 2026-11-18, 2026-11-19.
 
 Đơn vị: VND; spread tính bằng điểm cơ bản (bps)
 
@@ -227,6 +281,66 @@ Nguồn: Bảng DB: trade_tick, metrics_1m, symbol_board. Ngày: 2026-11-18.
 | 2026-11-18 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 8 | VEA | 10.661.450.000 | 33,389 | 268 |
 | 2026-11-18 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 9 | CLI | 11.961.480.000 | 36,1664 | 77 |
 | 2026-11-18 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 10 | VLB | 1.168.580.000 | 37,8072 | 156 |
+| 2026-11-19 | HOSE | giá trị khớp | 1 | FPT | 852.509.975.000 | 10,805 | 225 |
+| 2026-11-19 | HOSE | giá trị khớp | 2 | VIC | 428.411.800.000 | 8,261 | 225 |
+| 2026-11-19 | HOSE | giá trị khớp | 3 | VIX | 391.182.250.000 | 39,1389 | 225 |
+| 2026-11-19 | HOSE | giá trị khớp | 4 | VPB | 350.454.200.000 | 24,1255 | 225 |
+| 2026-11-19 | HOSE | giá trị khớp | 5 | HPG | 313.837.170.000 | 24,42 | 225 |
+| 2026-11-19 | HOSE | giá trị khớp | 6 | SSI | 264.208.930.000 | 25,5428 | 225 |
+| 2026-11-19 | HOSE | giá trị khớp | 7 | SHB | 258.822.450.000 | 47,7327 | 225 |
+| 2026-11-19 | HOSE | giá trị khớp | 8 | VCB | 216.013.250.000 | 19,6271 | 225 |
+| 2026-11-19 | HOSE | giá trị khớp | 9 | VHM | 211.780.450.000 | 16,5975 | 225 |
+| 2026-11-19 | HOSE | giá trị khớp | 10 | HDB | 199.426.160.000 | 22,7531 | 225 |
+| 2026-11-19 | HOSE | spread trung vị (thấp = thanh khoản tốt) | 1 | VJC | 117.056.800.000 | 7,3073 | 218 |
+| 2026-11-19 | HOSE | spread trung vị (thấp = thanh khoản tốt) | 2 | VIC | 428.411.800.000 | 8,261 | 225 |
+| 2026-11-19 | HOSE | spread trung vị (thấp = thanh khoản tốt) | 3 | DIG | 57.924.516.000 | 10,0452 | 225 |
+| 2026-11-19 | HOSE | spread trung vị (thấp = thanh khoản tốt) | 4 | NAF | 14.231.165.000 | 10,4221 | 74 |
+| 2026-11-19 | HOSE | spread trung vị (thấp = thanh khoản tốt) | 5 | REE | 37.559.705.000 | 10,5876 | 224 |
+| 2026-11-19 | HOSE | spread trung vị (thấp = thanh khoản tốt) | 6 | VPL | 21.809.740.000 | 10,5988 | 225 |
+| 2026-11-19 | HOSE | spread trung vị (thấp = thanh khoản tốt) | 7 | VDS | 3.939.256.000 | 10,6326 | 204 |
+| 2026-11-19 | HOSE | spread trung vị (thấp = thanh khoản tốt) | 8 | HHV | 18.392.637.000 | 10,7585 | 225 |
+| 2026-11-19 | HOSE | spread trung vị (thấp = thanh khoản tốt) | 9 | FPT | 852.509.975.000 | 10,805 | 225 |
+| 2026-11-19 | HOSE | spread trung vị (thấp = thanh khoản tốt) | 10 | SIP | 10.907.710.000 | 11,422 | 219 |
+| 2026-11-19 | HNX | giá trị khớp | 1 | SHS | 103.895.880.000 | 76,6284 | 240 |
+| 2026-11-19 | HNX | giá trị khớp | 2 | HUT | 99.621.650.000 | 81,6327 | 240 |
+| 2026-11-19 | HNX | giá trị khớp | 3 | PVS | 64.200.960.000 | 37,3832 | 240 |
+| 2026-11-19 | HNX | giá trị khớp | 4 | CEO | 61.954.100.000 | 84,3882 | 240 |
+| 2026-11-19 | HNX | giá trị khớp | 5 | MBS | 39.558.620.000 | 64,3087 | 240 |
+| 2026-11-19 | HNX | giá trị khớp | 6 | IDC | 25.798.230.000 | 29,7177 | 239 |
+| 2026-11-19 | HNX | giá trị khớp | 7 | VC3 | 17.355.070.000 | 42,8266 | 152 |
+| 2026-11-19 | HNX | giá trị khớp | 8 | TIG | 15.133.990.000 | 392,1569 | 235 |
+| 2026-11-19 | HNX | giá trị khớp | 9 | BVS | 14.294.510.000 | 38,5356 | 232 |
+| 2026-11-19 | HNX | giá trị khớp | 10 | MST | 14.281.300.000 | 118,3432 | 144 |
+| 2026-11-19 | HNX | spread trung vị (thấp = thanh khoản tốt) | 1 | IDC | 25.798.230.000 | 29,7177 | 239 |
+| 2026-11-19 | HNX | spread trung vị (thấp = thanh khoản tốt) | 2 | PVS | 64.200.960.000 | 37,3832 | 240 |
+| 2026-11-19 | HNX | spread trung vị (thấp = thanh khoản tốt) | 3 | NTP | 5.416.070.000 | 37,9507 | 181 |
+| 2026-11-19 | HNX | spread trung vị (thấp = thanh khoản tốt) | 4 | BVS | 14.294.510.000 | 38,5356 | 232 |
+| 2026-11-19 | HNX | spread trung vị (thấp = thanh khoản tốt) | 5 | VC3 | 17.355.070.000 | 42,8266 | 152 |
+| 2026-11-19 | HNX | spread trung vị (thấp = thanh khoản tốt) | 6 | KSF | 5.278.960.000 | 44,6098 | 58 |
+| 2026-11-19 | HNX | spread trung vị (thấp = thanh khoản tốt) | 7 | VTZ | 14.023.590.000 | 49,14 | 161 |
+| 2026-11-19 | HNX | spread trung vị (thấp = thanh khoản tốt) | 8 | TMB | 2.821.610.000 | 53,1915 | 141 |
+| 2026-11-19 | HNX | spread trung vị (thấp = thanh khoản tốt) | 9 | PLC | 3.192.600.000 | 53,3333 | 187 |
+| 2026-11-19 | HNX | spread trung vị (thấp = thanh khoản tốt) | 10 | VGS | 7.605.930.000 | 53,9084 | 227 |
+| 2026-11-19 | UPCOM | giá trị khớp | 1 | MSR | 43.340.350.000 | 19,4742 | 270 |
+| 2026-11-19 | UPCOM | giá trị khớp | 2 | ACV | 16.460.310.000 | 26,4901 | 264 |
+| 2026-11-19 | UPCOM | giá trị khớp | 3 | PHP | 15.716.630.000 | 22,805 | 255 |
+| 2026-11-19 | UPCOM | giá trị khớp | 4 | VGI | 15.203.690.000 | 14,7167 | 255 |
+| 2026-11-19 | UPCOM | giá trị khớp | 5 | HNG | 13.770.900.000 | 176,9912 | 227 |
+| 2026-11-19 | UPCOM | giá trị khớp | 6 | VCP | 12.619.650.000 | 85,3485 | 245 |
+| 2026-11-19 | UPCOM | giá trị khớp | 7 | VEA | 11.607.150.000 | 33,2779 | 263 |
+| 2026-11-19 | UPCOM | giá trị khớp | 8 | CLI | 11.482.260.000 | 35,3982 | 98 |
+| 2026-11-19 | UPCOM | giá trị khớp | 9 | OIL | 8.184.280.000 | 84,3882 | 265 |
+| 2026-11-19 | UPCOM | giá trị khớp | 10 | DDV | 6.288.430.000 | 67,7966 | 237 |
+| 2026-11-19 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 1 | VGR | 753.670.000 | 7,7012 | 42 |
+| 2026-11-19 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 2 | VGI | 15.203.690.000 | 14,7167 | 255 |
+| 2026-11-19 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 3 | MSR | 43.340.350.000 | 19,4742 | 270 |
+| 2026-11-19 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 4 | QNS | 1.820.040.000 | 20,7684 | 145 |
+| 2026-11-19 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 5 | PHP | 15.716.630.000 | 22,805 | 255 |
+| 2026-11-19 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 6 | ACV | 16.460.310.000 | 26,4901 | 264 |
+| 2026-11-19 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 7 | VEA | 11.607.150.000 | 33,2779 | 263 |
+| 2026-11-19 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 8 | FOC | 266.960.000 | 35,1494 | 52 |
+| 2026-11-19 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 9 | CLI | 11.482.260.000 | 35,3982 | 98 |
+| 2026-11-19 | UPCOM | spread trung vị (thấp = thanh khoản tốt) | 10 | FOX | 1.231.110.000 | 37,4532 | 154 |
 
 - Xếp hạng theo spread chỉ xét mã có ít nhất 30 thanh phút trong ngày (TOP_MIN_BARS = 30, [Giả định]); mã ít thanh có số liệu kém ổn định.
 - Giá trị khớp = tổng price × qty của mọi tick trong ngày (gồm khớp định kỳ). Spread trung vị là trung vị spread_bps của các thanh phút; thấp hơn nghĩa là chênh lệch giá mua/bán nhìn thấy hẹp hơn. Đây là mô tả thanh khoản, không phải khuyến nghị.

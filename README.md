@@ -106,6 +106,12 @@ streamlit run src/liquidity_lens/app/dashboard.py
 pytest -q
 ```
 
+**8. Báo cáo gián đoạn dữ liệu của một ngày** (chỉ đọc DB): liệt kê sự kiện `DISCONNECT`, `CONNECT_FAILED`, `RECONNECT_WAIT`, `COLLECTOR_START`, khoảng mất kết nối trong giờ giao dịch (09:00-11:30 và 13:00-15:00), phút có số frame thấp bất thường so với trung vị cùng pha của phiên, và số thanh `metrics_1m` thiếu; không điền hay nội suy.
+
+```
+python scripts/gap_report.py --db data/liquidity_lens.db --date 2026-11-19 --out reports/gaps_2026-11-19.md
+```
+
 Các script khác: `scripts/list_securities.py` (danh sách mã từ REST), `scripts/build_watchlist.py`, `scripts/replay_capture.py` (phát lại tệp ghi thô), `scripts/smoke_test.py` (thử REST và WebSocket, không chạy khi collector đang chạy).
 
 ## Tái lập kết quả từ DB
