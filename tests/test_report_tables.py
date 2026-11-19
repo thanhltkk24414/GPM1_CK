@@ -11,6 +11,7 @@ import csv
 import hashlib
 import io
 import json
+import sqlite3
 import statistics
 import subprocess
 import sys
@@ -408,3 +409,25 @@ def test_securities_summary_index_note_is_in_vietnamese(tmp_path):
     assert r["ws_qty"] == 3_050 and r["diff"] == 0
     assert "chứng quyền" in r["note"] and "index total" not in r["note"] and "[Kiểm tra]" in r["note"]
     c.close()
+
+
+# ------------------------------------------------------------------------------------------ loud warning on a stale alerts table
+def test_cli_stops_loudly_when_alerts_do_not_match_the_thresholds(tmp_path):
+    path = R.build_report_db(tmp_path / "stale.db")
+    w = sqlite3.connect(path)
+    w.execute("DELETE FROM alerts WHERE metric = 'obi3' AND severity = 'WATCH'")          # an interrupted or outdated materialize
+    w.commit()
+    w.close()
+    out = tmp_path / "o"
+    r = _run("--db", str(path), "--dates", R.D18, "--out", str(out))
+    assert r.returncode == 3, r.stdout + r.stderr
+    assert "KHÔNG KHỚP" in r.stderr and R.D18 in r.stderr and "materialize" in r.stderr
+    md = (out / "report_tables.md").read_text(encoding="utf-8")
+    assert "CẢNH BÁO" in md.split("## 1.")[0] and "materialize" in md.split("## 1.")[0]     # the banner is at the top of the file
+    assert (out / "05_canh_bao.csv").exists()                                              # the files are still written, for inspection
+
+
+def test_cli_is_quiet_and_succeeds_when_alerts_match(db, tmp_path):
+    r = _run("--db", str(db), "--out", str(tmp_path / "ok"))
+    assert r.returncode == 0 and "KHÔNG KHỚP" not in r.stderr
+    assert "CẢNH BÁO" not in (tmp_path / "ok" / "report_tables.md").read_text(encoding="utf-8").split("## 1.")[0]

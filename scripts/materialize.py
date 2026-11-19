@@ -15,7 +15,7 @@ from pathlib import Path
 
 from liquidity_lens import config
 from liquidity_lens.analytics.calibration import (
-    alert_rates, calibrate_thresholds, format_sensitivity, format_thresholds, rebuild_alerts, spread_sensitivity,
+    AlertMismatch, alert_rates, calibrate_thresholds, format_sensitivity, format_thresholds, spread_sensitivity, verify_alerts,
 )
 from liquidity_lens.analytics.materialize import materialize_metrics
 from liquidity_lens.data.report import data_quality_report, format_report
@@ -25,6 +25,8 @@ from liquidity_lens.data.store import init_db
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # the report has Vietnamese text; a Windows pipe defaults to cp1252
+        if hasattr(sys.stderr, "reconfigure"):
+            sys.stderr.reconfigure(encoding="utf-8")  # the error messages are Vietnamese; the default console encoding cannot show them
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--date", help="trading date YYYY-MM-DD (default: today, Asia/Ho_Chi_Minh)")
     ap.add_argument("--db", default=str(config.DB_PATH), help="SQLite path (default: config.DB_PATH)")
@@ -57,20 +59,28 @@ def main(argv: list[str] | None = None) -> int:
 
     conn = init_db(args.db)
     try:
-        bars, alerts = materialize_metrics(conn, day, symbols=symbols, window=args.window, min_periods=args.min_periods,
-                                       spread_sigma_floor_rel=args.spread_floor)
+        # metrics_1m and the final alerts are written together, in ONE transaction, with the percentile thresholds calibrated on
+        # `calib_dates` (the day is never left with fixed-threshold alerts), and the alerts are checked after writing.
+        try:
+            bars, alerts = materialize_metrics(conn, day, symbols=symbols, window=args.window, min_periods=args.min_periods,
+                                               spread_sigma_floor_rel=args.spread_floor, calibration_dates=calib_dates)
+        except AlertMismatch as exc:
+            print("=" * 100, file=sys.stderr)
+            print(f"ERROR: the alerts of {day.isoformat()} do not match the stored z-scores and the current thresholds. "
+                  "Nothing was written: the previous rows are intact.", file=sys.stderr)
+            print(f"ERROR: {exc}", file=sys.stderr)
+            print("=" * 100, file=sys.stderr)
+            return 3
         report = data_quality_report(conn, day, window=args.window, min_periods=args.min_periods)
-        # materialize_metrics wrote the alerts with the FIXED thresholds 2.0 / 3.0 (its defaults). Replace them with
-        # per-metric percentile thresholds from the calibration sessions when those have z-scores.
         thresholds = calibrate_thresholds(conn, calib_dates)
         if thresholds.by_metric:
-            alerts = rebuild_alerts(conn, day, thresholds, symbols=symbols)
             threshold_text = format_thresholds(
                 thresholds, alert_rates(conn, sorted(set(calib_dates) | {day.isoformat()}), thresholds))
             floors = sorted({0.0, 0.05, 0.10, args.spread_floor})
             threshold_text += "\n\n" + format_sensitivity(
                 spread_sensitivity(conn, calib_dates, [day.isoformat()], floors, args.window, args.min_periods),
                 day.isoformat(), args.spread_floor)
+            threshold_text += "\n\n" + verify_alerts(conn, day, thresholds, symbols).message
         else:
             threshold_text = ("Alert thresholds: FIXED watch 2.0 / alert 3.0 (not calibrated: calibration sessions "
                               f"{', '.join(calib_dates) or '(none)'} have no z-scores in metrics_1m, chưa có z-score). "

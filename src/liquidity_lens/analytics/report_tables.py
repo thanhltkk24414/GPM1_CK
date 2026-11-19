@@ -549,13 +549,30 @@ def _md_cell(x, fmt: str | None) -> str:
     return str(x).replace("|", "\\|").replace("\n", " ")
 
 
-def render_markdown(tables: Sequence[Table], db_name: str, days: Sequence[str], excluded: Sequence[str], generated: str) -> str:
+def alert_mismatch_days(tables: Sequence[Table]) -> list[str]:
+    """Days for which the alerts table does not match the count implied by the stored z-scores and the current thresholds (table 5)."""
+    for t in tables:
+        if t.key == "05_canh_bao":
+            return sorted({r["day"] for r in t.as_dicts() if r["table_matches"] == "không"})
+    return []
+
+
+def alert_mismatch_message(days: Sequence[str]) -> str:
+    return ("KHÔNG KHỚP: bảng alerts của " + ", ".join(days) + " không khớp số đếm theo ngưỡng hiện hành; số cảnh báo trong các bảng "
+            "dưới đây KHÔNG dùng được cho báo cáo cho tới khi chạy lại " + " và ".join(f"`python scripts/materialize.py --date {d}`" for d in days)
+            + " (xem bảng 5).")
+
+
+def render_markdown(tables: Sequence[Table], db_name: str, days: Sequence[str], excluded: Sequence[str], generated: str,
+                    warnings: Sequence[str] = ()) -> str:
     lines = ["# Bảng số liệu cho báo cáo Liquidity Lens", "",
              f"- Cơ sở dữ liệu: `{db_name}` (mở chỉ đọc). Tạo lúc {generated} (giờ Asia/Ho_Chi_Minh).",
              f"- Ngày đưa vào bảng: {', '.join(days) or '(không có)'}.",
              f"- Ngày loại mặc định (phiên dượt, collector khởi động muộn): {', '.join(excluded) or '(không)'}.",
              "- Mọi số lấy từ cơ sở dữ liệu, không điền tay; ô không tính được để trống kèm ghi chú.",
              "- OBI và z-score là chỉ báo mô tả, không dự báo giá. Công cụ phân tích học thuật, không phải khuyến nghị đầu tư.", ""]
+    for w in warnings:
+        lines += [f"> **CẢNH BÁO LỚN: {w}**", ""]
     for i, t in enumerate(tables, start=1):
         lines += [f"## {i}. {t.title}", "", f"Nguồn: {t.source}", "", f"Đơn vị: {t.unit}", ""]
         if not t.available:

@@ -1,0 +1,292 @@
+Liquidity Lens, materialize 2026-11-18
+minute bars: 68502   alerts: 6916
+
+By board (symbol_board has 1517 symbols; flag = the symbol's own board flag from session_flag, fallback schedule when none yet)
+  board  expected  with snapshots  snapshots  from fallback  snapshots by effective flag
+  HOSE   410       407             541415     7109           ATC: 21880, ATO: 17629, LO: 501906
+  HNX    299       280             64479      0              ATC: 1949, LO: 62530
+  UPCOM  808       612             50668      7646           BREAK: 308, LO: 50360
+Symbols not in symbol_board: 0 snapshot(s) of 0 symbol(s)
+
+Snapshots by STORED session flag column (the collector writes the HOSE flag for every symbol: not valid for HNX/UPCOM)
+  flag    snapshots
+  ATC     25367
+  ATO     41178
+  C       2043
+  LO      587107
+  (none)  867
+Snapshots without market_ref: 656562
+
+Connection gaps (from collector_events): 3 gap(s)
+  start     end       seconds  cause              failed attempts  last error
+  08:48:50  08:48:56  6        collector_stopped  0                -
+  11:41:38  12:27:06  2727     collector_stopped  1                ConnectionResetError
+  15:45:48  15:45:51  3        disconnect         0                -
+
+Collector events
+  PARSE_ERROR: 0
+  UNKNOWN_FRAME: 0
+
+Opening-match trades excluded from volume (09:15:00 to 09:15:01, kept in trade_tick; HOSE only)
+  symbol  trades  volume
+  AAA     12      2800
+  AAN     2       2500
+  ACB     37      16300
+  AFX     1       100
+  AGG     12      5600
+  AGR     4       3100
+  ANT     2       500
+  ANV     4       800
+  ASM     3       400
+  ASP     2       1000
+  BAF     7       4100
+  BCM     1       100
+  BFC     1       100
+  BID     125     52000
+  BMP     1       300
+  BSI     4       5300
+  BSR     84      54300
+  BVB     3       7000
+  BVH     4       400
+  CCL     1       400
+  CDC     16      14300
+  CII     39      27800
+  CLL     2       200
+  CMG     8       2100
+  CMX     3       2000
+  CRC     8       30000
+  CSV     8       1500
+  CTF     1       100
+  CTG     30      15100
+  CTR     12      4100
+  CTS     14      18600
+  DAH     1       200
+  DBC     50      76200
+  DCL     6       2000
+  DCM     26      19800
+  DGC     14      8200
+  DGW     7       1400
+  DHA     1       100
+  DHC     5       1200
+  DIG     29      15500
+  DLG     3       500
+  DMX     2       400
+  DPG     2       200
+  DPM     19      10700
+  DPR     1       1000
+  DSE     9       23200
+  DVV     3       300
+  DXG     25      20800
+  DXS     12      20200
+  EIB     31      21000
+  ELC     21      8700
+  EVF     5       5600
+  EVG     1       200
+  FCN     6       1200
+  FMC     4       1800
+  FPT     349     164800
+  FRT     8       1200
+  FTS     18      7200
+  GAS     49      24200
+  GDA     1       100
+  GDT     3       900
+  GEE     15      20500
+  GEG     6       2100
+  GEL     11      17500
+  GEX     116     264900
+  GIL     2       200
+  GMD     18      3500
+  GVR     19      5000
+  HAG     34      445900
+  HAH     7       1100
+  HAS     1       200
+  HAX     1       300
+  HCD     4       3600
+  HCM     9       5200
+  HDB     28      303100
+  HDC     15      16900
+  HDG     36      17600
+  HHP     33      70000
+  HHS     6       4100
+  HHV     12      11900
+  HII     3       500
+  HIO     9       3000
+  HPA     2       900
+  HPG     105     130400
+  HQC     1       800
+  HSG     22      15700
+  HSL     6       4000
+  HTG     1       2000
+  HTN     1       3000
+  HU1     2       200
+  HVH     2       4200
+  HVN     1       100
+  IJC     11      4200
+  ILB     3       800
+  KDC     1       100
+  KDH     27      28600
+  KHG     25      103400
+  KOS     17      10500
+  KSB     8       1900
+  LBM     1       100
+  LCG     1       500
+  LDG     5       7600
+  LHG     2       700
+  LIX     6       1100
+  LPB     9       13800
+  LPS     1       10000
+  MBB     82      33000
+  MCH     5       700
+  MCP     1       200
+  MSB     34      115400
+  MSH     13      7100
+  MSN     16      9800
+  MWG     15      7500
+  MZG     1       100
+  NAB     11      24100
+  NAF     2       1200
+  NCT     8       2000
+  NKG     28      24600
+  NLG     5       1700
+  NNC     2       300
+  NT2     14      6300
+  NTL     2       1000
+  NVL     28      37900
+  OCB     8       2500
+  ORS     13      121200
+  PAC     8       1000
+  PAN     12      5000
+  PC1     13      7900
+  PDR     22      17100
+  PET     15      6100
+  PGV     1       100
+  PHR     1       100
+  PLX     31      11100
+  PNJ     59      27100
+  POW     73      56600
+  PPC     12      12700
+  PTB     2       200
+  PVD     18      16300
+  PVP     18      26500
+  PVT     81      137700
+  REE     7       1200
+  SAB     2       200
+  SBG     6       2000
+  SBT     9       34500
+  SCR     22      5000
+  SCS     3       1400
+  SGN     2       200
+  SGR     1       100
+  SHB     69      140700
+  SHI     1       200
+  SJD     8       11400
+  SJS     1       100
+  SRF     1       100
+  SSB     7       6000
+  SSI     74      75400
+  STB     14      7000
+  STK     1       100
+  SZC     6       600
+  TCB     67      33500
+  TCH     25      15700
+  TCI     1       500
+  TCL     3       300
+  TCM     1       100
+  TCO     5       50000
+  TCX     10      3400
+  THG     1       200
+  TLD     2       700
+  TLG     1       200
+  TLH     1       100
+  TNI     1       5500
+  TPB     34      226300
+  TSC     1       100
+  TTF     104     300600
+  TV2     4       1600
+  TVS     9       6500
+  VAB     5       2200
+  VCB     287     131500
+  VCF     1       100
+  VCG     22      8300
+  VCI     21      5800
+  VCK     18      63800
+  VDS     2       800
+  VGC     34      17700
+  VHC     5       2100
+  VHM     32      6500
+  VIB     33      94800
+  VIC     10      3500
+  VID     1       100
+  VIX     131     145900
+  VJC     15      79500
+  VND     36      29100
+  VNM     22      3900
+  VOS     2       200
+  VPB     32      10600
+  VPG     35      143900
+  VPI     38      30200
+  VPL     1       100
+  VPX     21      23900
+  VRC     1       100
+  VRE     20      5500
+  VSC     41      34500
+  VSI     1       100
+  VTO     2       200
+  VTP     14      3200
+  YBM     1       100
+  YEG     3       600
+
+Z-score windows with zero standard deviation (share of evaluated windows)
+  symbol  obi3  spread_bps  volume
+  AAH     0.00  1.00        0.00
+  CMS     0.00  0.00        1.00
+  CVN     0.00  1.00        0.00
+  DKC     -     -           1.00
+  DL1     0.00  1.00        0.08
+  DTR     0.00  1.00        0.00
+  EVS     0.00  1.00        0.00
+  HBC     0.00  1.00        0.00
+  HHG     0.00  1.00        0.31
+  ITQ     0.00  1.00        0.00
+  KVC     0.00  1.00        0.00
+  PAS     0.00  1.00        0.00
+  PFL     0.00  1.00        0.00
+  PSW     0.00  1.00        0.00
+  PWA     0.00  0.00        1.00
+  TIG     0.00  1.00        0.00
+  TTH     0.00  1.00        0.00
+  VNE     0.00  1.00        0.00
+  WCS     0.00  0.00        1.00
+  VHE     0.00  0.91        0.00
+  HNG     0.00  0.89        0.00
+  IDV     0.00  0.00        0.89
+  VNR     0.00  0.00        0.88
+  LAS     0.00  0.80        0.00
+  C4G     0.00  0.80        0.03
+  VFS     0.00  0.77        0.00
+  SVN     0.00  0.75        0.00
+  PCB     0.00  0.67        0.00
+  IDJ     0.00  0.67        0.00
+  TD6     0.00  0.63        0.11
+  showing the 30 symbols with the highest share, out of 565 symbols (use --symbols for others)
+
+Alert thresholds: percentiles of |z| per metric, pooled over the three boards (WATCH = p95, ALERT = p99)
+  [ngưỡng tạm thời, hiệu chỉnh trong mẫu] calibrated on 1 session(s) (2026-11-18); final from 4 sessions
+  metric          WATCH    ALERT  n z-scores
+  obi3            2.620    4.270       46034
+  spread_bps      2.170    5.295       46034
+  volume          2.811   10.010       46234
+  Share of bars reaching each threshold (in-sample rows equal the target by construction; only out-of-sample rows test the threshold):
+  day         metric      sample               n  >= WATCH  >= ALERT
+  2026-11-18  obi3        in-sample        46034     5.00%     1.00%
+  2026-11-18  spread_bps  in-sample        46034     5.00%     1.00%
+  2026-11-18  volume      in-sample        46234     5.00%     1.00%
+  Cảnh báo là bất thường thống kê của chỉ báo mô tả: không dự báo giá, không phải bằng chứng về hành vi của nhà đầu tư, không phải khuyến nghị mua bán.
+
+Độ nhạy sàn σ của spread_bps, đánh giá trên 2026-11-18 (floor = tỉ lệ của trung bình cửa sổ dùng làm σ tối thiểu; đang áp dụng: 10%; ngưỡng được hiệu chỉnh lại theo từng dòng nên số cảnh báo xấp xỉ 5% số quan sát theo cấu trúc)
+  floor          WATCH   ALERT  n z-scores  spread alerts  ALERT-level  episodes  bars flagged (any metric)   max |z|
+  no floor        2.75    5.29       42109           2106          422      1132                       5780    3132.0
+  5%              2.19    5.29       46034           2302          461      1148                       6132     157.2
+  10% *           2.17    5.29       46034           2302          461      1139                       6133      78.6
+
+khớp: bảng alerts ngày 2026-11-18 đúng số đếm theo ngưỡng hiện hành

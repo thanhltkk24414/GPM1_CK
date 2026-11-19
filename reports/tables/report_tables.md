@@ -1,6 +1,6 @@
 # Bảng số liệu cho báo cáo Liquidity Lens
 
-- Cơ sở dữ liệu: `export_copy.db` (mở chỉ đọc). Tạo lúc 2026-11-19 15:54 (giờ Asia/Ho_Chi_Minh).
+- Cơ sở dữ liệu: `liquidity_lens.db` (mở chỉ đọc). Tạo lúc 2026-11-19 16:22 (giờ Asia/Ho_Chi_Minh).
 - Ngày đưa vào bảng: 2026-11-18, 2026-11-19.
 - Ngày loại mặc định (phiên dượt, collector khởi động muộn): (không).
 - Mọi số lấy từ cơ sở dữ liệu, không điền tay; ô không tính được để trống kèm ghi chú.

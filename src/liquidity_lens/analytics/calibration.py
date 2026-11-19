@@ -60,12 +60,16 @@ def calibrate_thresholds(
     dates: Sequence[str],
     watch_percentile: float = config.ALERT_WATCH_PERCENTILE,
     alert_percentile: float = config.ALERT_ALERT_PERCENTILE,
+    override: "dict[str, dict[str, Sequence[float]]] | None" = None,
 ) -> Thresholds:
     """Per-metric WATCH/ALERT thresholds = percentiles of |z| pooled over `dates` (ISO strings, read from metrics_1m).
 
     A metric with no z-score on those dates, or whose WATCH percentile is 0 (nearly every z is exactly 0, which would flag
     every bar), gets no threshold. `dates` in the result are the ones that had at least one
-    z-score; `provisional` is True while fewer than config.THRESHOLD_FINAL_MIN_SESSIONS of them exist."""
+    z-score; `provisional` is True while fewer than config.THRESHOLD_FINAL_MIN_SESSIONS of them exist.
+
+    `override` ({day: {metric: [|z|, ...]}}) replaces what is stored in metrics_1m for that day: materialize uses it to calibrate with the
+    z-scores it is ABOUT to write, so the day can be written once, with its final thresholds."""
     if not 0 < watch_percentile < alert_percentile < 1:
         raise ValueError("percentiles must satisfy 0 < watch < alert < 1")
     used: list[str] = []
@@ -73,7 +77,7 @@ def calibrate_thresholds(
     for day in dates:
         had = False
         for m in METRICS:
-            vals = _z_values(conn, day, m)
+            vals = list(override[day].get(m, ())) if override and day in override else _z_values(conn, day, m)
             pooled[m] += vals
             had = had or bool(vals)
         if had:
@@ -271,3 +275,44 @@ def format_sensitivity(rows: Sequence[SensitivityRow], day: str, applied_floor: 
         lines.append(f"  {label:<12}{r.watch:>8.2f}{r.alert:>8.2f}{r.n_obs:>12}{r.n_alerts:>15}{r.n_alert_level:>13}"
                      f"{r.n_episodes:>10}{r.n_bars_flagged:>27}{r.max_abs_z:>10.1f}")
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------------------------------------------ check after writing
+@dataclass(frozen=True)
+class AlertCheck:
+    ok: bool
+    mismatches: list            # [{metric, severity, expected, actual}]
+    message: str
+
+
+class AlertMismatch(Exception):
+    """The alerts table of a day does not match the count implied by the stored z-scores and the current thresholds."""
+
+    def __init__(self, check: AlertCheck) -> None:
+        super().__init__(check.message)
+        self.check = check
+
+
+def verify_alerts(conn: sqlite3.Connection, trading_date: date, thresholds: Thresholds, symbols: Sequence[str] | None = None) -> AlertCheck:
+    """Compare the alerts of a day with the count implied by the z-scores stored in metrics_1m and `thresholds`: for every metric,
+    WATCH = |z| in [watch, alert) and ALERT = |z| >= alert; a metric without a threshold must have no alerts. Read-only."""
+    day = trading_date.isoformat()
+    sym_clause, sym_args = "", ()
+    if symbols:
+        sym_clause = f" AND symbol IN ({','.join('?' * len(symbols))})"
+        sym_args = tuple(symbols)
+    actual = {(r[0], r[1]): r[2] for r in conn.execute(
+        f"SELECT metric, severity, COUNT(*) FROM alerts WHERE minute LIKE ?{sym_clause} GROUP BY metric, severity", (day + "%", *sym_args))}
+    mismatches = []
+    for m in METRICS:
+        t = thresholds.by_metric.get(m)
+        zs = [abs(r[0]) for r in conn.execute(
+            f"SELECT {_Z_COLUMN[m]} FROM metrics_1m WHERE minute LIKE ? AND {_Z_COLUMN[m]} IS NOT NULL{sym_clause}", (day + "%", *sym_args))]
+        expected = {"WATCH": sum(1 for z in zs if t and t.watch <= z < t.alert), "ALERT": sum(1 for z in zs if t and z >= t.alert)}
+        for sev in ("WATCH", "ALERT"):
+            if expected[sev] != actual.get((m, sev), 0):
+                mismatches.append({"metric": m, "severity": sev, "expected": expected[sev], "actual": actual.get((m, sev), 0)})
+    if not mismatches:
+        return AlertCheck(True, [], f"khớp: bảng alerts ngày {day} đúng số đếm theo ngưỡng hiện hành")
+    detail = "; ".join(f"{x['metric']} {x['severity']}: mong đợi {x['expected']}, thực tế {x['actual']}" for x in mismatches)
+    return AlertCheck(False, mismatches, f"KHÔNG KHỚP: bảng alerts ngày {day} không khớp số đếm theo ngưỡng hiện hành ({detail})")

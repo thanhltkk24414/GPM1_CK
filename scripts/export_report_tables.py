@@ -19,6 +19,8 @@ from liquidity_lens.analytics import report_tables as rt
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
+        if hasattr(sys.stderr, "reconfigure"):
+            sys.stderr.reconfigure(encoding="utf-8")  # the error messages are Vietnamese; the default console encoding cannot show them
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--db", default=str(config.DB_PATH), help="SQLite path (default: config.DB_PATH)")
     ap.add_argument("--dates", help="comma-separated YYYY-MM-DD (default: every day with data except the rehearsal day)")
@@ -55,14 +57,22 @@ def main(argv: list[str] | None = None) -> int:
     written = [rt.write_csv(t, out) for t in tables if t.available]
     md_path = out / "report_tables.md"
     shown_excluded = [d for d in excluded if requested is None]
+    stale = rt.alert_mismatch_days(tables)
+    warnings = [rt.alert_mismatch_message(stale)] if stale else []
     md_path.write_text(rt.render_markdown(tables, Path(args.db).name, days, shown_excluded,
-                                          datetime.now(config.TZ).strftime("%Y-%m-%d %H:%M")), encoding="utf-8")
+                                          datetime.now(config.TZ).strftime("%Y-%m-%d %H:%M"), warnings), encoding="utf-8")
     print(f"Days: {', '.join(days)}" + (f" (left out: {', '.join(shown_excluded)})" if shown_excluded else ""))
     for t in tables:
         print(f"  {t.key}: " + (f"{len(t.rows)} row(s)" if t.available else t.missing_reason))
     print("Files:")
     for p in [*written, md_path]:
         print(f"  {p}")
+    if stale:   # the files are written for inspection, but the run does not pass silently
+        bar = "=" * 100
+        print(bar, file=sys.stderr)
+        print("ERROR: " + rt.alert_mismatch_message(stale), file=sys.stderr)
+        print(bar, file=sys.stderr)
+        return 3
     return 0
 
 

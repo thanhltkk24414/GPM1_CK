@@ -126,7 +126,7 @@ Loại: **dẫn xuất, tính lại được**. Một dòng cho mỗi (mã, phú
 
 ## `alerts`
 
-Loại: **dẫn xuất, tính lại được**. Một dòng cho mỗi cảnh báo: một chỉ số của một thanh có |z| đạt ngưỡng. Ghi bởi `scripts/materialize.py` (hoặc `rebuild_alerts`) từ z đã lưu trong `metrics_1m`; chạy lại cùng ngày xóa và ghi lại, không nhân đôi. Ngưỡng WATCH = p95 và ALERT = p99 của |z| từng chỉ số, hiệu chỉnh trên `config.CALIBRATION_DATES` (hiện một phiên: **ngưỡng tạm thời, hiệu chỉnh trong mẫu**). Cảnh báo là **bất thường thống kê**, không dự báo giá, không kết luận về hành vi nhà đầu tư.
+Loại: **dẫn xuất, tính lại được**. Một dòng cho mỗi cảnh báo: một chỉ số của một thanh có |z| đạt ngưỡng. Ghi bởi `scripts/materialize.py` (hoặc `rebuild_alerts`) từ z đã lưu trong `metrics_1m`; chạy lại cùng ngày xóa và ghi lại, không nhân đôi; `metrics_1m` và `alerts` của một ngày được ghi cùng lúc trong một transaction với ngưỡng đã hiệu chỉnh, rồi kiểm tra số dòng khớp số đếm theo ngưỡng hiện hành (không còn giai đoạn ghi bằng ngưỡng cố định 2,0/3,0). Ngưỡng WATCH = p95 và ALERT = p99 của |z| từng chỉ số, hiệu chỉnh trên `config.CALIBRATION_DATES` (hiện một phiên: **ngưỡng tạm thời, hiệu chỉnh trong mẫu**). Cảnh báo là **bất thường thống kê**, không dự báo giá, không kết luận về hành vi nhà đầu tư.
 
 | Cột | Kiểu | Đơn vị / định dạng | Ý nghĩa |
 |---|---|---|---|

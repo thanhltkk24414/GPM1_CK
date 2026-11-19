@@ -6,6 +6,7 @@ from datetime import date, datetime
 from typing import Callable, Sequence
 
 from liquidity_lens import config
+from liquidity_lens.analytics import calibration as cal
 from liquidity_lens.analytics.alerts import METRICS, detect_alerts, score_bars
 from liquidity_lens.analytics.bars import MinuteBar, to_minute_bars
 from liquidity_lens.analytics.sessions import BoardFlagTimeline, fallback_phase
@@ -52,12 +53,19 @@ def materialize_metrics(
     watch: float = 2.0,
     alert: float = 3.0,
     spread_sigma_floor_rel: float = config.SPREAD_SIGMA_FLOOR_REL,
+    calibration_dates: Sequence[str] | None = None,
 ) -> tuple[int, int]:
     """Rebuild metrics_1m and alerts for one trading day from the raw tables.
 
     Idempotent: rows of that day (and of `symbols`, if given) are deleted and rewritten in one
     transaction. They are derived data, recomputable from book_snapshot/trade_tick.
     Returns (number of bars, number of alerts).
+
+    With `calibration_dates` the alerts use per-metric percentile thresholds calibrated on those days (analytics/calibration.py), computed
+    BEFORE anything is written from the z-scores about to be written (for a calibration day) and the stored z-scores of the other
+    calibration days. metrics_1m and the final alerts are then written together in ONE transaction, and the alerts are checked against the
+    stored z-scores inside that transaction (`cal.AlertMismatch` rolls the whole day back). Without `calibration_dates`, or when no
+    calibration day has z-scores, the fixed `watch` / `alert` thresholds are used, as before.
     """
     day = trading_date.isoformat()
     sym_clause, sym_args = "", ()
@@ -91,6 +99,18 @@ def materialize_metrics(
     )
     scores = score_bars(bars, window=window, min_periods=min_periods, sigma_floor_rel={"spread_bps": spread_sigma_floor_rel})
 
+    thresholds = None
+    if calibration_dates is not None:
+        day_z = {m: [abs(z[m]) for z in scores if z[m] is not None] for m in METRICS}
+        if symbols:  # a subset: the rest of the day keeps its stored z-scores, and they belong in the calibration
+            for m in METRICS:
+                col = cal._Z_COLUMN[m]
+                day_z[m] += [abs(r[0]) for r in conn.execute(
+                    f"SELECT {col} FROM metrics_1m WHERE minute LIKE ? AND {col} IS NOT NULL AND symbol NOT IN ({','.join('?' * len(symbols))})",
+                    (day + "%", *symbols))]
+        found = cal.calibrate_thresholds(conn, list(calibration_dates), override={day: day_z} if day in calibration_dates else None)
+        thresholds = found if found.by_metric else None
+
     seen: dict[tuple, deque] = defaultdict(lambda: deque(maxlen=window))
     metric_rows, alert_rows = [], []
     for bar, z in zip(bars, scores):
@@ -110,7 +130,12 @@ def materialize_metrics(
             "n_obs": n_obs,
         })
         values = {m: getattr(bar, m) for m in METRICS}
-        for a in detect_alerts(bar.symbol, bar.minute, values, z, watch, alert):
+        if thresholds is not None:   # only metrics that have a calibrated threshold can raise an alert
+            found_alerts = detect_alerts(bar.symbol, bar.minute, values, {m: z[m] for m in METRICS if m in thresholds.by_metric},
+                                         thresholds.watch, thresholds.alert)
+        else:
+            found_alerts = detect_alerts(bar.symbol, bar.minute, values, z, watch, alert)
+        for a in found_alerts:
             alert_rows.append({
                 "symbol": a.symbol, "minute": _iso(a.minute), "metric": a.metric,
                 "value": a.value, "z": a.z, "severity": a.severity, "message": a.message,
@@ -128,4 +153,8 @@ def materialize_metrics(
         conn.execute(f"DELETE FROM alerts WHERE minute LIKE ?{sym_clause}", (day + "%", *sym_args))
         insert("metrics_1m", metric_rows)
         insert("alerts", alert_rows)
+        if thresholds is not None:   # still inside the transaction: a mismatch rolls back metrics_1m and alerts together
+            check = cal.verify_alerts(conn, trading_date, thresholds, symbols)
+            if not check.ok:
+                raise cal.AlertMismatch(check)
     return len(metric_rows), len(alert_rows)

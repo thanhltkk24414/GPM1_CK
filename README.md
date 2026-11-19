@@ -72,7 +72,7 @@ Không có `--symbols` thì chỉ theo dõi `config.DEFAULT_WATCHLIST` (VIC, HPG
 python scripts/materialize.py --db data/liquidity_lens.db --date 2026-11-18
 ```
 
-Ghi `metrics_1m` và `alerts` của ngày đó (xóa và ghi lại trong một giao dịch), hiệu chỉnh ngưỡng WATCH/ALERT theo phân vị p95/p99 của |z| trên các ngày trong `config.CALIBRATION_DATES`, và in báo cáo chất lượng dữ liệu cùng bảng độ nhạy sàn σ của spread.
+Tính ngưỡng WATCH/ALERT theo phân vị p95/p99 của |z| trên các ngày trong `config.CALIBRATION_DATES` **trước khi ghi**, rồi ghi `metrics_1m` và `alerts` của ngày đó **một lần, trong một transaction** (xóa và ghi lại), và kiểm tra ngay trong transaction rằng số `alerts` khớp số đếm theo ngưỡng hiện hành; lệch thì rollback, không ghi gì, báo lỗi to và thoát với mã 3. Ngắt giữa chừng (Ctrl+C) không để lại trạng thái dở. Cuối cùng in báo cáo chất lượng dữ liệu cùng bảng độ nhạy sàn σ của spread.
 
 **4. Đối chiếu khối lượng với `securitiesSummary`** (chỉ chạy sau 15:00 khi collector đã dừng; 3 chỉ số + 15 mã, dừng khi `X-RateLimit-Remaining` <= 2):
 
@@ -90,7 +90,7 @@ python scripts/reconcile_run.py --db data/liquidity_lens.db --date 2026-11-18 --
 python scripts/export_report_tables.py --db data/liquidity_lens.db --out reports/tables
 ```
 
-Sinh 9 bảng CSV (UTF-8 có BOM) và `report_tables.md`.
+Sinh 9 bảng CSV (UTF-8 có BOM) và `report_tables.md`. Nếu bảng `alerts` của một ngày không khớp số đếm theo ngưỡng hiện hành, script ghi cảnh báo lớn ở đầu `report_tables.md`, in lỗi ra stderr và thoát với mã 3 (các tệp vẫn được ghi để kiểm tra); khi đó chạy lại `materialize.py` cho ngày đó.
 
 **6. Dashboard** (chỉ đọc DB; nên chạy trên bản sao DB trong giờ giao dịch):
 
