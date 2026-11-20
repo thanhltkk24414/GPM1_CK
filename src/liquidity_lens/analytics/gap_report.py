@@ -28,7 +28,7 @@ SESSIONS = ((time(9, 0), time(11, 30)), (time(13, 0), time(15, 0)))
 SEGMENTS = (("mở cửa", time(9, 0), time(9, 15)), ("sáng", time(9, 15), time(11, 30)), ("chiều", time(13, 0), time(14, 30)),
             ("ATC", time(14, 30), time(14, 45)), ("cuối phiên (chỉ UPCOM)", time(14, 45), time(15, 0)))
 DEFAULT_RATIO = 0.25
-EVENT_KINDS = ("COLLECTOR_START", "DISCONNECT", "CONNECT_FAILED", "RECONNECT_WAIT")
+EVENT_KINDS = ("COLLECTOR_START", "DISCONNECT", "CONNECT_FAILED", "RECONNECT_WAIT", "SILENCE_WARNING")
 STOP_KINDS = ("SESSION_SUMMARY", "STOPPED")
 NEIGHBOUR_MINUTES = 10
 
@@ -129,6 +129,7 @@ class Window:
     n_minutes: int
     explained_by_gap: bool
     flagged_by_frames: bool
+    silence_warnings: tuple[str, ...] = ()      # HH:MM:SS of SILENCE_WARNING events inside the window
 
 
 @dataclass
@@ -159,6 +160,16 @@ def _minute_frames(conn: sqlite3.Connection, day: date) -> dict[str, tuple[int, 
     return {k: (v[0], v[1]) for k, v in acc.items()}
 
 
+def _split_by(run: list[str], marked: set[str]) -> list[list[str]]:
+    parts: list[list[str]] = []
+    for m in run:
+        if parts and (parts[-1][-1] in marked) == (m in marked):
+            parts[-1].append(m)
+        else:
+            parts.append([m])
+    return parts
+
+
 def _group(minutes: list[str]) -> list[list[str]]:
     runs: list[list[str]] = []
     for m in sorted(minutes):
@@ -185,16 +196,23 @@ def minute_report(conn: sqlite3.Connection, day: date, ratio: float = DEFAULT_RA
         mt = statistics.median(c[2] for c in counts)
         segments.append(Segment(name, a.strftime("%H:%M"), b.strftime("%H:%M"), len(minutes), mq, mt))
         if mq == 0 and mt == 0:
-            notes.append(f"Đoạn '{name}' không có frame nào (trung vị 0): không so sánh được.")
+            # the median is useless as a baseline, but a trading minute with no frame at all is still a hole in the data
+            empty = [(m, q, t) for m, q, t in counts if q == 0 and t == 0]
+            notes.append(f"Đoạn '{name}' có trung vị 0 frame/phút: không so sánh được theo tỷ lệ; {len(empty)}/{len(minutes)} phút không có frame nào "
+                         "vẫn bị gắn cờ.")
+            flagged.extend(MinuteCount(m, q, t, name) for m, q, t in empty)
             continue
         for m, q, t in counts:
             if (mq > 0 and q < ratio * mq) or (mt > 0 and t < ratio * mt):
                 flagged.append(MinuteCount(m, q, t, name))
     flagged.sort(key=lambda c: c.minute)
     flagged_set = {c.minute for c in flagged}
+    warnings = [(e.time[:5], e.time) for e in list_events(conn, day, ("SILENCE_WARNING",))]
     windows = []
     for run in _group(sorted(flagged_set | gap_minutes)):
-        windows.append(Window(run[0], run[-1], len(run), any(m in gap_minutes for m in run), any(m in flagged_set for m in run)))
+        for part in _split_by(run, gap_minutes):        # a stretch inside the connection gap and one outside it are reported apart
+            windows.append(Window(part[0], part[-1], len(part), part[0] in gap_minutes, any(m in flagged_set for m in part),
+                                  tuple(t for hm, t in warnings if part[0] <= hm <= part[-1])))
     return MinuteReport(segments, flagged, windows, sorted(gap_minutes), " ".join(notes), ratio)
 
 
@@ -217,11 +235,44 @@ class BarReport:
     note: str
 
 
-def bar_report(conn: sqlite3.Connection, day: date, ratio: float = DEFAULT_RATIO) -> BarReport:
-    mr = minute_report(conn, day, ratio)
-    per_minute: dict[str, set[str]] = defaultdict(set)
+def _bars_per_minute(conn: sqlite3.Connection, day: date) -> dict[str, set[str]]:
+    out: dict[str, set[str]] = defaultdict(set)
     for sym, hm in conn.execute("SELECT symbol, substr(minute, 12, 5) FROM metrics_1m WHERE minute LIKE ?", (day.isoformat() + "%",)):
-        per_minute[hm].add(sym)
+        out[hm].add(sym)
+    return out
+
+
+def _trading_minutes() -> list[str]:
+    return [m for _, a, b in SEGMENTS for m in _segment_minutes(a, b)]
+
+
+def _bar_report_vs_reference(conn, mr, per_minute, ref_day, ratio) -> BarReport:
+    """Missing bars counted against a complete day: per trading minute, symbols with a bar on the reference day minus symbols on this day."""
+    ref = _bars_per_minute(conn, ref_day)
+    n_day = sum(len(v) for v in per_minute.values())
+    gap_minutes = set(mr.gap_minutes)
+    frame_minutes = {m for w in mr.windows for m in _expand(w)}
+    short = {m for m in _trading_minutes() if ref.get(m) and len(per_minute.get(m, ())) < ratio * len(ref[m])}
+    windows, union = [], set()
+    for run in _group(sorted(short | frame_minutes)):
+        for part in _split_by(run, gap_minutes):
+            missing = sum(max(0, len(ref.get(m, ())) - len(per_minute.get(m, ()))) for m in part)
+            affected = set().union(*(ref.get(m, set()) for m in part)) - set().union(*(per_minute.get(m, set()) for m in part))
+            union |= affected
+            windows.append(BarWindow(part[0], part[-1], part[0] in gap_minutes, missing, len(affected)))
+    note = (f"Ước lượng theo ngày tham chiếu {ref_day.isoformat()}: thanh thiếu = số mã có thanh của ngày tham chiếu trừ số mã có thanh của ngày này "
+            f"trong cùng phút, chỉ tính các phút giao dịch mà ngày này có dưới {ratio:.0%} số thanh của ngày tham chiếu hoặc nằm trong cửa sổ thiếu frame; "
+            "không điền và không nội suy. Hai ngày có thể có số mã hoạt động khác nhau nên đây chỉ là cỡ độ lớn, không phải số chính xác. "
+            "Phút có frame trở lại mà vẫn không có thanh (ví dụ thiếu cờ phiên) cũng được tính là thiếu. Mã bị ảnh hưởng = mã có thanh ở ngày tham chiếu "
+            "trong cửa sổ nhưng không có thanh nào của ngày này trong cửa sổ.")
+    return BarReport(windows, sum(w.bars_missing_estimate for w in windows), len(union), n_day, note)
+
+
+def bar_report(conn: sqlite3.Connection, day: date, ratio: float = DEFAULT_RATIO, reference_day: date | None = None) -> BarReport:
+    mr = minute_report(conn, day, ratio)
+    per_minute = _bars_per_minute(conn, day)
+    if reference_day is not None and per_minute:
+        return _bar_report_vs_reference(conn, mr, per_minute, reference_day, ratio)
     n_day = sum(len(v) for v in per_minute.values())
     note = ("Thanh thiếu = số thanh của phút trừ trung vị số thanh mỗi phút của cùng đoạn (các phút không bị gắn cờ), chỉ là ước lượng, "
             "không điền và không nội suy; thanh cũng thiếu một cách tự nhiên khi sổ không đổi (snapshot trùng không được lưu). "
@@ -234,7 +285,7 @@ def bar_report(conn: sqlite3.Connection, day: date, ratio: float = DEFAULT_RATIO
         normal = [len(per_minute.get(m, ())) for m in _segment_minutes(a, b) if m not in affected_minutes]
         baselines[name] = statistics.median(normal) if normal else 0
     seg_of = {m: name for name, a, b in SEGMENTS for m in _segment_minutes(a, b)}
-    windows, union = [], set()
+    windows, union, no_baseline = [], set(), []
     for w in mr.windows:
         minutes = _expand(w)
         missing = sum(max(0, baselines.get(seg_of.get(m, ""), 0) - len(per_minute.get(m, ()))) for m in minutes)
@@ -248,6 +299,11 @@ def bar_report(conn: sqlite3.Connection, day: date, ratio: float = DEFAULT_RATIO
         affected = around - inside
         union |= affected
         windows.append(BarWindow(w.first, w.last, w.explained_by_gap, int(missing), len(affected)))
+        if baselines.get(seg_of.get(w.first, ""), 0) == 0:
+            no_baseline.append(w)
+    if no_baseline:
+        note += (" Cửa sổ " + ", ".join(f"{w.first}-{w.last}" for w in no_baseline) +
+                 ": không ước lượng được số thanh thiếu vì đoạn đó không có thanh nào ngoài cửa sổ để làm đường cơ sở. Dùng --reference-date NGÀY (một ngày đầy đủ) để so với ngày đó.")
     return BarReport(windows, sum(w.bars_missing_estimate for w in windows), len(union), n_day, note)
 
 
@@ -265,12 +321,12 @@ def _dur(seconds: int | None) -> str:
     return "?" if seconds is None else f"{seconds} giây ({seconds // 60} phút {seconds % 60} giây)"
 
 
-def render(conn: sqlite3.Connection, day: date, ratio: float = DEFAULT_RATIO) -> str:
+def render(conn: sqlite3.Connection, day: date, ratio: float = DEFAULT_RATIO, reference_day: date | None = None) -> str:
     events = list_events(conn, day)
     stops = list_events(conn, day, STOP_KINDS)
     gaps = trading_gaps(conn, day)
     mr = minute_report(conn, day, ratio)
-    br = bar_report(conn, day, ratio)
+    br = bar_report(conn, day, ratio, reference_day)
     L = [f"# Báo cáo gián đoạn dữ liệu ngày {day.isoformat()}", "",
          "Nguồn: collector_events, raw_message, metrics_1m của cơ sở dữ liệu (mở chỉ đọc). Giờ Asia/Ho_Chi_Minh. Giờ giao dịch tính là mất dữ liệu: "
          "09:00-11:30 và 13:00-15:00; khoảng đứt trong nghỉ trưa, trước 09:00 hoặc sau 15:00 không tính. Không điền hay nội suy bất kỳ số nào.", "",
@@ -302,10 +358,10 @@ def render(conn: sqlite3.Connection, day: date, ratio: float = DEFAULT_RATIO) ->
     if mr.note:
         L += ["", mr.note]
     if mr.windows:
-        L += ["", "| Từ | Đến | Số phút | Nguyên nhân |", "| --- | --- | --- | --- |"]
+        L += ["", "| Từ | Đến | Số phút | Nguyên nhân | SILENCE_WARNING trong cửa sổ |", "| --- | --- | --- | --- | --- |"]
         for w in mr.windows:
-            cause = "trùng khoảng mất kết nối" if w.explained_by_gap else "không có sự kiện nào giải thích (số frame thấp bất thường)"
-            L.append(f"| {w.first} | {w.last} | {w.n_minutes} | {cause} |")
+            cause = "trùng khoảng mất kết nối" if w.explained_by_gap else "không có sự kiện mất kết nối nào giải thích (không có frame hoặc số frame thấp bất thường)"
+            L.append(f"| {w.first} | {w.last} | {w.n_minutes} | {cause} | {', '.join(w.silence_warnings) or '-'} |")
         if mr.flagged:
             L += ["", "Phút thiếu theo số frame (quote / trade): " + ", ".join(f"{m.minute} ({m.quote}/{m.trade})" for m in mr.flagged)]
     elif mr.segments:

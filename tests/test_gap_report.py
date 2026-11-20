@@ -139,7 +139,7 @@ def test_day_without_anything_unusual_reports_zero(tmp_path):
     p = tmp_path / "quiet.db"
     c = init_db(p)
     with c:
-        for t in _minutes("09:00", "11:30"):
+        for t in list(_minutes("09:00", "11:30")) + list(_minutes("13:00", "15:00")):
             stamp = t.strftime(f"{DAY}T%H:%M:30.000+07:00")
             c.executemany("INSERT INTO raw_message (received_at, kind, payload) VALUES (?, 'quote', '{}')", [(stamp,)] * 50)
             c.executemany("INSERT INTO metrics_1m (symbol, minute, spread_bps) VALUES (?, ?, 1.0)",
@@ -207,3 +207,108 @@ def test_a_quiet_opening_auction_and_closing_auction_are_not_flagged_against_the
     ro = gr.connect_ro(p)
     assert gr.minute_report(ro, date.fromisoformat(DAY)).flagged == []                   # nothing is missing in this sample day
     ro.close()
+
+
+# ------------------------------------------------------------------------------------------ a day like 20/11: silent connection, then a gap
+REF = "2026-11-19"
+
+
+def build_silent_afternoon(path: Path) -> Path:
+    """SAMPLE DATA. Day 2026-11-19 is complete (frames and 20 symbols of bars every trading minute). Day 2026-11-20: the morning is complete;
+    the collector reconnects at 12:37 and then receives NOTHING from 13:00 to 14:17 although it looks connected until DISCONNECT at 13:35:32;
+    CONNECT 14:18:01; frames and bars are normal again, but no bar exists for 13:00-14:29 (the afternoon LO flag was never received)."""
+    conn = init_db(path)
+    with conn:
+        for day, full in ((REF, True), ("2026-11-20", False)):
+            for t in list(_minutes("09:00", "11:30")) + list(_minutes("13:00", "15:00")):
+                t = t.replace(year=int(day[:4]), month=int(day[5:7]), day=int(day[8:10]))
+                hm = t.strftime("%H:%M")
+                silent = (not full) and "13:00" <= hm < "14:18"
+                q, tr = (0, 0) if silent else ((100, 50) if hm < "11:30" else (80, 40))
+                if not silent and hm >= "14:45":
+                    q, tr = 8, 4
+                stamp = t.strftime("%Y-%m-%dT%H:%M:30.000+07:00")
+                conn.executemany("INSERT INTO raw_message (received_at, kind, payload) VALUES (?, ?, '{}')", [(stamp, "quote")] * q + [(stamp, "trade")] * tr)
+                has_bars = full or hm < "11:30" or hm >= "14:30"          # bars are back with the ATC flag at 14:30
+                if has_bars:
+                    conn.executemany("INSERT INTO metrics_1m (symbol, minute, spread_bps, obi3, volume) VALUES (?, ?, 10.0, 0.1, 5)",
+                                     [(f"S{k:02d}", t.strftime("%Y-%m-%dT%H:%M:00+07:00")) for k in range(1, 21)])
+        ev = [("08:54:34.000", "COLLECTOR_START"), ("08:54:35.000", "CONNECT"), ("11:44:30.000", "SESSION_SUMMARY"), ("12:36:57.000", "COLLECTOR_START"),
+              ("12:37:03.000", "CONNECT"), ("13:00:29.000", "SILENCE_WARNING"), ("13:35:32.000", "DISCONNECT"), ("13:35:33.000", "CONNECT_FAILED"),
+              ("14:18:01.000", "CONNECT"), ("15:18:45.000", "SESSION_SUMMARY")]
+        conn.executemany("INSERT INTO collector_events (ts, event, detail) VALUES (?, ?, ?)",
+                         [(f"2026-11-20T{t}+07:00", e, "URLError: getaddrinfo failed" if e == "CONNECT_FAILED" else None) for t, e in ev])
+    conn.close()
+    return path
+
+
+@pytest.fixture(scope="module")
+def silent(tmp_path_factory):
+    c = gr.connect_ro(build_silent_afternoon(tmp_path_factory.mktemp("silent") / "s.db"))
+    yield c
+    c.close()
+
+
+D20 = date(2026, 11, 20)
+
+
+def test_silence_warning_is_listed_among_the_events(silent):
+    ev = gr.list_events(silent, D20)
+    assert [e.event for e in ev if e.event == "SILENCE_WARNING"] == ["SILENCE_WARNING"]
+    assert next(e for e in ev if e.event == "SILENCE_WARNING").time == "13:00:29"
+
+
+def test_minutes_without_any_frame_are_flagged_even_when_the_whole_segment_is_empty(silent):
+    r = gr.minute_report(silent, D20)
+    first, last = r.flagged[0], r.flagged[-1]
+    assert (first.minute, first.quote, first.trade) == ("13:00", 0, 0) and last.minute == "14:17"
+    assert len(r.flagged) == 78                                                              # 13:00 to 14:17, the afternoon was silent
+    seg = {s.name: s for s in r.segments}
+    assert seg["chiều"].median_quote == 0                                                    # the baseline is useless there ...
+    assert "trung vị 0" in r.note                                                            # ... and the report says so
+
+
+def test_the_silent_stretch_is_split_into_before_and_during_the_connection_gap(silent):
+    r = gr.minute_report(silent, D20)
+    runs = [(w.first, w.last, w.explained_by_gap) for w in r.windows]
+    assert runs == [("13:00", "13:34", False), ("13:35", "14:18", True)]                     # 14:18 overlaps the gap by one second
+    assert r.windows[0].silence_warnings == ("13:00:29",) and r.windows[1].silence_warnings == ()
+    assert [m.minute for m in r.flagged if m.minute >= "14:18"] == []                        # 14:18 itself has frames
+
+
+def test_frames_are_normal_again_after_the_reconnect(silent):
+    r = gr.minute_report(silent, D20)
+    flagged = {m.minute for m in r.flagged}
+    assert not any(f"14:{m:02d}" in flagged for m in range(18, 60))
+
+
+def test_bar_report_without_a_reference_says_it_cannot_estimate(silent):
+    r = gr.bar_report(silent, D20)
+    assert r.total_bars_missing == 0 and "không ước lượng được" in r.note and "--reference-date" in r.note
+
+
+def test_bar_report_with_a_reference_day_counts_the_missing_bars_and_symbols(silent):
+    r = gr.bar_report(silent, D20, reference_day=date.fromisoformat(REF))
+    w1, w2, w3 = r.windows
+    assert (w1.first, w1.last, w1.bars_missing_estimate, w1.symbols_affected) == ("13:00", "13:34", 35 * 20, 20)
+    assert (w2.first, w2.last, w2.bars_missing_estimate, w2.symbols_affected) == ("13:35", "14:18", 44 * 20, 20)
+    assert (w3.first, w3.last, w3.bars_missing_estimate) == ("14:19", "14:29", 11 * 20)     # frames are back but no bar exists (no LO flag)
+    assert r.total_bars_missing == (35 + 44 + 11) * 20 and r.total_symbols_affected == 20
+    assert "ngày tham chiếu" in r.note and "không điền" in r.note
+
+
+def test_render_with_a_reference_names_silence_and_the_reference(silent):
+    text = gr.render(silent, D20, reference_day=date.fromisoformat(REF))
+    for needle in ("SILENCE_WARNING", "13:00:29", "13:00", "13:34", "14:18", "ngày tham chiếu 2026-11-19", "không có sự kiện", "trung vị 0"):
+        assert needle in text, needle
+
+
+def test_cli_accepts_a_reference_date(tmp_path):
+    path = build_silent_afternoon(tmp_path / "cli2.db")
+    r = subprocess.run([sys.executable, str(SCRIPT), "--db", str(path), "--date", "2026-11-20", "--reference-date", REF], capture_output=True,
+                       text=True, encoding="utf-8", timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert "ngày tham chiếu 2026-11-19" in r.stdout
+    bad = subprocess.run([sys.executable, str(SCRIPT), "--db", str(path), "--date", "2026-11-20", "--reference-date", "19/11"],
+                         capture_output=True, text=True, timeout=60)
+    assert bad.returncode == 2
