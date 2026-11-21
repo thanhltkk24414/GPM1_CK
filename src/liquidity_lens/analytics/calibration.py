@@ -262,6 +262,77 @@ def spread_sensitivity(
     return rows
 
 
+# ------------------------------------------------------------------------------------------------ volume z: minimum number of traded bars
+@dataclass(frozen=True)
+class VolumeSensitivityRow:
+    n: int                  # VOLUME_MIN_NONZERO_BARS tried (0 = the rule in force today: no condition)
+    day: str
+    sample: str             # "in-sample" for a calibration day, else "out-of-sample"
+    watch: float            # p95 of |z| of the calibration days with this n
+    alert: float            # p99
+    bars_with_z: int        # volume bars with a z on `day`
+    n_watch: int            # alerts (|z| >= watch, WATCH and ALERT together)
+    n_alert: int            # of which ALERT (|z| >= alert)
+    episodes: int           # alerts merged into episodes (<= 5 minutes apart, same symbol)
+    max_abs_z: float
+    rate: float             # n_watch / bars_with_z
+
+
+def volume_z_series(
+    conn: sqlite3.Connection, days: Sequence[str], min_nonzero: int, window: int = 30, min_periods: int = 15
+) -> list[tuple[str, str, float | None]]:
+    """(symbol, minute, z) of the stored volume bars of `days`, recomputed with the rule `min_nonzero`. Same grouping and window as
+    materialize (symbol, date, AM/PM); independent of the stored z_volume. Read only."""
+    out: list[tuple[str, str, float | None]] = []
+    for day in days:
+        rows = conn.execute(
+            "SELECT symbol, minute, volume FROM metrics_1m WHERE minute LIKE ? ORDER BY symbol, minute", (day + "%",)
+        ).fetchall()
+        groups = [(r["symbol"], r["minute"][:10], "AM" if int(r["minute"][11:13]) < 12 else "PM") for r in rows]
+        zs = rolling_zscore([r["volume"] for r in rows], window, min_periods, groups, 0.0, min_nonzero)
+        out += [(r["symbol"], r["minute"], z) for r, z in zip(rows, zs)]
+    return out
+
+
+def volume_sensitivity(
+    conn: sqlite3.Connection,
+    calibration_dates: Sequence[str],
+    eval_days: Sequence[str],
+    ns: Sequence[int] = (0, 3, 5, 8),
+    window: int = 30,
+    min_periods: int = 15,
+    watch_percentile: float = config.ALERT_WATCH_PERCENTILE,
+    alert_percentile: float = config.ALERT_ALERT_PERCENTILE,
+) -> list[VolumeSensitivityRow]:
+    """For each n: volume thresholds re-calibrated (p95 / p99 of |z|) on `calibration_dates` with that n, then the alerts they give on each
+    eval day. A calibration day evaluated on itself gives about 5% and 1% by construction (in-sample). Measurement only: nothing is written."""
+    rows: list[VolumeSensitivityRow] = []
+    nan = float("nan")
+    for n in ns:
+        calib = [abs(z) for _, _, z in volume_z_series(conn, calibration_dates, n, window, min_periods) if z is not None]
+        watch = calibrate_threshold(calib, watch_percentile) if calib else nan
+        alert = calibrate_threshold(calib, alert_percentile) if calib else nan
+        for day in eval_days:
+            ev = [(s, m, z) for s, m, z in volume_z_series(conn, [day], n, window, min_periods) if z is not None]
+            hits = [(s, m, z) for s, m, z in ev if calib and abs(z) >= watch]
+            rows.append(VolumeSensitivityRow(
+                n, day, "in-sample" if day in calibration_dates else "out-of-sample", watch, alert, len(ev), len(hits),
+                sum(1 for _, _, z in hits if abs(z) >= alert), count_episodes([(s, "volume", m) for s, m, _ in hits], 5),
+                max((abs(z) for _, _, z in ev), default=nan), len(hits) / len(ev) if ev else nan))
+    return rows
+
+
+def format_volume_sensitivity(rows: Sequence[VolumeSensitivityRow], calibration_dates: Sequence[str]) -> str:
+    L = [f"Độ nhạy của z volume theo N = số thanh có volume > 0 tối thiểu trong cửa sổ 30 thanh trước (ngưỡng p95/p99 hiệu chỉnh lại cho từng N trên {', '.join(calibration_dates)}; "
+         "N = 0 là quy tắc đang dùng). Đo trên bản sao, chưa áp dụng cho materialize; N mặc định 5 là [Giả định].", "",
+         "| N | ngày | mẫu | WATCH | ALERT | thanh có z | cảnh báo (WATCH+ALERT) | trong đó ALERT | đợt | max abs z | cảnh báo / thanh có z |",
+         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    for r in rows:
+        L.append(f"| {r.n} | {r.day} | {r.sample} | {r.watch:.3f} | {r.alert:.3f} | {r.bars_with_z} | {r.n_watch} | {r.n_alert} | {r.episodes} | "
+                 f"{r.max_abs_z:.1f} | {r.rate:.2%} |")
+    return "\n".join(L) + "\n"
+
+
 def format_sensitivity(rows: Sequence[SensitivityRow], day: str, applied_floor: float = config.SPREAD_SIGMA_FLOOR_REL) -> str:
     """Plain-text sensitivity table for the materialize report."""
     lines = [
