@@ -22,6 +22,11 @@ CONTINUOUS_WINDOWS = (
     (time(13, 0), time(14, 30)),
 )
 
+# securitiesSummary pacing (scripts/reconcile_run.py). 2026-11-20: HTTP 429 after ~5 calls although X-RateLimit-Remaining was still 19.
+# Hypothesis: a per-second limit (the project owner recalls "5 requests per second"; it is NOT in the copied docs/ssi) [Kiểm tra].
+RECONCILE_MIN_INTERVAL_S = 1.5                   # pause between two calls
+RECONCILE_429_WAITS_S = (2.0, 4.0, 8.0)          # waits before the 1st, 2nd and 3rd retry of one code after an HTTP 429
+
 # Default watchlist for the collector. [Kiểm tra] HOSE symbols only: the fallback session windows are HOSE's.
 DEFAULT_WATCHLIST = ("VIC", "HPG", "FPT")
 

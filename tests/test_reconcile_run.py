@@ -131,7 +131,7 @@ def _rest_matching_the_stream(path):
 
 def _run(path, http, env=ENV, *args):
     out = io.StringIO()
-    code = rr.main(["--db", str(path), "--date", "2026-11-18", *args], env=env, http=http, out=out)
+    code = rr.main(["--db", str(path), "--date", "2026-11-18", *args], env=env, http=http, out=out, sleep=lambda s: None)
     return code, out.getvalue()
 
 
@@ -387,3 +387,54 @@ def test_without_resume_every_target_is_called_again(tmp_path):
     ssi = FakeSSI(_rest_matching_the_stream(path))
     _run(path, ssi)
     assert len(ssi.summary_codes()) == 16
+
+
+# ------------------------------------------------------------------------------------------ pacing and retry on HTTP 429 (fake HTTP, fake sleep)
+class Throttling(FakeSSI):
+    """Answers 429 once to the second securitiesSummary call, like the real API did on 2026-11-20 (cause unknown [Kiểm tra])."""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.n, self.throttled = 0, False
+
+    def __call__(self, method, url, headers, body):
+        if "securitiesSummary" in url:
+            self.n += 1
+            if self.n == 2 and not self.throttled:
+                self.throttled = True
+                return 429, {"X-RateLimit-Remaining": "0"}, json.dumps({"code": "429", "msg": "Too many requests"})
+        return super().__call__(method, url, headers, body)
+
+
+def _run_paced(path, http, pauses, *args):
+    out = io.StringIO()
+    code = rr.main(["--db", str(path), "--date", "2026-11-18", *args], env=ENV, http=http, out=out, sleep=pauses.append)
+    return code, out.getvalue()
+
+
+def test_run_paces_the_calls_by_default_and_retries_a_429(tmp_path):
+    path = _db(tmp_path)
+    ssi = Throttling(_rest_matching_the_stream(path))
+    pauses = []
+    code, text = _run_paced(path, ssi, pauses)
+    n = len(ssi.summary_codes())
+    assert code == 0 and "Stopped:" not in text and ssi.throttled
+    assert ssi.n == n + 1                                                   # every code answered; the fake was asked once more (the 429)
+    assert pauses.count(1.5) == n - 1 and pauses.count(2.0) == 1            # 1.5 s between the codes, one 2 s back-off for the 429
+    assert "429" in text and "retry" in text.lower() and "[Kiểm tra]" in text
+    assert "per-second" in text.lower() or "giây" in text.lower()
+
+
+def test_min_interval_is_configurable_and_zero_disables_the_pause(tmp_path):
+    path = _db(tmp_path)
+    pauses = []
+    code, _ = _run_paced(path, FakeSSI(_rest_matching_the_stream(path)), pauses, "--min-interval", "0")
+    assert code == 0 and pauses == []
+    pauses = []
+    _run_paced(path, FakeSSI(_rest_matching_the_stream(path)), pauses, "--min-interval", "0.5", "--resume")
+    assert set(pauses) <= {0.5}
+
+
+def test_negative_min_interval_is_refused(tmp_path):
+    out = io.StringIO()
+    assert rr.main(["--db", str(_db(tmp_path)), "--date", "2026-11-18", "--min-interval", "-1"], env=ENV, http=_fail_http, out=out) == 2

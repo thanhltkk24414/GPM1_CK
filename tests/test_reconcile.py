@@ -360,3 +360,42 @@ def test_decimal_index_points_are_stored_without_loss(tmp_path):
     rc.save_summary(conn, "index", "VNINDEX", [rc.parse_summary_record(_index_record())], NOW)
     r = conn.execute("SELECT open, close, total_match FROM daily_summary").fetchone()
     assert r["open"] == pytest.approx(1722.17) and r["close"] == pytest.approx(1725.43) and r["total_match"] == 650_000_000
+
+
+# ------------------------------------------------------------------------------------------ pacing and retry on HTTP 429
+def _429():
+    return 429, {"X-RateLimit-Remaining": "0"}, json.dumps({"code": "429", "msg": "Too many requests"})
+
+
+def test_collect_waits_the_minimum_interval_between_two_calls_but_not_before_the_first():
+    fetch, http = _fetcher([_ok("S", 19), _ok("S", 18), _ok("S", 17)])
+    pauses = []
+    res = rc.collect_summaries([("symbol", "A11"), ("symbol", "B22"), ("symbol", "C33")], fetch, min_interval_s=1.5, sleep=pauses.append)
+    assert len(http.calls) == 3 and res.stopped_reason is None
+    assert pauses == [1.5, 1.5]
+
+
+def test_collect_retries_a_429_with_growing_waits_and_goes_on_when_it_clears():
+    fetch, http = _fetcher([_ok("A", 19), _429(), _429(), _ok("B", 18), _ok("C", 17)])
+    pauses, retries = [], []
+    res = rc.collect_summaries([("symbol", "A11"), ("symbol", "B22"), ("symbol", "C33")], fetch, min_interval_s=1.5,
+                               retry_429_waits_s=(2.0, 4.0, 8.0), sleep=pauses.append, on_retry=lambda o, k, w: retries.append((o.code, k, w)))
+    assert len(http.calls) == 5 and res.stopped_reason is None and [o.code for o in res.outcomes] == ["A11", "B22", "C33"]
+    assert all(o.status == 200 for o in res.outcomes)                       # only the final answer of a code is kept
+    assert pauses == [1.5, 2.0, 4.0, 1.5] and retries == [("B22", 1, 2.0), ("B22", 2, 4.0)]
+
+
+def test_collect_gives_up_after_the_last_retry_and_stops_as_before():
+    fetch, http = _fetcher([_ok("A", 19), _429(), _429(), _429(), _429(), _ok("C", 15)])
+    res = rc.collect_summaries([("symbol", "A11"), ("symbol", "B22"), ("symbol", "C33")], fetch,
+                               retry_429_waits_s=(2.0, 4.0, 8.0), sleep=lambda s: None)
+    assert len(http.calls) == 5                                             # B22 asked 1 + 3 times, C33 never asked
+    assert "429" in res.stopped_reason and res.skipped == [("symbol", "C33")]
+    assert res.outcomes[-1].status == 429
+
+
+def test_collect_without_retry_settings_behaves_as_before_and_never_sleeps():
+    fetch, http = _fetcher([_ok("A", 19), _429(), _ok("C", 17)])
+    pauses = []
+    res = rc.collect_summaries([("symbol", "A11"), ("symbol", "B22"), ("symbol", "C33")], fetch, sleep=pauses.append)
+    assert len(http.calls) == 2 and "429" in res.stopped_reason and pauses == []

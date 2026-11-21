@@ -16,10 +16,11 @@ import argparse
 import os
 import sqlite3
 import sys
+import time
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
-from typing import Mapping, Sequence, TextIO
+from typing import Callable, Mapping, Sequence, TextIO
 
 from liquidity_lens import config
 from liquidity_lens.analytics import reconcile as rc
@@ -123,6 +124,7 @@ def main(
     env: Mapping[str, str] | None = None,
     http: HttpFn = urllib_http,
     out: TextIO | None = None,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> int:
     out = out or sys.stdout
     secrets: list[str] = []
@@ -136,7 +138,12 @@ def main(
     ap.add_argument("--dry-run", action="store_true", help="print the plan only: no token, no network, no table")
     ap.add_argument("--resume", action="store_true",
                     help="skip the codes daily_summary already holds for the date (after an interrupted run); report covers all rows")
+    ap.add_argument("--min-interval", type=float, default=config.RECONCILE_MIN_INTERVAL_S,
+                    help=f"seconds to wait between two calls (default {config.RECONCILE_MIN_INTERVAL_S:g}; 0 = no pause)")
     args = ap.parse_args(argv)
+    if args.min_interval < 0:
+        emit("ERROR: --min-interval must not be negative")
+        return 2
     try:
         day = date.fromisoformat(args.date) if args.date else datetime.now(config.TZ).date()
     except ValueError:
@@ -208,8 +215,15 @@ def main(
         if o.truncated:
             emit(f"  NOTE {o.code}: the response says there are more pages; only one request per code is made")
 
+    def on_retry(o: rc.SummaryResponse, k: int, wait: float) -> None:
+        emit(f"  {o.kind} {o.code}: HTTP 429, waiting {wait:g}s before retry {k}/{len(config.RECONCILE_429_WAITS_S)}")
+
+    emit(f"Pacing: {args.min_interval:g}s between calls; an HTTP 429 is retried after {', '.join(f'{w:g}' for w in config.RECONCILE_429_WAITS_S)}s. "
+         "[Kiểm tra] hypothesis: the 429 seen on 2026-11-20 with Remaining still 19 comes from a per-second limit (the owner recalls 5 requests per second; "
+         "not in the copied docs/ssi).")
     try:
-        result = rc.collect_summaries(targets, fetch, on_result=on_result)
+        result = rc.collect_summaries(targets, fetch, on_result=on_result, min_interval_s=args.min_interval,
+                                      retry_429_waits_s=config.RECONCILE_429_WAITS_S, sleep=sleep, on_retry=on_retry)
     except AuthError as exc:
         emit(f"ERROR: token request failed: {exc}")
         return 1

@@ -20,6 +20,7 @@ import math
 import re
 import sqlite3
 import statistics
+import time
 import urllib.parse
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -225,13 +226,21 @@ def collect_summaries(
     fetch: Callable[[str, str], SummaryResponse],
     stop_at_remaining: int = STOP_AT_REMAINING,
     on_result: Callable[[SummaryResponse], None] | None = None,
+    min_interval_s: float = 0.0,
+    retry_429_waits_s: Sequence[float] = (),
+    sleep: Callable[[float], None] = time.sleep,
+    on_retry: Callable[[SummaryResponse, int, float], None] | None = None,
 ) -> CollectResult:
     """Call `fetch(kind, code)` once per target, in order, and stop as soon as the rate limit says to.
 
     At most MAX_INDICES indices and MAX_SYMBOLS symbols (ValueError before any call). Stops when X-RateLimit-Remaining is
     <= stop_at_remaining, when the header is missing (the limit cannot be respected blindly), or on an HTTP status other
     than 200 and 400 (auth, throttling, server error). A 400 (e.g. an index code the API does not accept) is recorded and the
-    run continues. `fetch` is required: nothing here calls the network by default."""
+    run continues. `fetch` is required: nothing here calls the network by default.
+
+    Pacing: `min_interval_s` is slept between two codes (not before the first). An HTTP 429 is asked again after each wait of
+    `retry_429_waits_s` (growing back-off); when the last retry still gets 429 the run stops as for any other throttle error.
+    Only the final answer of a code is kept. Both are off by default."""
     n_index = sum(1 for k, _ in targets if k == "index")
     n_symbol = sum(1 for k, _ in targets if k == "symbol")
     if n_index > MAX_INDICES or n_symbol > MAX_SYMBOLS or n_index + n_symbol != len(targets):
@@ -239,7 +248,16 @@ def collect_summaries(
     outcomes: list[SummaryResponse] = []
     reason: str | None = None
     for i, (kind, code) in enumerate(targets):
+        if i > 0 and min_interval_s > 0:
+            sleep(min_interval_s)
         out = fetch(kind, code)
+        for k, wait in enumerate(retry_429_waits_s, 1):
+            if out.status != 429:
+                break
+            if on_retry is not None:
+                on_retry(out, k, wait)
+            sleep(wait)
+            out = fetch(kind, code)
         outcomes.append(out)
         if on_result is not None:
             on_result(out)          # lets the caller report each answer as it arrives (names and status only)
