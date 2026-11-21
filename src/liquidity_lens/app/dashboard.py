@@ -368,6 +368,9 @@ def main() -> None:
         if page == PAGES[0]:
             preset = st.pills("Bộ lọc nhanh", list(v.PRESET_LABELS), format_func=v.PRESET_LABELS.get, default="all",
                               key="preset_filter") or "all"
+        notice = v.gap_notice(_call(path, "data_gaps", (day,)), day)
+        if notice:
+            st.warning(notice)
         ranking_for_symbols = _call(path, "liquidity_ranking", (day,), (("board", board),))
         symbols = ranking_for_symbols["symbol"].tolist()        # liquidity-rank order: the default symbol is a liquid one
         options = ([ALL_SYMBOLS] if page == PAGES[2] else []) + symbols

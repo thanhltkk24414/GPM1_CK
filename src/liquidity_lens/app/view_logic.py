@@ -8,7 +8,7 @@ import html
 import math
 import re
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import date, datetime, time
 from typing import Mapping, Sequence
 
 import pandas as pd
@@ -310,6 +310,32 @@ def alert_kpis(summary: dict) -> list[KpiCard]:
         KpiCard("severe", "Cảnh báo mức ALERT", float(summary["n_alert_severity"]), _vi_int(summary["n_alert_severity"]), "|z| đạt p99"),
         KpiCard("symbols", "Số mã có cảnh báo", float(summary["n_symbols"]), _vi_int(summary["n_symbols"]), "mã"),
     ]
+
+
+GAP_NOT_FILLED = "Dữ liệu trong khoảng này không có, không được điền bù."
+
+
+def gap_notice(gaps: pd.DataFrame, day: date) -> str | None:
+    """Text of the data-gap note for a day (from queries.data_gaps), or None when there is no loss to report.
+
+    A connection loss, a watchdog reconnect or minutes without any snapshot are reported; a lone SILENCE_WARNING (the connection was kept)
+    is not a loss. Times are Asia/Ho_Chi_Minh."""
+    if gaps is None or gaps.empty:
+        return None
+    parts: list[str] = []
+    for r in gaps[gaps["kind"] == "no_snapshot"].itertuples():
+        parts.append(f"không có snapshot nào của cả thị trường từ {r.start} đến {r.end} ({r.count} phút)")
+    for r in gaps[gaps["kind"] == "connection"].itertuples():
+        end = r.end[:5] if r.end else "hết phiên"
+        length = f" ({r.seconds // 60} phút {r.seconds % 60} giây)" if pd.notna(r.seconds) else ""
+        tries = f", {r.count} lần nối lại thất bại" if r.count else ""
+        parts.append(f"collector mất kết nối từ {r.start[:5]} đến {end}{length}{tries}")
+    for r in gaps[gaps["kind"] == "silence_reconnect"].itertuples():
+        parts.append(f"collector nối lại vì im lặng lúc {r.start[:5]}")
+    if not parts:
+        return None
+    return (f"**Ngày {day:%d/%m/%Y} có khoảng mất dữ liệu:** " + "; ".join(parts) + ". "
+            + GAP_NOT_FILLED + " Biểu đồ để trống và các chỉ số theo phút không có thanh ở đó.")
 
 
 def fill_gaps(series: pd.DataFrame) -> pd.DataFrame:

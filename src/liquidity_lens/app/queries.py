@@ -15,13 +15,14 @@ Rules every function follows:
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, time
 from pathlib import Path
 from typing import Any, Sequence
 
 import pandas as pd
 
 from liquidity_lens import config
+from liquidity_lens.analytics import gap_report
 from liquidity_lens.analytics.calibration import calibrate_thresholds
 from liquidity_lens.analytics.materialize import effective_flag_at
 from liquidity_lens.analytics.sessions import BoardFlagTimeline
@@ -64,6 +65,7 @@ _SPEC_STATUS = {
     "last_received_at": "ts", "age_seconds": "float", "frames_recent": "int", "window_minutes": "int",
     "frames_total": "int", "last_event": "str", "last_event_at": "ts",
 }
+_SPEC_GAPS = {"kind": "str", "start": "str", "end": "str", "seconds": "Int", "count": "int"}
 DAY_COLUMNS = list(_SPEC_DAYS)
 SYMBOL_COLUMNS = list(_SPEC_SYMBOLS)
 RANKING_COLUMNS = list(_SPEC_RANKING)
@@ -75,6 +77,7 @@ THRESHOLD_COLUMNS = list(_SPEC_THRESHOLDS)
 TREND_COLUMNS = list(_SPEC_TRENDS)
 TIMELINE_COLUMNS = list(_SPEC_TIMELINE)
 STATUS_COLUMNS = list(_SPEC_STATUS)
+GAP_COLUMNS = list(_SPEC_GAPS)
 
 
 class DatabaseUnavailable(Exception):
@@ -436,6 +439,43 @@ def market_timeline(conn: sqlite3.Connection, day: date, board: str | None = Non
         "volume": out["volume"].astype(int).tolist(), "spread_median": out["spread_median"].astype(float).tolist(),
         "n_alerts": out["n_alerts"].astype(int).tolist(),
     }, _SPEC_TIMELINE)
+
+
+# ------------------------------------------------------------------------------------------ (f) data gaps
+def data_gaps(conn: sqlite3.Connection, day: date) -> pd.DataFrame:
+    """What the database says about missing data on `day` (trading hours 09:00-11:30 and 13:00-15:00 only). Nothing is filled in.
+
+    Columns: kind, start, end, seconds, count. Kinds:
+    - connection: a stretch without a WebSocket connection (collector_events DISCONNECT/CONNECT_FAILED ... CONNECT; start/end HH:MM:SS,
+      end empty when still open, seconds = length, count = failed connect attempts inside it);
+    - silence_reconnect / silence_warning: the watchdog closed the connection / warned after silence (start = end = HH:MM:SS, count 1);
+    - no_snapshot: a run of trading minutes strictly between the day's first and last snapshot in which NO symbol has a snapshot
+      (start/end HH:MM, count = minutes). The edges of the day are not judged: only a hole inside the data is certain.
+    Empty (typed) when there is nothing to report. Read only."""
+    rows: list[dict] = []
+    in_trading = gap_report._in_trading
+    events = _rows(conn, "SELECT ts, event FROM collector_events WHERE ts LIKE ? AND event IN (?, ?, ?) ORDER BY id",
+                   (_day_prefix(day), "CONNECT_FAILED", "SILENCE_RECONNECT", "SILENCE_WARNING"))
+    failed = [r["ts"][11:19] for r in events if r["event"] == "CONNECT_FAILED"]
+    try:
+        gaps = gap_report.trading_gaps(conn, day)
+    except sqlite3.DatabaseError:
+        gaps = []
+    for g in gaps:
+        if g.lost_seconds > 0:
+            n = sum(1 for t in failed if g.start <= t and (g.end is None or t <= g.end))
+            rows.append({"kind": "connection", "start": g.start, "end": g.end or "", "seconds": g.seconds, "count": n})
+    for r in events:
+        if r["event"] in ("SILENCE_RECONNECT", "SILENCE_WARNING") and in_trading(time.fromisoformat(r["ts"][11:19])):
+            rows.append({"kind": r["event"].lower(), "start": r["ts"][11:19], "end": r["ts"][11:19], "seconds": None, "count": 1})
+    have = {r["hm"] for r in _rows(conn, "SELECT DISTINCT substr(ts, 12, 5) AS hm FROM book_snapshot WHERE ts LIKE ?", (_day_prefix(day),))}
+    if have:
+        first, last = min(have), max(have)
+        missing = [m for a, b in gap_report.SESSIONS for m in gap_report._segment_minutes(a, b) if first < m < last and m not in have]
+        for run in gap_report._group(missing):
+            rows.append({"kind": "no_snapshot", "start": run[0], "end": run[-1], "seconds": len(run) * 60, "count": len(run)})
+    rows.sort(key=lambda r: (r["start"][:5], r["kind"]))
+    return _frame({c: [r[c] for r in rows] for c in _SPEC_GAPS}, _SPEC_GAPS)
 
 
 # ------------------------------------------------------------------------------------------ (e) status
