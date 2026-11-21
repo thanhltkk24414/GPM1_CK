@@ -277,3 +277,89 @@ def test_stream_sends_every_frame_and_logs_each_one_and_resubscribes_after_recon
     assert [x["frame"] for x in first] == [1, 2, 3, 4, 5] and all(x["frames"] == 5 for x in first)
     assert [x["topics"] for x in first] == [20, 20, 20, 20, 11]
     assert all(0 < x["bytes"] < 4000 for x in first)
+
+
+# ------------------------------------------------------------------------------------------------ silence watchdog (fake clock, fake connection)
+class ClockWS(FakeWS):
+    """Script items: str = a frame, ("silence", n) = n seconds of fake clock pass with no frame. `drained` is set once the script is used up."""
+
+    def __init__(self, script, clock):
+        super().__init__(script)
+        self.clock, self.drained = clock, False
+
+    async def recv(self):
+        if self.script:
+            item = self.script.pop(0)
+            if isinstance(item, tuple):
+                self.clock[0] += item[1]
+                raise asyncio.TimeoutError
+            return item
+        self.drained = True
+        await asyncio.sleep(3600)
+
+
+def _silence_harness(connections, clock, **kw):
+    kw.setdefault("silence_warn_s", 30.0)
+    kw.setdefault("silence_reconnect_s", 90.0)
+    kw.setdefault("should_warn", lambda now: True)
+    return Harness(connections, monotonic=lambda: clock[0], **kw)
+
+
+S40 = ("silence", 40)
+
+
+def test_short_silence_warns_but_does_not_reconnect():
+    clock = [0.0]
+    ws = ClockWS([S40, S40, json.dumps(QUOTE), S40, S40], clock)             # 80 s twice, each below 90 s, reset by the frame in between
+    h = _silence_harness([ws], clock)
+    asyncio.run(h.run(lambda: ws.drained))
+    assert "SILENCE_RECONNECT" not in h.names() and h.names().count("CONNECT") == 1
+    assert h.names().count("SILENCE_WARNING") == 2
+
+
+def test_silence_beyond_the_threshold_reconnects_once_and_subscribes_again():
+    clock = [0.0]
+    ws1 = ClockWS([S40, S40, S40], clock)                                      # 120 s without a frame
+    ws2 = ClockWS([json.dumps(QUOTE)], clock)
+    h = _silence_harness([ws1, ws2], clock)
+    asyncio.run(h.run(lambda: len(h.frames) == 1))
+    names = h.names()
+    assert names.count("SILENCE_RECONNECT") == 1 and names.count("CONNECT") == 2
+    assert names.index("SILENCE_WARNING") < names.index("SILENCE_RECONNECT") < names.index("RECONNECT_WAIT")
+    assert ws1.sent[0] == ws2.sent[0] == build_subscribe(TOPICS)               # subscribed again on the new connection
+    detail = dict(h.events)["SILENCE_RECONNECT"]
+    assert "90" in detail and "TESTTOKEN" not in detail
+
+
+def test_silence_outside_trading_hours_never_reconnects():
+    clock = [0.0]
+    ws = ClockWS([S40] * 6, clock)                                             # 240 s of silence, but it is the lunch break
+    h = _silence_harness([ws], clock, should_warn=lambda now: False)
+    asyncio.run(h.run(lambda: ws.drained))
+    assert h.names().count("CONNECT") == 1
+    assert not {"SILENCE_WARNING", "SILENCE_RECONNECT"} & set(h.names())
+
+
+def test_silence_before_the_session_opens_does_not_count_towards_the_threshold():
+    clock = [0.0]
+    open_now = [False]
+    ws = ClockWS([S40, S40, S40], clock)                                       # 120 s of silence before the window opens
+    h = _silence_harness([ws], clock, should_warn=lambda now: open_now[0])
+    orig = ws.recv
+
+    async def recv():
+        if len(ws.script) == 1:                                                # the window opens just before the last 40 s
+            open_now[0] = True
+        return await orig()
+
+    ws.recv = recv
+    asyncio.run(h.run(lambda: ws.drained))
+    assert "SILENCE_RECONNECT" not in h.names()
+
+
+def test_watchdog_is_off_without_a_threshold():
+    clock = [0.0]
+    ws = ClockWS([S40] * 6, clock)
+    h = _silence_harness([ws], clock, silence_reconnect_s=None)
+    asyncio.run(h.run(lambda: ws.drained))
+    assert "SILENCE_RECONNECT" not in h.names() and h.names().count("CONNECT") == 1

@@ -22,6 +22,10 @@ CONTINUOUS_WINDOWS = (
     (time(13, 0), time(14, 30)),
 )
 
+# Silence watchdog: during trading hours (collector.main.is_trading_time) this many seconds without any frame closes the connection and
+# reconnects (event SILENCE_RECONNECT). 2026-11-20: 0 frames from 13:00 to 14:17 on a socket that looked open. [Giả định] 90 s.
+SILENCE_RECONNECT_SECONDS = 90
+
 # Default watchlist for the collector. [Kiểm tra] HOSE symbols only: the fallback session windows are HOSE's.
 DEFAULT_WATCHLIST = ("VIC", "HPG", "FPT")
 

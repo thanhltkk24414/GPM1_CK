@@ -104,6 +104,7 @@ class StreamClient:
         jitter: float = 0.2,
         stable_s: float = 30.0,
         silence_warn_s: float = 30.0,
+        silence_reconnect_s: float | None = None,
         should_warn: Callable[[datetime], bool] | None = None,
         on_auth_failure: Callable[[], None] | None = None,
         redact: Callable[[str], str] | None = None,
@@ -116,6 +117,7 @@ class StreamClient:
         self._sleep_fn = sleep
         self.backoff_base_s, self.backoff_cap_s, self.jitter = backoff_base_s, backoff_cap_s, jitter
         self.stable_s, self.silence_warn_s, self.poll_s = stable_s, silence_warn_s, poll_s
+        self.silence_reconnect_s = silence_reconnect_s  # None = watchdog off (only the warning is logged)
         self.should_warn = should_warn or (lambda now: True)
         self.on_auth_failure = on_auth_failure
         self._redact = redact or (lambda s: s)
@@ -203,9 +205,16 @@ class StreamClient:
             except asyncio.TimeoutError:
                 if not self.should_warn(self._now()):
                     last, warned = self._mono(), False  # outside trading hours silence is normal
-                elif not warned and self._mono() - last >= self.silence_warn_s:
-                    warned = True
-                    self._emit("SILENCE_WARNING", f"no frame for {self.silence_warn_s:g}s during trading hours; connection kept")
+                else:
+                    silent = self._mono() - last
+                    if self.silence_reconnect_s is not None and silent >= self.silence_reconnect_s:
+                        # 2026-11-20: the socket stayed open for 35 minutes without a frame. Leave _listen; run() closes the socket,
+                        # waits (RECONNECT_WAIT), connects again and subscribes again.
+                        self._emit("SILENCE_RECONNECT", f"no frame for {self.silence_reconnect_s:g}s during trading hours; closing the connection to reconnect")
+                        return
+                    if not warned and silent >= self.silence_warn_s:
+                        warned = True
+                        self._emit("SILENCE_WARNING", f"no frame for {self.silence_warn_s:g}s during trading hours; connection kept")
                 continue
             raw = msg if isinstance(msg, str) else msg.decode("utf-8", "replace")
             last, warned = self._mono(), False

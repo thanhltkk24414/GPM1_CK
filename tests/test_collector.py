@@ -215,3 +215,13 @@ def test_hose_all_file_gives_the_same_topic_and_frame_counts():
     topics = build_topics(symbols)
     assert len(topics) == 2 * len(symbols) + 1
     assert len(build_subscribe_frames(topics)) == -(-len(topics) // 20)
+
+
+def test_silence_reconnect_threshold_is_configurable_and_defaults_to_90_seconds():
+    from liquidity_lens import config
+    assert config.SILENCE_RECONNECT_SECONDS == 90
+    import sqlite3
+    from liquidity_lens.collector.main import Collector
+    c = Collector(init_db(":memory:"), ["FPT"], lambda: "Bearer X")
+    assert c.stream.silence_reconnect_s == 90
+    assert Collector(init_db(":memory:"), ["FPT"], lambda: "Bearer X", silence_reconnect_s=45).stream.silence_reconnect_s == 45
