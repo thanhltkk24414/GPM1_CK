@@ -72,6 +72,14 @@ def is_trading_time(now: datetime) -> bool:
     return any(start <= t < end for start, end in config.CONTINUOUS_WINDOWS)
 
 
+def is_watchdog_time(now: datetime) -> bool:
+    """Window of the silence watchdog (config.WATCHDOG_WINDOWS): includes ATO and ATC, ends at 14:45."""
+    if now.weekday() >= 5:
+        return False
+    t = now.time()
+    return any(start <= t < end for start, end in config.WATCHDOG_WINDOWS)
+
+
 class Collector:
     def __init__(
         self,
@@ -100,6 +108,7 @@ class Collector:
             url=url, topics=build_topics(self.symbols), authorization=authorization,
             on_frame=self.router, on_event=self._event, connect=connect, now=self._now,
             silence_warn_s=silence_warn_s, silence_reconnect_s=silence_reconnect_s, should_warn=is_trading_time,
+            should_reconnect=is_watchdog_time,
             on_auth_failure=on_auth_failure, redact=redact,
         )
 

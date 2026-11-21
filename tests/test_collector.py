@@ -225,3 +225,23 @@ def test_silence_reconnect_threshold_is_configurable_and_defaults_to_90_seconds(
     c = Collector(init_db(":memory:"), ["FPT"], lambda: "Bearer X")
     assert c.stream.silence_reconnect_s == 90
     assert Collector(init_db(":memory:"), ["FPT"], lambda: "Bearer X", silence_reconnect_s=45).stream.silence_reconnect_s == 45
+
+
+def test_watchdog_window_is_0900_1130_and_1300_1445_on_weekdays():
+    from liquidity_lens.collector.main import is_watchdog_time, is_trading_time
+
+    def at(h, m, day=17):                                                           # 2026-11-17 is a Tuesday, 21/11 a Saturday
+        return datetime(2026, 11, day, h, m, tzinfo=TZ)
+
+    for h, m in ((9, 0), (9, 5), (9, 15), (11, 29), (13, 0), (14, 29), (14, 30), (14, 44)):
+        assert is_watchdog_time(at(h, m)) is True, (h, m)
+    for h, m in ((8, 59), (11, 30), (12, 0), (12, 59), (14, 45), (14, 59), (15, 30)):
+        assert is_watchdog_time(at(h, m)) is False, (h, m)
+    assert is_watchdog_time(at(10, 0, 21)) is False and is_watchdog_time(at(10, 0, 22)) is False       # weekend
+    assert is_trading_time(at(9, 5)) is False and is_trading_time(at(14, 40)) is False                 # the warning window is unchanged
+
+
+def test_collector_uses_the_watchdog_window_for_reconnect_and_the_old_one_for_the_warning():
+    from liquidity_lens.collector.main import is_trading_time, is_watchdog_time
+    c = Collector(init_db(":memory:"), ["FPT"], lambda: "Bearer X")
+    assert c.stream.should_warn is is_trading_time and c.stream.should_reconnect is is_watchdog_time

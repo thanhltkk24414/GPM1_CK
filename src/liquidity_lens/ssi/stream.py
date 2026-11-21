@@ -106,6 +106,7 @@ class StreamClient:
         silence_warn_s: float = 30.0,
         silence_reconnect_s: float | None = None,
         should_warn: Callable[[datetime], bool] | None = None,
+        should_reconnect: Callable[[datetime], bool] | None = None,
         on_auth_failure: Callable[[], None] | None = None,
         redact: Callable[[str], str] | None = None,
         poll_s: float = 1.0,
@@ -119,6 +120,7 @@ class StreamClient:
         self.stable_s, self.silence_warn_s, self.poll_s = stable_s, silence_warn_s, poll_s
         self.silence_reconnect_s = silence_reconnect_s  # None = watchdog off (only the warning is logged)
         self.should_warn = should_warn or (lambda now: True)
+        self.should_reconnect = should_reconnect or self.should_warn   # window of the watchdog; defaults to the warning window
         self.on_auth_failure = on_auth_failure
         self._redact = redact or (lambda s: s)
         self.halted = False
@@ -198,29 +200,35 @@ class StreamClient:
     async def _listen(self, ws) -> None:
         """Receive until stopped, halted or the connection drops (raises)."""
         assert self._stop is not None
-        last, warned = self._mono(), False
+        # Two silence clocks: for the warning and for the watchdog, each restarted when its window is closed. Only DATA frames (quote, trade,
+        # market_ref, market_flag) restart them; a heartbeat PING keeps the socket alive without saying the data flows (checked below).
+        warn_ref = wd_ref = self._mono()
+        warned = False
         while not self._stop.is_set():
             try:
                 msg = await asyncio.wait_for(ws.recv(), self.poll_s)
             except asyncio.TimeoutError:
-                if not self.should_warn(self._now()):
-                    last, warned = self._mono(), False  # outside trading hours silence is normal
-                else:
-                    silent = self._mono() - last
-                    if self.silence_reconnect_s is not None and silent >= self.silence_reconnect_s:
-                        # 2026-11-20: the socket stayed open for 35 minutes without a frame. Leave _listen; run() closes the socket,
-                        # waits (RECONNECT_WAIT), connects again and subscribes again.
-                        self._emit("SILENCE_RECONNECT", f"no frame for {self.silence_reconnect_s:g}s during trading hours; closing the connection to reconnect")
-                        return
-                    if not warned and silent >= self.silence_warn_s:
-                        warned = True
-                        self._emit("SILENCE_WARNING", f"no frame for {self.silence_warn_s:g}s during trading hours; connection kept")
+                now, mono = self._now(), self._mono()
+                if not self.should_warn(now):
+                    warn_ref, warned = mono, False  # outside the warning window silence is normal
+                if not self.should_reconnect(now):
+                    wd_ref = mono
+                elif self.silence_reconnect_s is not None and mono - wd_ref >= self.silence_reconnect_s:
+                    # 2026-11-20: the socket stayed open for 35 minutes without a frame. Leave _listen; run() closes the socket,
+                    # waits (RECONNECT_WAIT), connects again and subscribes again.
+                    self._emit("SILENCE_RECONNECT", f"no frame for {self.silence_reconnect_s:g}s during trading hours; closing the connection to reconnect")
+                    return
+                if self.should_warn(now) and not warned and mono - warn_ref >= self.silence_warn_s:
+                    warned = True
+                    self._emit("SILENCE_WARNING", f"no frame for {self.silence_warn_s:g}s during trading hours; connection kept")
                 continue
             raw = msg if isinstance(msg, str) else msg.decode("utf-8", "replace")
-            last, warned = self._mono(), False
             self._delivered = True
             received_at = self._now()
             kind, obj = map_frame(raw)
+            if kind in DATA_KINDS:
+                warn_ref = wd_ref = self._mono()
+                warned = False
             if kind == "heartbeat":
                 self._emit("HEARTBEAT", "in " + raw[:500])
                 if isinstance(obj, dict) and obj.get("method") == "PING":

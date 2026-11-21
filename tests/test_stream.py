@@ -363,3 +363,58 @@ def test_watchdog_is_off_without_a_threshold():
     h = _silence_harness([ws], clock, silence_reconnect_s=None)
     asyncio.run(h.run(lambda: ws.drained))
     assert "SILENCE_RECONNECT" not in h.names() and h.names().count("CONNECT") == 1
+
+
+# ------------------------------------------------------------------------------------------------ watchdog window and what resets the silence counter
+TRADE_FRAME = {"s": "SSI", "t": "2026/11/21 09:15:32", "p": "45450", "q": "100", "v": "1000", "si": "B"}
+
+
+def test_heartbeat_does_not_reset_the_silence_counter():
+    clock = [0.0]
+    ws1 = ClockWS([S40, json.dumps(PING), S40, json.dumps(PING), S40], clock)       # PING every 40 s, no data for 120 s
+    ws2 = ClockWS([json.dumps(QUOTE)], clock)
+    h = _silence_harness([ws1, ws2], clock)
+    asyncio.run(h.run(lambda: len(h.frames) == 1))
+    assert h.names().count("SILENCE_RECONNECT") == 1 and h.names().count("CONNECT") == 2
+    assert pong_for(PING) in ws1.sent                                                # the PING was still answered
+    assert h.frames == [json.dumps(QUOTE)]                                           # and heartbeats are never forwarded as data
+
+
+@pytest.mark.parametrize("frame", [json.dumps(QUOTE), json.dumps(TRADE_FRAME)])
+def test_a_data_frame_resets_the_silence_counter(frame):
+    clock = [0.0]
+    ws = ClockWS([S40, S40, frame, S40, S40], clock)                                 # 80 s, data, 80 s: never 90 s in a row
+    h = _silence_harness([ws], clock)
+    asyncio.run(h.run(lambda: ws.drained))
+    assert "SILENCE_RECONNECT" not in h.names() and h.names().count("CONNECT") == 1
+
+
+def test_watchdog_window_is_separate_from_the_warning_window():
+    # ATO / ATC: no warning (should_warn False) but the watchdog is on (should_reconnect True)
+    clock = [0.0]
+    ws1, ws2 = ClockWS([S40, S40, S40], clock), ClockWS([json.dumps(QUOTE)], clock)
+    h = _silence_harness([ws1, ws2], clock, should_warn=lambda now: False, should_reconnect=lambda now: True)
+    asyncio.run(h.run(lambda: len(h.frames) == 1))
+    assert h.names().count("SILENCE_RECONNECT") == 1 and "SILENCE_WARNING" not in h.names()
+    # after 14:45: warning window on, watchdog off
+    clock = [0.0]
+    ws = ClockWS([S40] * 6, clock)
+    h = _silence_harness([ws], clock, should_warn=lambda now: True, should_reconnect=lambda now: False)
+    asyncio.run(h.run(lambda: ws.drained))
+    assert "SILENCE_RECONNECT" not in h.names() and h.names().count("CONNECT") == 1 and h.names().count("SILENCE_WARNING") == 1
+
+
+def test_silence_before_the_watchdog_window_opens_does_not_count():
+    clock, open_now = [0.0], [False]
+    ws = ClockWS([S40, S40, S40], clock)
+    h = _silence_harness([ws], clock, should_reconnect=lambda now: open_now[0])
+    orig = ws.recv
+
+    async def recv():
+        if len(ws.script) == 1:
+            open_now[0] = True
+        return await orig()
+
+    ws.recv = recv
+    asyncio.run(h.run(lambda: ws.drained))
+    assert "SILENCE_RECONNECT" not in h.names()
