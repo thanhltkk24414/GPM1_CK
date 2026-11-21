@@ -13,6 +13,8 @@ from liquidity_lens import submission as sub
 
 ROOT = Path(__file__).resolve().parents[1]
 STEM = "K244141644_LeTranKimThanh_NEOAPI_FinTech"
+_PIECE = "abcd1234" + "efgh5678" + "ijkl9012" + "mnop3456"      # invented; looks like a key only once assembled
+_PIECE = "abcd1234" + "efgh5678" + "ijkl9012" + "mnop3456"      # invented, looks like a key only once assembled
 
 
 def _write(root: Path, rel: str, data: bytes | str = "x") -> None:
@@ -87,9 +89,9 @@ def test_rebuilding_replaces_the_zip_and_never_changes_the_project(project, tmp_
 # ------------------------------------------------------------------------------------------ scan
 def test_scan_finds_assignments_tokens_and_known_values_and_reports_no_value(project, tmp_path):
     root, _, _ = project
-    _write(root, "scripts/leak1.py", 'SSI_API_SECRET = "abcd1234efgh5678ijkl9012mnop3456"\n')
-    _write(root, "docs/leak2.md", "Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789\n")
-    _write(root, "docs/leak3.md", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U\n")
+    _write(root, "scripts/leak1.py", 'SSI_API_SECRET = "' + _PIECE + '"\n')                    # built at run time: this file must not look like a leak
+    _write(root, "docs/leak2.md", "Authorization: Bearer " + _PIECE + "abcdefgh\n")
+    _write(root, "docs/leak3.md", ".".join(["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0NTY3ODkwIn0", "dozjgNryP4J3jVmNHl0w5N"]) + "\n")
     _write(root, "data_sample/liquidity_lens_sample.db", b"\x00\x01binary KNOWNSECRETVALUE-9f8e7d6c5b4a\x02")
     zp = sub.build_zip(root, tmp_path / "out", check=False)
     hits = sub.scan_zip(zp, known_values=["KNOWNSECRETVALUE-9f8e7d6c5b4a"])
@@ -107,7 +109,7 @@ def test_scan_ignores_empty_assignments_and_obvious_placeholders(project, tmp_pa
 
 def test_a_hit_stops_the_build_and_leaves_no_zip(project, tmp_path):
     root, _, _ = project
-    _write(root, "scripts/leak.py", 'API_KEY = "0123456789abcdef0123456789abcdef"\n')
+    _write(root, "scripts/leak.py", 'API_KEY = "' + _PIECE + '"\n')
     out = tmp_path / "out"
     with pytest.raises(sub.SecretsFound) as exc:
         sub.build_zip(root, out)

@@ -79,8 +79,8 @@ def test_cli_never_reads_or_prints_credentials(tmp_path):
 
     init_db(tmp_path / "t.db").close()
     r = _run("--db", str(tmp_path / "t.db"), "--date", "2026-07-29",
-             env={"SSI_API_KEY": "KEYVALUE12345", "SSI_API_SECRET": "SECRETVALUE67890"})
-    assert "KEYVALUE12345" not in r.stdout + r.stderr and "SECRETVALUE67890" not in r.stdout + r.stderr
+             env={"SSI_API_KEY": "FAKEKEYVALUE12345", "SSI_API_SECRET": "FAKESECRETVALUE67890"})
+    assert "FAKEKEYVALUE12345" not in r.stdout + r.stderr and "FAKESECRETVALUE67890" not in r.stdout + r.stderr
     assert "SSI_API_KEY" not in SCRIPT.read_text(encoding="utf-8")
 
 
