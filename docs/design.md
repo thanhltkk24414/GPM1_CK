@@ -214,7 +214,7 @@ Mục này mô tả cách chạy cho một phiên giao dịch. Các điểm đá
 
 ## 9. Việc còn lại
 
-- **z của volume (CHƯA sửa, làm trước lần hiệu chỉnh cuối khi có 4 phiên).** Cơ chế khác với spread: chuỗi volume thưa (44% thanh có volume = 0) nên σ nhỏ vì cửa sổ gần như toàn số 0, không vì μ lớn, và một lần khớp lẻ cho z rất lớn (18/11: z_volume lớn nhất 1.270, 22 thanh có |z| > 100; z âm bị chặn dưới ở -2,36). Một sàn σ tương đối không hợp (μ cũng nhỏ). **Đề xuất:** chỉ tính z khi cửa sổ có tối thiểu N thanh có giao dịch (volume > 0), N chọn từ dữ liệu (ví dụ phân vị của số thanh có giao dịch trong cửa sổ), cửa sổ không đủ thì không có z và không có cảnh báo; liệt kê số mã/thanh bị loại trong báo cáo materialize. Chưa có số liệu hiệu chỉnh N.
+- **z của volume: ĐÃ làm (N = 8, mục 13).** Còn lại: z của log(1 + volume) là hướng phát triển [Kiểm tra].
 - **Sàn theo tick cho spread** khi bảng bước giá được xác minh [Kiểm tra] (mục 2.2).
 - **Ngưỡng cuối** sau 4 phiên (18, 19, 23, 24/11), đánh giá ngoài mẫu trên 25-27/11 (mục 2.1, mục 12).
 - **Hợp nhất `collector-watchdog` vào `main`** sau khi được duyệt, và chạy lại `materialize` 20/11 trên DB chính với quy tắc cờ BREAK kẹt sau khi được duyệt (mục 12).
@@ -236,7 +236,7 @@ Mục này mô tả cách chạy cho một phiên giao dịch. Các điểm đá
 
 ## 11. Bảng số liệu cho báo cáo (`scripts/export_report_tables.py`)
 
-Một lệnh sinh 9 bảng CSV (UTF-8 có BOM, tiêu đề tiếng Việt) và `report_tables.md` từ CSDL, chỉ đọc (`mode=ro`, kiểm tra bằng băm byte), chạy lại được khi có thêm phiên: `python scripts/export_report_tables.py --db data/liquidity_lens.db [--dates ...] [--out reports/tables]`. Mặc định lấy mọi ngày có dữ liệu trừ phiên dượt 17/11 (`config.REHEARSAL_DATES`). Bảng: (1) tổng quan thu thập theo ngày, (2) cờ phiên theo sàn, (3) chất lượng dữ liệu, (4) khớp định kỳ ATO/ATC theo sàn, (5) cảnh báo theo ngày và chỉ số (ghi ngưỡng đang dùng, ngày hiệu chỉnh, trong mẫu hay ngoài mẫu, và bảng `alerts` có khớp ngưỡng hiện hành không), (6) độ nhạy sàn σ của spread, (7) bề rộng cửa sổ 30 thanh theo phút thực, (8) đối chiếu `securitiesSummary` (bỏ qua và ghi "chưa có" nếu chưa có `daily_summary`), (9) top 10 theo giá trị khớp và theo spread trung vị mỗi sàn (chỉ mã có >= `TOP_MIN_BARS` = 30 thanh, [Giả định]). Mỗi bảng ghi nguồn và đơn vị; ô không tính được để trống kèm ghi chú. Khoảng gián đoạn chỉ đếm trong giờ giao dịch 09:00-11:30 và 13:00-15:00 (nghỉ trưa không tính). Chạy trên bản sao DB 18/11: 0 khoảng gián đoạn trong giờ giao dịch (collector tắt 11:41 và bật lại 12:27, tức trong nghỉ trưa).
+Một lệnh sinh 10 bảng CSV (UTF-8 có BOM, tiêu đề tiếng Việt) và `report_tables.md` từ CSDL, chỉ đọc (`mode=ro`, kiểm tra bằng băm byte), chạy lại được khi có thêm phiên: `python scripts/export_report_tables.py --db data/liquidity_lens.db [--dates ...] [--out reports/tables]`. Mặc định lấy mọi ngày có dữ liệu trừ phiên dượt 17/11 (`config.REHEARSAL_DATES`). Bảng: (1) tổng quan thu thập theo ngày, (2) cờ phiên theo sàn, (3) chất lượng dữ liệu, (4) khớp định kỳ ATO/ATC theo sàn, (5) cảnh báo theo ngày và chỉ số (ghi ngưỡng đang dùng, ngày hiệu chỉnh, trong mẫu hay ngoài mẫu, và bảng `alerts` có khớp ngưỡng hiện hành không), (6) độ nhạy sàn σ của spread, (7) bề rộng cửa sổ 30 thanh theo phút thực, (8) đối chiếu `securitiesSummary` (bỏ qua và ghi "chưa có" nếu chưa có `daily_summary`), (9) top 10 theo giá trị khớp và theo spread trung vị mỗi sàn, (10) độ nhạy z volume theo N (chỉ mã có >= `TOP_MIN_BARS` = 30 thanh, [Giả định]). Mỗi bảng ghi nguồn và đơn vị; ô không tính được để trống kèm ghi chú. Khoảng gián đoạn chỉ đếm trong giờ giao dịch 09:00-11:30 và 13:00-15:00 (nghỉ trưa không tính). Chạy trên bản sao DB 18/11: 0 khoảng gián đoạn trong giờ giao dịch (collector tắt 11:41 và bật lại 12:27, tức trong nghỉ trưa).
 
 ## 12. Sự cố 2026-11-20: mất dữ liệu 13:00-14:18
 
@@ -260,3 +260,42 @@ Một lệnh sinh 9 bảng CSV (UTF-8 có BOM, tiêu đề tiếng Việt) và `
 **Kế hoạch hiệu chỉnh ngưỡng chính thức: dời sang tối 24/11.** Dùng các phiên **18, 19, 23 và 24/11** (đủ `THRESHOLD_FINAL_MIN_SESSIONS` = 4); **20/11 không dùng** vì là phiên một phần. Đánh giá ngoài mẫu trên các ngày sau 24/11 (25-27/11) [Giả định]. `config.CALIBRATION_DATES` **không đổi** (vẫn `("2026-11-18",)`) cho đến lúc đó; ngưỡng vẫn là "tạm thời, hiệu chỉnh trong mẫu".
 
 **Ghi chú gián đoạn trên dashboard.** `app/queries.data_gaps` (chỉ đọc, không gọi mạng) lấy từ `collector_events` các khoảng mất kết nối, `SILENCE_RECONNECT`, `SILENCE_WARNING` trong giờ giao dịch và các phút (trong khoảng giữa snapshot đầu và cuối của ngày) mà cả thị trường không có snapshot; `view_logic.gap_notice` ghi thành một dòng cảnh báo trên trang kèm câu "Dữ liệu trong khoảng này không có, không được điền bù.". Một `SILENCE_WARNING` đơn lẻ (kết nối được giữ) không bị coi là mất dữ liệu. Ảnh: `docs/ui-screenshots/11_gap_20nov_light.png`, `12_gap_20nov_dark.png`, `13_no_gap_19nov_light.png` (chụp trên bản sao DB).
+
+## 13. z của volume: chỉ tính khi cửa sổ đủ thanh có giao dịch (N = 8)
+
+**Vấn đề.** Chuỗi volume thưa (44% thanh có volume = 0 ngày 18/11). Khi cửa sổ 30 thanh gần như toàn số 0, σ nhỏ vì chuỗi thưa chứ không vì μ lớn, nên sàn σ theo μ (mục 2.2) không giúp, và một lần khớp lẻ cho z rất lớn (18/11: max |z| 1.269,9, 22 thanh có |z| > 100; 19/11: max |z| 3.002,0, 21 thanh > 100).
+
+**Quy tắc (đã cài, `finance.zscore.rolling_zscore(..., min_nonzero=)`, nối vào `materialize_metrics(volume_min_nonzero=config.VOLUME_MIN_NONZERO_BARS)`):** z của volume chỉ được tính khi trong cửa sổ 30 thanh trước có ít nhất **N = 8** thanh có volume > 0; nếu không, z để trống và không có cảnh báo volume. Công thức z không đổi, quy tắc chỉ chặn không cho tính; OBI3 và spread_bps không bị ảnh hưởng (băm `z_obi3`, `z_spread_bps` và cảnh báo của hai chỉ số đó trùng khớp trước và sau ở cả ba ngày). **N = 8 là [Giả định]**, chọn từ bảng độ nhạy bên dưới và theo ý nghĩa: mã có ít hơn 8 thanh giao dịch trong 30 thanh gần nhất thì chuỗi quá thưa để nói bất thường khối lượng. Mặc định của hàm z vẫn là 0 (không điều kiện); `config.CALIBRATION_DATES` không đổi.
+
+**Bảng độ nhạy** (`scripts/volume_sensitivity.py`, `reports/volume_z_sensitivity_2026-11-21.md`; ngưỡng p95/p99 hiệu chỉnh lại cho từng N trên 18/11, nên 18/11 là trong mẫu và 19/11 là ngoài mẫu; nay cũng là bảng 10 của `export_report_tables.py`):
+
+| N | ngày | mẫu | WATCH | ALERT | thanh có z | cảnh báo | trong đó ALERT | đợt | max abs z | cảnh báo / thanh có z |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 (cũ) | 18/11 | trong mẫu | 2,811 | 10,010 | 46.234 | 2.312 | 463 | 1.775 | 1.269,9 | 5,00% |
+| 0 (cũ) | 19/11 | ngoài mẫu | 2,811 | 10,010 | 45.702 | 2.288 | 457 | 1.728 | 3.002,0 | 5,01% |
+| 3 | 18/11 | trong mẫu | 2,764 | 9,377 | 44.591 | 2.230 | 446 | 1.703 | 443,5 | 5,00% |
+| 3 | 19/11 | ngoài mẫu | 2,764 | 9,377 | 44.447 | 2.213 | 450 | 1.654 | 1.074,7 | 4,98% |
+| 5 | 18/11 | trong mẫu | 2,711 | 8,950 | 42.573 | 2.129 | 426 | 1.596 | 443,5 | 5,00% |
+| 5 | 19/11 | ngoài mẫu | 2,711 | 8,950 | 42.852 | 2.131 | 446 | 1.578 | 1.074,7 | 4,97% |
+| **8** | 18/11 | trong mẫu | 2,681 | 8,521 | 38.885 | 1.945 | 389 | 1.443 | 360,4 | 5,00% |
+| **8** | 19/11 | ngoài mẫu | 2,681 | 8,521 | 39.599 | 1.941 | 389 | 1.424 | 250,3 | 4,90% |
+
+Số thanh có |z| > 100 (18/11 và 19/11): N = 0: 22 và 21; N = 3: 10 và 9; N = 5: 5 và 8; N = 8: 2 và 4.
+
+**Kết quả trên DB chính sau khi chạy `materialize` (volume):**
+
+| ngày | thanh có z (trước → sau) | cảnh báo ALERT/WATCH (trước → sau) | đợt | max abs z |
+| --- | --- | --- | --- | --- |
+| 18/11 | 46.234 → 38.885 | 463/1.849 → 389/1.556 | 1.775 → 1.443 | 1.269,9 → 360,4 |
+| 19/11 | 45.702 → 39.599 | 457/1.831 → 389/1.552 | 1.728 → 1.424 | 3.002,0 → 250,3 |
+| 20/11 | 29.735 → 24.887 | 315/1.124 → 253/912 | 1.115 → 886 | 824,0 → 106,4 |
+
+Tổng cảnh báo mỗi ngày: 6.916 → 6.549 (18/11), 6.764 → 6.417 (19/11), 4.084 → 3.810 (20/11); mọi dòng `metrics_1m` giữ nguyên (68.502, 67.717, 47.417 thanh). Chạy lại hai lần không nhân đôi dòng.
+
+**Cái giá.** Mã có ít hơn 8 thanh giao dịch trong 30 thanh gần nhất (chuỗi quá thưa, thường là mã kém thanh khoản) không có z và không có cảnh báo volume; vì vậy volume không "báo bất thường" ở những mã này dù một lần khớp lớn có thể xảy ra. Đây là đánh đổi có chủ ý, không phải lỗi.
+
+**Đuôi dày của khối lượng.** Khối lượng khớp có phân phối đuôi dày: |z| lớn không tự nó là lỗi, và ngay với N = 8 vẫn còn thanh |z| vài trăm. Quy tắc N chỉ loại các cửa sổ quá thưa, không nén đuôi. Dùng z của log(1 + volume) là hướng phát triển [Kiểm tra], chưa làm và chưa đo.
+
+**Ngưỡng.** Vẫn tạm thời, hiệu chỉnh trong mẫu trên 18/11 (mục 2.1, mục 12); hiệu chỉnh chính thức dời sang tối 24/11 với các ngày 18, 19, 23, 24/11, dùng quy tắc N = 8.
+
+**Bảng báo cáo.** `export_report_tables.py` thêm bảng 10 (độ nhạy z volume) và ghi chú "phiên có gián đoạn ... không được điền bù; không dùng để so sánh giữa các ngày" vào các bảng của ngày có gián đoạn (mất kết nối trong giờ giao dịch hoặc phút cả thị trường không có snapshot), trừ bảng 2 (cờ phiên).

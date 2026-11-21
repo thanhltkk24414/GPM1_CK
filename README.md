@@ -90,7 +90,7 @@ python scripts/reconcile_run.py --db data/liquidity_lens.db --date 2026-11-18 --
 python scripts/export_report_tables.py --db data/liquidity_lens.db --out reports/tables
 ```
 
-Sinh 9 bảng CSV (UTF-8 có BOM) và `report_tables.md`. Nếu bảng `alerts` của một ngày không khớp số đếm theo ngưỡng hiện hành, script ghi cảnh báo lớn ở đầu `report_tables.md`, in lỗi ra stderr và thoát với mã 3 (các tệp vẫn được ghi để kiểm tra); khi đó chạy lại `materialize.py` cho ngày đó.
+Sinh 10 bảng CSV (UTF-8 có BOM) và `report_tables.md`. Nếu bảng `alerts` của một ngày không khớp số đếm theo ngưỡng hiện hành, script ghi cảnh báo lớn ở đầu `report_tables.md`, in lỗi ra stderr và thoát với mã 3 (các tệp vẫn được ghi để kiểm tra); khi đó chạy lại `materialize.py` cho ngày đó.
 
 **6. Dashboard** (chỉ đọc DB; nên chạy trên bản sao DB trong giờ giao dịch):
 

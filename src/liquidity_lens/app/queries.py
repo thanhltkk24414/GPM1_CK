@@ -468,12 +468,8 @@ def data_gaps(conn: sqlite3.Connection, day: date) -> pd.DataFrame:
     for r in events:
         if r["event"] in ("SILENCE_RECONNECT", "SILENCE_WARNING") and in_trading(time.fromisoformat(r["ts"][11:19])):
             rows.append({"kind": r["event"].lower(), "start": r["ts"][11:19], "end": r["ts"][11:19], "seconds": None, "count": 1})
-    have = {r["hm"] for r in _rows(conn, "SELECT DISTINCT substr(ts, 12, 5) AS hm FROM book_snapshot WHERE ts LIKE ?", (_day_prefix(day),))}
-    if have:
-        first, last = min(have), max(have)
-        missing = [m for a, b in gap_report.SESSIONS for m in gap_report._segment_minutes(a, b) if first < m < last and m not in have]
-        for run in gap_report._group(missing):
-            rows.append({"kind": "no_snapshot", "start": run[0], "end": run[-1], "seconds": len(run) * 60, "count": len(run)})
+    for run in gap_report.missing_snapshot_runs(conn, day):
+        rows.append({"kind": "no_snapshot", "start": run[0], "end": run[-1], "seconds": len(run) * 60, "count": len(run)})
     rows.sort(key=lambda r: (r["start"][:5], r["kind"]))
     return _frame({c: [r[c] for r in rows] for c in _SPEC_GAPS}, _SPEC_GAPS)
 

@@ -28,6 +28,7 @@ from liquidity_lens.data.symbol_board import load_symbol_board
 TOP_MIN_BARS = 30      # [Giả định] a symbol needs at least this many minute bars to enter the spread ranking
 TOP_N = 10
 SPREAD_FLOORS = (0.0, 0.05, 0.10)
+VOLUME_NS = (0, 3, 5, 8)      # minimum traded bars in the window tried for the volume z (0 = no condition)
 TRADING_SESSIONS = ((time(9, 0), time(11, 30)), (time(13, 0), time(15, 0)))   # morning and afternoon; the lunch break is not trading time
 _RUN_EVENTS = ("COLLECTOR_START", "CONNECT", "CONNECT_FAILED", "DISCONNECT", "SESSION_SUMMARY", "STOPPED")
 SAMPLE_IN, SAMPLE_OUT = "trong mẫu", "ngoài mẫu"
@@ -500,16 +501,67 @@ def top10(conn: sqlite3.Connection, days: Sequence[str], min_bars: int = TOP_MIN
                  _src("trade_tick, metrics_1m, symbol_board", days), "VND; spread tính bằng điểm cơ bản (bps)", notes)
 
 
+# ------------------------------------------------------------------------------------------------ 10. volume z sensitivity
+def volume_z_sensitivity(conn: sqlite3.Connection, days: Sequence[str], calibration_dates: Sequence[str] | None = None,
+                         window: int = 30, min_periods: int = 15, applied_n: int = config.VOLUME_MIN_NONZERO_BARS) -> Table:
+    cal_dates = list(calibration_dates if calibration_dates is not None else config.CALIBRATION_DATES)
+    thr = cal.calibrate_thresholds(conn, cal_dates)
+    ns = sorted({*VOLUME_NS, applied_n})
+    rows = []
+    for r in cal.volume_sensitivity(conn, cal_dates, list(days), ns, window, min_periods):
+        rows.append([r.n, r.day, "*" if r.n == applied_n else "", _blank_nan(r.watch), _blank_nan(r.alert), r.bars_with_z or None, r.n_watch,
+                     r.n_alert, r.episodes, _blank_nan(r.max_abs_z), _blank_nan(r.rate),
+                     SAMPLE_IN if r.day in thr.dates else SAMPLE_OUT])
+    notes = [f"N = số thanh có volume > 0 tối thiểu trong {window} thanh trước một thanh để volume của thanh đó có z (N = 0: không điều kiện, quy tắc cũ). "
+             f"N = {applied_n} đang áp dụng (dòng có dấu *) là [Giả định], chọn từ bảng này; ngưỡng WATCH/ALERT (p95/p99 của |z|) hiệu chỉnh lại cho từng N "
+             f"trên {', '.join(thr.dates) or 'chưa có ngày'}, nên ngày hiệu chỉnh luôn xấp xỉ 5% (trong mẫu) và chỉ các ngày ngoài mẫu kiểm tra được ngưỡng.",
+             "Cái giá: mã có ít hơn N thanh giao dịch trong 30 thanh gần nhất (chuỗi quá thưa) không có z và không có cảnh báo volume.",
+             "Khối lượng có đuôi dày: |z| lớn không tự nó là lỗi, vì một lần khớp lớn trên chuỗi thưa cho z rất lớn; quy tắc N chỉ loại các cửa sổ quá thưa. "
+             "z của log(1 + volume) là hướng phát triển [Kiểm tra], chưa làm."]
+    return Table("10_do_nhay_z_volume", "Độ nhạy của z volume theo số thanh có giao dịch tối thiểu N",
+                 ["n", "day", "applied", "watch", "alert", "bars_with_z", "n_alerts", "n_alert_level", "n_episodes", "max_abs_z", "rate", "sample"],
+                 ["N", "Ngày", "Đang áp dụng", "Ngưỡng WATCH", "Ngưỡng ALERT", "Số thanh có z", "Cảnh báo volume (WATCH + ALERT)", "Trong đó ALERT",
+                  "Số đợt", "max |z|", "Cảnh báo / thanh có z", "Trong mẫu / ngoài mẫu"],
+                 rows, _src("metrics_1m (volume)", days), "z không có đơn vị; số cảnh báo, số đợt, số thanh; tỉ lệ trong [0, 1]", notes,
+                 formats={"rate": "pct"})
+
+
+# ------------------------------------------------------------------------------------------------ interrupted sessions
+def interruption_note(conn: sqlite3.Connection, day: str) -> str | None:
+    """Footnote for a day with a connection loss inside trading hours or minutes without any snapshot (None for a clean day)."""
+    from liquidity_lens.analytics import gap_report      # imported here: gap_report imports this module (connect_ro)
+    d = date.fromisoformat(day)
+    parts = []
+    try:
+        for g in gap_report.trading_gaps(conn, d):
+            if g.lost_seconds > 0:
+                parts.append(f"mất kết nối {g.start[:5]}-{g.end[:5] if g.end else 'hết phiên'}")
+    except sqlite3.DatabaseError:
+        pass
+    for run in gap_report.missing_snapshot_runs(conn, d):
+        parts.append(f"không có snapshot nào của cả thị trường {run[0]}-{run[-1]} ({len(run)} phút)")
+    if not parts:
+        return None
+    return (f"Phiên {day} có gián đoạn ({'; '.join(parts)}): dữ liệu trong khoảng này không có, không được điền bù; "
+            "không dùng để so sánh giữa các ngày.")
+
+
 # ------------------------------------------------------------------------------------------------ all tables, files
 def build_tables(conn: sqlite3.Connection, days: Sequence[str], calibration_dates: Sequence[str] | None = None, window: int = 30,
                  min_periods: int = 15, top_min_bars: int = TOP_MIN_BARS,
                  applied_floor: float = config.SPREAD_SIGMA_FLOOR_REL) -> list[Table]:
     days = list(days)
-    return [
+    tables = [
         collection_overview(conn, days), session_flags(conn, days), data_quality(conn, days), auctions(conn, days),
         alerts_by_metric(conn, days, calibration_dates), spread_floor_sensitivity(conn, days, calibration_dates, window, min_periods, applied_floor),
         window_width(conn, days, window, min_periods), securities_summary_reconcile(conn, days), top10(conn, days, top_min_bars),
+        volume_z_sensitivity(conn, days, calibration_dates, window, min_periods),
     ]
+    notes = [n for n in (interruption_note(conn, d) for d in days) if n]
+    for t in tables:
+        if t.available and t.key != "02_co_phien":          # the flag table has no figure to compare across days; its note is the missing flags themselves
+            t.notes.extend(notes)
+    return tables
 
 
 def _csv_value(x):

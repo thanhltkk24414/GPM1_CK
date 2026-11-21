@@ -71,7 +71,7 @@ def test_every_table_documents_source_unit_and_columns(conn):
     tables = rt.build_tables(conn, [R.D18, R.D19])
     assert [t.key for t in tables] == [
         "01_tong_quan_thu_thap", "02_co_phien", "03_chat_luong_du_lieu", "04_khop_dinh_ky", "05_canh_bao",
-        "06_do_nhay_san_sigma", "07_be_rong_cua_so", "08_doi_chieu_securities_summary", "09_top10"]
+        "06_do_nhay_san_sigma", "07_be_rong_cua_so", "08_doi_chieu_securities_summary", "09_top10", "10_do_nhay_z_volume"]
     for t in tables:
         assert t.title and t.source and t.unit, t.key
         assert len(t.keys) == len(t.columns) and all(len(r) == len(t.keys) for r in t.rows), t.key
@@ -335,7 +335,7 @@ def test_cli_writes_all_files_and_does_not_touch_the_database(db, tmp_path):
     files = sorted(p.name for p in out.iterdir())
     assert "report_tables.md" in files
     csvs = [f for f in files if f.endswith(".csv")]
-    assert len(csvs) == 8 and "08_doi_chieu_securities_summary.csv" not in csvs         # no daily_summary: that table is skipped
+    assert len(csvs) == 9 and "08_doi_chieu_securities_summary.csv" not in csvs         # no daily_summary: that table is skipped
     for c in csvs:
         assert (out / c).read_bytes().startswith(b"\xef\xbb\xbf")
     md = (out / "report_tables.md").read_text(encoding="utf-8")
@@ -431,3 +431,39 @@ def test_cli_is_quiet_and_succeeds_when_alerts_match(db, tmp_path):
     r = _run("--db", str(db), "--out", str(tmp_path / "ok"))
     assert r.returncode == 0 and "KHÔNG KHỚP" not in r.stderr
     assert "CẢNH BÁO" not in (tmp_path / "ok" / "report_tables.md").read_text(encoding="utf-8").split("## 1.")[0]
+
+
+# ------------------------------------------------------------------------------------------ table 10 and the interrupted-session footnote
+def test_volume_z_sensitivity_table(conn):
+    t = rt.volume_z_sensitivity(conn, [R.D18, R.D19])
+    assert t.key == "10_do_nhay_z_volume" and t.available
+    got = [(r["n"], r["day"]) for r in t.as_dicts()]
+    assert got == [(n, d) for n in (0, 3, 5, 8) for d in (R.D18, R.D19)]
+    applied = [r["n"] for r in t.as_dicts() if r["applied"] == "*"]
+    assert set(applied) == {config.VOLUME_MIN_NONZERO_BARS}
+    direct = cal.volume_sensitivity(conn, list(config.CALIBRATION_DATES), [R.D18, R.D19], (0, 3, 5, 8))
+    for row, d in zip(t.as_dicts(), direct):
+        assert (row["bars_with_z"] or 0) == d.bars_with_z and row["n_alerts"] == d.n_watch and row["sample"] in ("trong mẫu", "ngoài mẫu")
+    assert any("[Giả định]" in n for n in t.notes) and any("đuôi dày" in n for n in t.notes)
+
+
+def test_an_interrupted_day_gets_the_footnote_in_every_per_day_table_and_a_clean_day_does_not(conn):
+    tables = rt.build_tables(conn, [R.D18, R.D19])
+    for t in tables:
+        if t.key == "02_co_phien" or not t.available:                                # table 8 needs daily_summary, which this sample lacks
+            continue
+        d18 = [n for n in t.notes if n.startswith(f"Phiên {R.D18} có gián đoạn")]
+        d19 = [n for n in t.notes if R.D19 in n and "có gián đoạn" in n]
+        assert len(d18) == 1, t.key
+        assert "không được điền bù" in d18[0] and "không dùng để so sánh" in d18[0], t.key
+        assert d19 == [], t.key
+
+
+def test_interruption_note_names_the_connection_gap_and_the_missing_snapshot_minutes(tmp_path):
+    from tests.fixtures import gap_db as G
+    c = rt.connect_ro(G.build_gap_db(tmp_path / "g.db"))
+    note = rt.interruption_note(c, G.GAP_DAY)
+    for needle in ("13:35", "14:18", "13:00", "14:17", "không được điền bù"):
+        assert needle in note, needle
+    assert rt.interruption_note(c, G.CLEAN_DAY) is None
+    c.close()

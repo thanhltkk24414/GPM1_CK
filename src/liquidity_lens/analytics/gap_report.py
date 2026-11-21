@@ -103,6 +103,20 @@ def _lost_minutes(day: date, gaps: list[Gap]) -> set[str]:
     return minutes
 
 
+def missing_snapshot_runs(conn: sqlite3.Connection, day: date) -> list[list[str]]:
+    """Runs of trading minutes (HH:MM) strictly between the day's first and last book_snapshot minute in which NO symbol has a snapshot.
+    The lunch break is not trading time; the edges of the day are not judged (only a hole inside the data is certain). Read only."""
+    try:
+        have = {r[0] for r in conn.execute("SELECT DISTINCT substr(ts, 12, 5) FROM book_snapshot WHERE ts LIKE ?", (day.isoformat() + "%",))}
+    except sqlite3.DatabaseError:
+        return []
+    if not have:
+        return []
+    first, last = min(have), max(have)
+    missing = [m for a, b in SESSIONS for m in _segment_minutes(a, b) if first < m < last and m not in have]
+    return _group(missing)
+
+
 # ------------------------------------------------------------------------------------------------ frames per minute
 @dataclass(frozen=True)
 class Segment:
