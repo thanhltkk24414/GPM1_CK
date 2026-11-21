@@ -1,0 +1,66 @@
+Reconciliation plan for 2026-11-20: securitiesSummary, one request per code for the day
+  Indices (3): VNINDEX, HNXINDEX, UPCOMINDEX  (VNINDEX is called first)
+  Symbols (15): the 5 highest traded values per board, from trade_tick
+    symbol  board           value (VND)        quantity
+    FPT     HOSE        475.725.870.000      10.509.900
+    SSI     HOSE        387.592.045.000      19.805.400
+    HDB     HOSE        342.149.505.000      15.785.000
+    VPB     HOSE        262.624.960.000      12.851.800
+    VHM     HOSE        247.581.840.000       4.154.100
+    CEO     HNX          99.113.410.000       8.604.200
+    SHS     HNX          70.888.600.000       5.400.600
+    PVS     HNX          58.894.280.000       2.189.100
+    HUT     HNX          48.400.350.000       3.959.800
+    MSR     UPCOM        41.763.600.000         841.900
+    MBS     HNX          38.262.350.000       2.492.500
+    ACV     UPCOM        20.117.900.000         547.100
+    OIL     UPCOM        13.175.610.000       1.108.500
+    PHP     UPCOM        10.337.940.000         228.800
+    CLI     UPCOM         8.457.150.000         293.800
+  resume: already saved (4), not requested again: VNINDEX, HNXINDEX, UPCOMINDEX, FPT
+  Planned calls: 14 calls to securitiesSummary (limit 3 indices + 15 symbols); the run stops when X-RateLimit-Remaining <= 2
+
+Requesting a read-only token (apiKey and apiSecret only), then calling securitiesSummary.
+  symbol SSI: HTTP 200, X-RateLimit-Remaining 19, records 1
+  Field names received for SSI (names only): symbol, tradingDate, priceChange, priceChangePercentage, open, high, low, close, average, totalMatch, totalMatchValue, totalBuy, totalTradeBuy, totalSell, totalTradeSell, totalForeignBuy, totalForeignBuyValue, totalForeignSell, totalForeignSellValue, remainForeignRoom, totalForeignRoom, totalDeal, totalDealValue, openInterest, settlementPrice
+  Response envelope members: code, msg, data, pageSize, pageIndex, pagesCount, itemsCount
+  symbol HDB: HTTP 200, X-RateLimit-Remaining 19, records 1
+  symbol VPB: HTTP 200, X-RateLimit-Remaining 19, records 1
+  symbol VHM: HTTP 200, X-RateLimit-Remaining 19, records 1
+  symbol CEO: HTTP 429, X-RateLimit-Remaining 0, records 0, ERROR 429: Too many requests. Please try again later.
+
+Saved 4 row(s) to daily_summary (rerunning replaces rows with the same kind, code and date).
+
+Volume reconciliation 2026-11-20: trade_tick total vs securitiesSummary totalMatch (shares; difference = websocket - REST; tolerance 0.00%)
+
+kind   code        board        trade_tick      totalMatch          diff  rel diff  value rel  HOSE open match  note
+index  HNXINDEX    HNX          32.667.700      51.562.644   -18.894.944   -36,64%    -31,70%                0  [Kiểm tra] index total may include securities the collector does not follow (covered warrants, ETFs, funds); the websocket side is the sum of the followed stocks of that board
+index  UPCOMINDEX  UPCOM        20.027.100      25.411.081    -5.383.981   -21,19%    -18,20%                0  [Kiểm tra] index total may include securities the collector does not follow (covered warrants, ETFs, funds); the websocket side is the sum of the followed stocks of that board
+index  VNINDEX     HOSE        362.970.300     521.998.819  -159.028.519   -30,47%    -31,99%        9.388.700  [Kiểm tra] index total may include securities the collector does not follow (covered warrants, ETFs, funds); the websocket side is the sum of the followed stocks of that board
+symbol FPT         HOSE         10.509.900      15.670.800    -5.160.900   -32,93%    -32,73%          214.400  
+symbol HDB         HOSE         15.785.000      20.050.300    -4.265.300   -21,27%    -21,25%          483.800  
+symbol SSI         HOSE         19.805.400      25.745.000    -5.939.600   -23,07%    -22,86%          371.300  
+symbol VHM         HOSE          4.154.100       6.228.300    -2.074.200   -33,30%    -33,27%           83.600  
+symbol VPB         HOSE         12.851.800      17.274.800    -4.423.000   -25,60%    -25,60%           87.000  
+
+By board (symbols only)
+  board    compared   match  median |rel|  max |rel|
+  HOSE            5       0        25,60%     33,30%
+
+Data: securitiesSummary REST totals (daily_summary) and the collector's trade_tick. Not compared: negotiated trades (totalDeal) are not in trade_tick. [Kiểm tra] whether totalMatch includes the ATO/ATC matches.
+
+Explanations of differences (difference = trade_tick - totalMatch, shares; only exact numeric coincidences are named, causes are not verified)
+  HNXINDEX (HNX): diff -18.894.944; ATO HOSE 0, ATC 4.084.200, totalDeal 4.704.820: [Kiểm tra] chưa giải thích được
+  UPCOMINDEX (UPCOM): diff -5.383.981; ATO HOSE 0, ATC 0, totalDeal 2.124.890: [Kiểm tra] chưa giải thích được
+  VNINDEX (HOSE): diff -159.028.519; ATO HOSE 9.388.700, ATC 59.787.200, totalDeal 214.618.053: [Kiểm tra] chưa giải thích được
+  FPT (HOSE): diff -5.160.900; ATO HOSE 214.400, ATC 426.800, totalDeal 890.000: [Kiểm tra] chưa giải thích được
+  HDB (HOSE): diff -4.265.300; ATO HOSE 483.800, ATC 1.706.600, totalDeal 7.477.000: [Kiểm tra] chưa giải thích được
+  SSI (HOSE): diff -5.939.600; ATO HOSE 371.300, ATC 3.989.000, totalDeal 411.100: [Kiểm tra] chưa giải thích được
+  VHM (HOSE): diff -2.074.200; ATO HOSE 83.600, ATC 710.300, totalDeal 399.000: [Kiểm tra] chưa giải thích được
+  VPB (HOSE): diff -4.423.000; ATO HOSE 87.000, ATC 2.174.000, totalDeal 421.000: [Kiểm tra] chưa giải thích được
+
+Requests that returned an error
+  symbol CEO: HTTP 429: 429: Too many requests. Please try again later.. [Kiểm tra] reason not established
+
+Calls made: 5 of 14 planned.
+Stopped: HTTP status 429 for symbol CEO: 429: Too many requests. Please try again later.. Not called: symbol SHS, symbol PVS, symbol HUT, symbol MSR, symbol MBS, symbol ACV, symbol OIL, symbol PHP, symbol CLI
