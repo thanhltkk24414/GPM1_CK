@@ -23,7 +23,8 @@ CONTINUOUS_WINDOWS = (
 )
 
 # securitiesSummary pacing (scripts/reconcile_run.py). 2026-11-20: HTTP 429 after ~5 calls although X-RateLimit-Remaining was still 19.
-# Hypothesis: a per-second limit (the project owner recalls "5 requests per second"; it is NOT in the copied docs/ssi) [Kiểm tra].
+# "5 requests per second" is the NEO API limit of the exam brief; the SSI docs only give X-RateLimit-Limit = 20.
+# Hypothesis: SSI also limits per second [Kiểm tra].
 RECONCILE_MIN_INTERVAL_S = 1.5                   # pause between two calls
 RECONCILE_429_WAITS_S = (2.0, 4.0, 8.0)          # waits before the 1st, 2nd and 3rd retry of one code after an HTTP 429
 

@@ -219,8 +219,8 @@ def main(
         emit(f"  {o.kind} {o.code}: HTTP 429, waiting {wait:g}s before retry {k}/{len(config.RECONCILE_429_WAITS_S)}")
 
     emit(f"Pacing: {args.min_interval:g}s between calls; an HTTP 429 is retried after {', '.join(f'{w:g}' for w in config.RECONCILE_429_WAITS_S)}s. "
-         "[Kiểm tra] hypothesis: the 429 seen on 2026-11-20 with Remaining still 19 comes from a per-second limit (the owner recalls 5 requests per second; "
-         "not in the copied docs/ssi).")
+         "The limit of 5 requests per second is the NEO API's, as stated by the exam brief; for SSI the docs only give X-RateLimit-Limit is 20. "
+         "[Kiểm tra] hypothesis: the 429 seen on 2026-11-20 with Remaining still 19 comes from a per-second limit.")
     try:
         result = rc.collect_summaries(targets, fetch, on_result=on_result, min_interval_s=args.min_interval,
                                       retry_429_waits_s=config.RECONCILE_429_WAITS_S, sleep=sleep, on_retry=on_retry)

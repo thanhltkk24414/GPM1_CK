@@ -422,7 +422,9 @@ def test_run_paces_the_calls_by_default_and_retries_a_429(tmp_path):
     assert ssi.n == n + 1                                                   # every code answered; the fake was asked once more (the 429)
     assert pauses.count(1.5) == n - 1 and pauses.count(2.0) == 1            # 1.5 s between the codes, one 2 s back-off for the 429
     assert "429" in text and "retry" in text.lower() and "[Kiểm tra]" in text
-    assert "per-second" in text.lower() or "giây" in text.lower()
+    pacing = [ln for ln in text.splitlines() if ln.startswith("Pacing:")][0]
+    assert "NEO API" in pacing and "X-RateLimit-Limit is 20" in pacing and "[Kiểm tra]" in pacing      # where "5 per second" comes from, and what SSI states
+    assert "recalls" not in pacing and "not in the copied docs" not in pacing                         # the old wording is gone
 
 
 def test_min_interval_is_configurable_and_zero_disables_the_pause(tmp_path):
