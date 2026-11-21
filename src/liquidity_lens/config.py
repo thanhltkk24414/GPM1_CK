@@ -37,8 +37,8 @@ WATCHDOG_WINDOWS = ((time(9, 0), time(11, 30)), (time(13, 0), time(14, 45)))
 
 # z of volume only when the 30-bar window before the bar holds at least this many bars with volume > 0 (finance.zscore.rolling_zscore
 # min_nonzero). The volume series is sparse (44% zero bars on 2026-11-18): a window of almost only zeros has a tiny std and gives huge z.
-# [Giả định] 5, NOT applied by materialize yet: see docs/design.md section 12 (sensitivity table for N = 3, 5, 8).
-VOLUME_MIN_NONZERO_BARS = 5
+# [Giả định] 8, chosen from the sensitivity table for N = 3, 5, 8 (docs/design.md section 12); applied by materialize for volume only.
+VOLUME_MIN_NONZERO_BARS = 8
 
 # Default watchlist for the collector. [Kiểm tra] HOSE symbols only: the fallback session windows are HOSE's.
 DEFAULT_WATCHLIST = ("VIC", "HPG", "FPT")

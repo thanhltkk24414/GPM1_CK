@@ -18,8 +18,8 @@ def _window(k, n=15):
     return [2.0 if i % 2 == 0 else 3.0 for i in range(k)] + [0.0] * (n - k)
 
 
-def test_constant_default_is_5():
-    assert config.VOLUME_MIN_NONZERO_BARS == 5
+def test_constant_default_is_8():
+    assert config.VOLUME_MIN_NONZERO_BARS == 8
 
 
 def test_default_rule_is_unchanged():
@@ -120,3 +120,66 @@ def test_format_volume_sensitivity_has_a_row_per_n_and_the_caveat(tmp_path):
     text = cal.format_volume_sensitivity(cal.volume_sensitivity(conn, [D1], [D1, D2], ns=(0, 3, 5)), [D1])
     for needle in ("N", "in-sample", "out-of-sample", "WATCH", "ALERT", "chưa áp dụng", "[Giả định]"):
         assert needle in text, needle
+
+
+# ------------------------------------------------------------------------------------------ wired into materialize (N = 8)
+def _materialize_db(tmp_path, trade_minutes):
+    """SAMPLE DATA: one symbol, a quote every minute 09:20-09:49 (LO), trades of varying size in `trade_minutes`."""
+    import copy
+    from datetime import date, datetime
+    from liquidity_lens.collector.pipeline import Pipeline
+    from tests.fixtures.ssi_doc_samples import MARKET_FLAG, MARKET_REF, QUOTE, TRADE, TZ
+    conn = init_db(tmp_path / "m.db")
+    p = Pipeline(conn)
+    rec = lambda h, m, s: datetime(2026, 7, 29, h, m, s, 500000, tzinfo=TZ)
+    p.handle("market_ref", MARKET_REF, rec(9, 0, 0))
+    f = copy.deepcopy(MARKET_FLAG)
+    f["t"], f["f"] = "2026/07/29 09:15:00", "LO"
+    p.handle("market_flag", f, rec(9, 15, 0))
+    for i in range(30):
+        q = copy.deepcopy(QUOTE)
+        q["t"] = f"2026/07/29 09:{20 + i:02d}:10"
+        q["bids"][0][1] = str(3000 + 100 * (i % 4))
+        p.handle("quote", q, rec(9, 20 + i, 10))
+    total = 0
+    for j, i in enumerate(trade_minutes):
+        t = copy.deepcopy(TRADE)
+        t["t"] = f"2026/07/29 09:{20 + i:02d}:20"
+        t["q"] = str(100 * (1 + j % 3))
+        total += int(t["q"])
+        t["v"] = str(total)
+        p.handle("trade", t, rec(9, 20 + i, 20))
+    return conn, date(2026, 7, 29)
+
+
+def _z_volume(conn):
+    return [r[0] for r in conn.execute("SELECT z_volume FROM metrics_1m ORDER BY minute")]
+
+
+def test_materialize_default_is_the_config_constant_and_it_is_8():
+    import inspect
+    from liquidity_lens.analytics.materialize import materialize_metrics
+    assert config.VOLUME_MIN_NONZERO_BARS == 8
+    assert inspect.signature(materialize_metrics).parameters["volume_min_nonzero"].default == config.VOLUME_MIN_NONZERO_BARS
+
+
+def test_materialize_gives_no_volume_z_when_the_window_has_fewer_than_8_traded_bars(tmp_path):
+    from liquidity_lens.analytics.materialize import materialize_metrics
+    conn, day = _materialize_db(tmp_path, trade_minutes=[2, 5, 8, 11, 12, 13, 20, 29])        # 6 traded bars before minute 20: below 8
+    materialize_metrics(conn, day, window=10, min_periods=5)
+    sparse = _z_volume(conn)
+    materialize_metrics(conn, day, window=10, min_periods=5, volume_min_nonzero=0)            # the old rule
+    old = _z_volume(conn)
+    assert sum(z is not None for z in old) > sum(z is not None for z in sparse)
+    assert sparse[20] is None and old[20] is not None
+
+
+def test_materialize_keeps_volume_z_when_the_window_is_dense_and_never_touches_the_other_metrics(tmp_path):
+    from liquidity_lens.analytics.materialize import materialize_metrics
+    conn, day = _materialize_db(tmp_path, trade_minutes=list(range(0, 26)))                       # 26 traded bars in a row
+    materialize_metrics(conn, day, window=10, min_periods=5)
+    new = conn.execute("SELECT z_obi3, z_spread_bps, z_volume FROM metrics_1m ORDER BY minute").fetchall()
+    materialize_metrics(conn, day, window=10, min_periods=5, volume_min_nonzero=0)
+    old = conn.execute("SELECT z_obi3, z_spread_bps, z_volume FROM metrics_1m ORDER BY minute").fetchall()
+    assert [tuple(r)[:2] for r in new] == [tuple(r)[:2] for r in old]                         # OBI3 and spread_bps unchanged
+    assert new[25][2] is not None and new[25][2] == old[25][2]                                 # a dense window gives the same z as before

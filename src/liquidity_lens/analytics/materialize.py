@@ -63,6 +63,7 @@ def materialize_metrics(
     alert: float = 3.0,
     spread_sigma_floor_rel: float = config.SPREAD_SIGMA_FLOOR_REL,
     calibration_dates: Sequence[str] | None = None,
+    volume_min_nonzero: int = config.VOLUME_MIN_NONZERO_BARS,
 ) -> tuple[int, int]:
     """Rebuild metrics_1m and alerts for one trading day from the raw tables.
 
@@ -106,7 +107,8 @@ def materialize_metrics(
     bars: list[MinuteBar] = to_minute_bars(
         books, trades, refs=refs, tick_for=tick_for, symbol_board=mapping or None
     )
-    scores = score_bars(bars, window=window, min_periods=min_periods, sigma_floor_rel={"spread_bps": spread_sigma_floor_rel})
+    scores = score_bars(bars, window=window, min_periods=min_periods, sigma_floor_rel={"spread_bps": spread_sigma_floor_rel},
+                        volume_min_nonzero=volume_min_nonzero)   # volume z only when the window has enough traded bars; obi3/spread unchanged
 
     thresholds = None
     if calibration_dates is not None:
