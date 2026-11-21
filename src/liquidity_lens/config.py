@@ -64,8 +64,8 @@ AUCTION_WINDOWS_BY_BOARD = {                                       # phase name 
 # arbitrary constants: WATCH at the 95th percentile, ALERT at the 99th, computed separately for obi3, spread_bps and
 # volume and pooled over the three boards (alert rates per board were within a similar range on 2026-11-18).
 # Calibration sessions are listed here, not hardcoded in code. Thresholds are PROVISIONAL (calibrated in sample) until
-# at least THRESHOLD_FINAL_MIN_SESSIONS calibration sessions have stored z-scores. Plan: calibrate on 18, 19, 20, 23/11
-# and report the alert rate out of sample on 24-27/11. [Giả định] dates below are what exists today.
+# at least THRESHOLD_FINAL_MIN_SESSIONS calibration sessions have stored z-scores. Plan (docs/design.md section 12): calibrate on 18, 19, 23, 24/11
+# (20/11 is a partial session) and report the alert rate out of sample on the days after 24/11. [Giả định] dates below are what exists today.
 CALIBRATION_DATES = ("2026-11-18",)
 ALERT_WATCH_PERCENTILE = 0.95
 ALERT_ALERT_PERCENTILE = 0.99
