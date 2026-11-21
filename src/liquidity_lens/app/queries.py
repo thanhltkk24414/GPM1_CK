@@ -23,7 +23,7 @@ import pandas as pd
 
 from liquidity_lens import config
 from liquidity_lens.analytics.calibration import calibrate_thresholds
-from liquidity_lens.analytics.materialize import effective_flag
+from liquidity_lens.analytics.materialize import effective_flag_at
 from liquidity_lens.analytics.sessions import BoardFlagTimeline
 from liquidity_lens.data.symbol_board import load_symbol_board
 
@@ -246,7 +246,7 @@ def symbol_series(conn: sqlite3.Connection, symbol: str, day: date) -> pd.DataFr
         for c in data:
             data[c].append(r[c])
         start = datetime.fromisoformat(r["minute"]).astimezone(config.TZ)
-        flags.append(effective_flag(timeline.flag_at(board, _iso_ms(start)), start, board))
+        flags.append(effective_flag_at(timeline, board, _iso_ms(start), start))
     data["session_flag"] = flags
     return _frame(data, _SPEC_SERIES)
 
@@ -272,7 +272,7 @@ def book_at(conn: sqlite3.Connection, symbol: str, at: datetime) -> pd.DataFrame
     r = rows[0]
     ts = datetime.fromisoformat(r["ts"]).astimezone(config.TZ)
     board = _board_of(_board_map(conn), symbol)
-    flag = effective_flag(BoardFlagTimeline.load(conn, day).flag_at(board, _iso_ms(ts)), ts, board)
+    flag = effective_flag_at(BoardFlagTimeline.load(conn, day), board, _iso_ms(ts), ts)
     return _frame({
         "level": [1, 2, 3],
         "bid_price": [r[f"bid_p{i}"] for i in (1, 2, 3)], "bid_qty": [r[f"bid_q{i}"] for i in (1, 2, 3)],

@@ -8,7 +8,7 @@ from __future__ import annotations
 import sqlite3
 from bisect import bisect_right
 from collections import defaultdict
-from datetime import date, time
+from datetime import date, datetime, time
 from typing import Iterable
 
 from liquidity_lens import config
@@ -44,6 +44,33 @@ class BoardFlagTimeline:
             return None
         i = bisect_right(self._ts[board], ts_iso) - 1
         return self._flag[board][i] if i >= 0 else None
+
+    def flag_and_ts_at(self, board: str | None, ts_iso: str) -> tuple[str | None, str | None]:
+        """Like flag_at, plus the stored timestamp of that flag ((None, None) when there is none)."""
+        if board is None or board not in self._ts:
+            return None, None
+        i = bisect_right(self._ts[board], ts_iso) - 1
+        return (self._flag[board][i], self._ts[board][i]) if i >= 0 else (None, None)
+
+
+STALE_BREAK_GRACE_S = 60
+
+
+def stale_break_phase(board: str | None, ts: datetime, flag_ts_iso: str) -> str | None:
+    """The continuous flag to use instead of a BREAK flag that is stale, else None.
+
+    Stale = the schedule (config.CONTINUOUS_WINDOWS_BY_BOARD) has been in continuous matching for more than STALE_BREAK_GRACE_S seconds at `ts`
+    while the BREAK flag is older than the start of that window (the exchange's flag for the window never arrived: 2026-11-20, 13:00 LO of
+    all three boards). This re-classifies a snapshot that exists; it creates no data."""
+    if board is None:
+        return None
+    for start, end in config.CONTINUOUS_WINDOWS_BY_BOARD.get(board, ()):
+        if start <= ts.time() < end:
+            mark = ts.replace(hour=start.hour, minute=start.minute, second=0, microsecond=0)
+            flag_ts = datetime.fromisoformat(flag_ts_iso).astimezone(config.TZ)
+            if (ts - mark).total_seconds() >= STALE_BREAK_GRACE_S and flag_ts < mark:
+                return min(config.CONTINUOUS_FLAGS)
+    return None
 
 
 def fallback_phase(board: str | None, t: time) -> str | None:

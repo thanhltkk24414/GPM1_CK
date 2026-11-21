@@ -9,7 +9,7 @@ from liquidity_lens import config
 from liquidity_lens.analytics import calibration as cal
 from liquidity_lens.analytics.alerts import METRICS, detect_alerts, score_bars
 from liquidity_lens.analytics.bars import MinuteBar, to_minute_bars
-from liquidity_lens.analytics.sessions import BoardFlagTimeline, fallback_phase
+from liquidity_lens.analytics.sessions import BoardFlagTimeline, fallback_phase, stale_break_phase
 from liquidity_lens.data.normalize import MarketRef, TradeTick
 from liquidity_lens.data.symbol_board import load_symbol_board  # noqa: F401  (also exported from here)
 from liquidity_lens.finance.orderbook import BookSnapshot, Level
@@ -19,13 +19,22 @@ def _ts(s: str) -> datetime:
     return datetime.fromisoformat(s).astimezone(config.TZ)
 
 
-def effective_flag(flag: str | None, ts: datetime, board: str | None = "HOSE") -> str | None:
+def effective_flag(flag: str | None, ts: datetime, board: str | None = "HOSE", flag_ts: str | None = None) -> str | None:
     """Session flag as stored; when unknown (None), the phase of `board` at that time from the fallback schedule
     (config.CONTINUOUS_WINDOWS_BY_BOARD, config.AUCTION_WINDOWS_BY_BOARD). board=None means the board is unknown:
-    no fallback, no guess. The default board is HOSE, which keeps the behaviour of databases without a mapping."""
+    no fallback, no guess. The default board is HOSE, which keeps the behaviour of databases without a mapping.
+    With `flag_ts` (stored time of the flag), a stale BREAK is replaced by the schedule's continuous flag (sessions.stale_break_phase)."""
+    if flag == "BREAK" and flag_ts is not None:
+        return stale_break_phase(board, ts, flag_ts) or flag
     if flag is not None:
         return flag
     return fallback_phase(board, ts.time())
+
+
+def effective_flag_at(timeline: BoardFlagTimeline, board: str | None, ts_iso: str, ts: datetime) -> str | None:
+    """Effective flag of `board` at a snapshot: the board's own flag (a stale BREAK replaced by the schedule), else the fallback schedule."""
+    flag, flag_ts = timeline.flag_and_ts_at(board, ts_iso)
+    return effective_flag(flag, ts, board, flag_ts)
 
 
 def _book_from_row(r: sqlite3.Row) -> BookSnapshot:
@@ -76,7 +85,7 @@ def materialize_metrics(
     mapping = load_symbol_board(conn)  # empty: legacy database, every symbol is treated as HOSE
     timeline = BoardFlagTimeline.load(conn, trading_date)  # flags of each board; book_snapshot.session_flag is NOT used
     books = [
-        (b, effective_flag(timeline.flag_at(board, r["ts"]), b.ts, board))
+        (b, effective_flag_at(timeline, board, r["ts"], b.ts))
         for r in conn.execute(
             f"SELECT * FROM book_snapshot WHERE ts LIKE ?{sym_clause} ORDER BY ts, rowid", (day + "%", *sym_args)
         )
