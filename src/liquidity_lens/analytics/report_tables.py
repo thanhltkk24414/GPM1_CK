@@ -526,6 +526,64 @@ def volume_z_sensitivity(conn: sqlite3.Connection, days: Sequence[str], calibrat
                  formats={"rate": "pct"})
 
 
+# ------------------------------------------------------------------------------------------------ 11. slippage by board
+def slippage_by_board(conn: sqlite3.Connection, days: Sequence[str], notionals: Sequence[int] | None = None) -> Table:
+    """Distribution of the slippage estimate (analytics/slippage.py) of buying and selling each amount, per day and board, over the book
+    snapshots inside continuous matching (effective flag LO of the symbol's own board). Snapshots with an EMPTY_BID, EMPTY_ASK or CROSSED
+    flag, an empty side or a crossed book are not evaluated (n_skipped). Of the evaluated ones, the share without a number is the share
+    whose three levels are worth less than the amount ('không đủ độ sâu 3 mức')."""
+    from liquidity_lens.analytics import slippage as sl
+    from liquidity_lens.analytics.materialize import effective_flag_at
+    from liquidity_lens.analytics.sessions import BoardFlagTimeline
+    from liquidity_lens.finance.orderbook import Level
+
+    amounts = list(notionals if notionals is not None else config.SLIPPAGE_NOTIONALS_VND)
+    mapping = _board_map(conn)
+    keys = ["day", "board", "side", "q", "n_snapshots", "n_skipped", "n_with_number", "median_bps", "p90_bps", "share_insufficient"]
+    cols = ["Ngày", "Sàn", "Phía", "Lượng tiền (VND)", "Snapshot đã đánh giá (giờ khớp liên tục)", "Snapshot bị bỏ qua (cờ lỗi, thiếu một phía, bắt chéo)",
+            "Số snapshot có số liệu", "Trung vị (bps)", "p90 (bps)", "Tỷ lệ không đủ độ sâu 3 mức"]
+    rows, notes = [], []
+    for day in days:
+        timeline = BoardFlagTimeline.load(conn, date.fromisoformat(day))
+        acc: dict[tuple, dict] = {}
+        for r in _q(conn, "SELECT symbol, ts, flags, bid_p1, bid_p2, bid_p3, bid_q1, bid_q2, bid_q3, ask_p1, ask_p2, ask_p3, ask_q1, ask_q2, ask_q3 "
+                    "FROM book_snapshot WHERE ts LIKE ?", (_like(day),)):
+            board = mapping.get(r[0])
+            if board is None:
+                continue
+            ts = datetime.fromisoformat(r[1]).astimezone(config.TZ)
+            if effective_flag_at(timeline, board, r[1], ts) not in config.CONTINUOUS_FLAGS:
+                continue
+            bids = tuple(Level(int(r[3 + i]), int(r[6 + i])) for i in range(3) if r[3 + i] is not None and r[6 + i] is not None)
+            asks = tuple(Level(int(r[9 + i]), int(r[12 + i])) for i in range(3) if r[9 + i] is not None and r[12 + i] is not None)
+            for amount in amounts:
+                for side in (sl.BUY, sl.SELL):
+                    res = sl.slippage(side, int(amount), bids, asks, r[2] or "")
+                    a = acc.setdefault((board, side, amount), {"ok": [], "insufficient": 0, "skipped": 0})
+                    if res.ok:
+                        a["ok"].append(res.slippage_bps)
+                    elif res.reason in (sl.INSUFFICIENT_DEPTH, "Q nhỏ hơn giá của một cổ phiếu"):
+                        a["insufficient"] += 1
+                    else:
+                        a["skipped"] += 1
+        for board in config.BOARDS:
+            for amount in amounts:
+                for side in (sl.BUY, sl.SELL):
+                    a = acc.get((board, side, amount), {"ok": [], "insufficient": 0, "skipped": 0})
+                    n = len(a["ok"]) + a["insufficient"]
+                    rows.append([day, board, side, int(amount), n, a["skipped"], len(a["ok"]),
+                                 statistics.median(a["ok"]) if a["ok"] else None, calibrate_threshold(a["ok"], 0.90) if a["ok"] else None,
+                                 a["insufficient"] / n if n else None])
+    notes.append("Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo. Slippage mua = (VWAP - mid) / mid x 10.000, "
+                 "bán = (mid - VWAP) / mid x 10.000, tính bằng điểm cơ bản; VWAP là giá bình quân khi đi qua tối đa 3 mức giá với lượng tiền cho trước "
+                 "(docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, kết luận từ đối chiếu dữ liệu [Kiểm tra] vì tài liệu SSI không nêu.")
+    notes.append("Trung vị và p90 chỉ tính trên các snapshot có số liệu (đủ độ sâu); tỷ lệ không đủ độ sâu tính trên các snapshot đã đánh giá (đủ hai phía, không "
+                 "cờ lỗi). Mỗi snapshot là một lần thay đổi của sổ (khung trùng không được lưu), nên mã sôi động có nhiều snapshot hơn mã ít giao dịch.")
+    return Table("11_slippage_theo_san", "Phân phối slippage theo sàn (mua và bán, hai mức tiền)", keys, cols, rows,
+                 _src("book_snapshot, session_flag, symbol_board", days), "bps (điểm cơ bản); lượng tiền bằng VND; tỉ lệ trong [0, 1]", notes,
+                 formats={"share_insufficient": "pct"})
+
+
 # ------------------------------------------------------------------------------------------------ interrupted sessions
 def interruption_note(conn: sqlite3.Connection, day: str) -> str | None:
     """Footnote for a day with a connection loss inside trading hours or minutes without any snapshot (None for a clean day)."""
@@ -555,7 +613,7 @@ def build_tables(conn: sqlite3.Connection, days: Sequence[str], calibration_date
         collection_overview(conn, days), session_flags(conn, days), data_quality(conn, days), auctions(conn, days),
         alerts_by_metric(conn, days, calibration_dates), spread_floor_sensitivity(conn, days, calibration_dates, window, min_periods, applied_floor),
         window_width(conn, days, window, min_periods), securities_summary_reconcile(conn, days), top10(conn, days, top_min_bars),
-        volume_z_sensitivity(conn, days, calibration_dates, window, min_periods),
+        volume_z_sensitivity(conn, days, calibration_dates, window, min_periods), slippage_by_board(conn, days),
     ]
     notes = [n for n in (interruption_note(conn, d) for d in days) if n]
     for t in tables:

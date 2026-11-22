@@ -71,7 +71,7 @@ def test_every_table_documents_source_unit_and_columns(conn):
     tables = rt.build_tables(conn, [R.D18, R.D19])
     assert [t.key for t in tables] == [
         "01_tong_quan_thu_thap", "02_co_phien", "03_chat_luong_du_lieu", "04_khop_dinh_ky", "05_canh_bao",
-        "06_do_nhay_san_sigma", "07_be_rong_cua_so", "08_doi_chieu_securities_summary", "09_top10", "10_do_nhay_z_volume"]
+        "06_do_nhay_san_sigma", "07_be_rong_cua_so", "08_doi_chieu_securities_summary", "09_top10", "10_do_nhay_z_volume", "11_slippage_theo_san"]
     for t in tables:
         assert t.title and t.source and t.unit, t.key
         assert len(t.keys) == len(t.columns) and all(len(r) == len(t.keys) for r in t.rows), t.key
@@ -335,7 +335,7 @@ def test_cli_writes_all_files_and_does_not_touch_the_database(db, tmp_path):
     files = sorted(p.name for p in out.iterdir())
     assert "report_tables.md" in files
     csvs = [f for f in files if f.endswith(".csv")]
-    assert len(csvs) == 9 and "08_doi_chieu_securities_summary.csv" not in csvs         # no daily_summary: that table is skipped
+    assert len(csvs) == 10 and "08_doi_chieu_securities_summary.csv" not in csvs         # no daily_summary: that table is skipped
     for c in csvs:
         assert (out / c).read_bytes().startswith(b"\xef\xbb\xbf")
     md = (out / "report_tables.md").read_text(encoding="utf-8")
@@ -467,3 +467,30 @@ def test_interruption_note_names_the_connection_gap_and_the_missing_snapshot_min
         assert needle in note, needle
     assert rt.interruption_note(c, G.CLEAN_DAY) is None
     c.close()
+
+
+# ------------------------------------------------------------------------------------------ table 11: slippage by board
+def test_slippage_by_board_table(conn):
+    t = rt.slippage_by_board(conn, [R.D18, R.D19], notionals=(500, 1_000_000_000))
+    assert t.key == "11_slippage_theo_san" and t.available
+    rows = {(r["day"], r["board"], r["side"], r["q"]): r for r in t.as_dicts()}
+    hose_small = rows[(R.D18, "HOSE", "buy", 500)]
+    # H1 09:20, H1 09:22 and H2 09:21 have a usable book; H1 09:21 (EMPTY_BID) and H2 09:20 (EMPTY_ASK) are skipped
+    assert (hose_small["n_snapshots"], hose_small["n_skipped"], hose_small["n_with_number"]) == (3, 2, 3)
+    assert hose_small["median_bps"] == pytest.approx(0.5 / 100.5 * 10000) and hose_small["p90_bps"] == pytest.approx(0.5 / 100.5 * 10000)
+    assert hose_small["share_insufficient"] == 0
+    big = rows[(R.D18, "HOSE", "buy", 1_000_000_000)]
+    assert big["share_insufficient"] == 1 and big["n_with_number"] == 0 and big["median_bps"] is None
+    assert rows[(R.D18, "HNX", "buy", 500)]["n_snapshots"] == 0 and rows[(R.D18, "HNX", "buy", 500)]["n_skipped"] == 2
+    assert rows[(R.D18, "UPCOM", "sell", 500)]["n_snapshots"] == 1
+    sell = rows[(R.D18, "HOSE", "sell", 500)]
+    assert sell["median_bps"] == pytest.approx(0.5 / 100.5 * 10000)                       # sell: (mid - 100) / mid, same half spread
+    assert any("ước lượng từ sổ 3 mức" in n.lower() for n in t.notes)
+
+
+def test_table_11_is_in_build_tables_and_carries_the_interruption_note(conn):
+    tables = rt.build_tables(conn, [R.D18, R.D19])
+    t = [x for x in tables if x.key == "11_slippage_theo_san"][0]
+    assert tables[-1] is t
+    assert len([n for n in t.notes if n.startswith(f"Phiên {R.D18} có gián đoạn")]) == 1
+    assert {r["q"] for r in t.as_dicts()} == set(config.SLIPPAGE_NOTIONALS_VND)
