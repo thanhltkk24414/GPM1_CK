@@ -526,12 +526,21 @@ def volume_z_sensitivity(conn: sqlite3.Connection, days: Sequence[str], calibrat
                  formats={"rate": "pct"})
 
 
-# ------------------------------------------------------------------------------------------------ 11. slippage by board
-def slippage_by_board(conn: sqlite3.Connection, days: Sequence[str], notionals: Sequence[int] | None = None) -> Table:
-    """Distribution of the slippage estimate (analytics/slippage.py) of buying and selling each amount, per day and board, over the book
-    snapshots inside continuous matching (effective flag LO of the symbol's own board). Snapshots with an EMPTY_BID, EMPTY_ASK or CROSSED
-    flag, an empty side or a crossed book are not evaluated (n_skipped). Of the evaluated ones, the share without a number is the share
-    whose three levels are worth less than the amount ('không đủ độ sâu 3 mức')."""
+# ------------------------------------------------------------------------------------------------ 11 and 12. slippage by board / by symbol
+_SLIPPAGE_NOTE_FORMULA = (
+    "Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo. Slippage mua = (VWAP - mid) / mid x 10.000, "
+    "bán = (mid - VWAP) / mid x 10.000, tính bằng điểm cơ bản; VWAP là giá bình quân khi đi qua tối đa 3 mức giá với lượng tiền cho trước "
+    "(docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, kết luận từ đối chiếu dữ liệu [Kiểm tra] vì tài liệu SSI không nêu.")
+_SLIPPAGE_NOTE_DIFFERENCE = (
+    "Khác biệt giữa hai bảng: bảng 11 tính theo snapshot (mã sôi động có nhiều snapshot hơn nên số trung vị nghiêng về mã sôi động và tỷ lệ không đủ độ sâu "
+    "trông nhẹ hơn), bảng 12 tính theo mã (mỗi mã một trọng số, là số chính theo giả định của docs/design.md mục 14).")
+
+
+def _slippage_scan(conn: sqlite3.Connection, days: Sequence[str], notionals: Sequence[int] | None = None) -> dict:
+    """One pass over the book snapshots inside continuous matching (effective flag LO of the symbol's own board) for tables 11 and 12.
+    Returns {"amounts": [...], "days": {day: {"board": {(board, side, amount): {ok, insufficient, skipped}},
+    "symbol": {(symbol, board, side, amount): {ok, insufficient}}}}}. Snapshots with an EMPTY_BID, EMPTY_ASK or CROSSED flag, an empty side or a
+    crossed book are 'skipped' and are not evaluated."""
     from liquidity_lens.analytics import slippage as sl
     from liquidity_lens.analytics.materialize import effective_flag_at
     from liquidity_lens.analytics.sessions import BoardFlagTimeline
@@ -539,13 +548,11 @@ def slippage_by_board(conn: sqlite3.Connection, days: Sequence[str], notionals: 
 
     amounts = list(notionals if notionals is not None else config.SLIPPAGE_NOTIONALS_VND)
     mapping = _board_map(conn)
-    keys = ["day", "board", "side", "q", "n_snapshots", "n_skipped", "n_with_number", "median_bps", "p90_bps", "share_insufficient"]
-    cols = ["Ngày", "Sàn", "Phía", "Lượng tiền (VND)", "Snapshot đã đánh giá (giờ khớp liên tục)", "Snapshot bị bỏ qua (cờ lỗi, thiếu một phía, bắt chéo)",
-            "Số snapshot có số liệu", "Trung vị (bps)", "p90 (bps)", "Tỷ lệ không đủ độ sâu 3 mức"]
-    rows, notes = [], []
+    out: dict = {"amounts": amounts, "days": {}}
     for day in days:
         timeline = BoardFlagTimeline.load(conn, date.fromisoformat(day))
-        acc: dict[tuple, dict] = {}
+        by_board: dict[tuple, dict] = {}
+        by_symbol: dict[tuple, dict] = {}
         for r in _q(conn, "SELECT symbol, ts, flags, bid_p1, bid_p2, bid_p3, bid_q1, bid_q2, bid_q3, ask_p1, ask_p2, ask_p3, ask_q1, ask_q2, ask_q3 "
                     "FROM book_snapshot WHERE ts LIKE ?", (_like(day),)):
             board = mapping.get(r[0])
@@ -559,29 +566,73 @@ def slippage_by_board(conn: sqlite3.Connection, days: Sequence[str], notionals: 
             for amount in amounts:
                 for side in (sl.BUY, sl.SELL):
                     res = sl.slippage(side, int(amount), bids, asks, r[2] or "")
-                    a = acc.setdefault((board, side, amount), {"ok": [], "insufficient": 0, "skipped": 0})
+                    a = by_board.setdefault((board, side, amount), {"ok": [], "insufficient": 0, "skipped": 0})
                     if res.ok:
                         a["ok"].append(res.slippage_bps)
+                        by_symbol.setdefault((r[0], board, side, amount), {"ok": [], "insufficient": 0})["ok"].append(res.slippage_bps)
                     elif res.reason in (sl.INSUFFICIENT_DEPTH, "Q nhỏ hơn giá của một cổ phiếu"):
                         a["insufficient"] += 1
+                        by_symbol.setdefault((r[0], board, side, amount), {"ok": [], "insufficient": 0})["insufficient"] += 1
                     else:
                         a["skipped"] += 1
+        out["days"][day] = {"board": by_board, "symbol": by_symbol}
+    return out
+
+
+def slippage_by_board(conn: sqlite3.Connection, days: Sequence[str], notionals: Sequence[int] | None = None, _scan: dict | None = None) -> Table:
+    """Table 11: distribution of the slippage estimate (analytics/slippage.py) of buying and selling each amount, per day and board, BY SNAPSHOT
+    (a busy symbol weighs more). Of the evaluated snapshots, the share without a number is the share whose three levels are worth less than
+    the amount ('không đủ độ sâu 3 mức'); median and p90 are over the snapshots with a number."""
+    from liquidity_lens.analytics import slippage as sl
+    scan = _scan or _slippage_scan(conn, days, notionals)
+    keys = ["day", "board", "side", "q", "n_snapshots", "n_skipped", "n_with_number", "median_bps", "p90_bps", "share_insufficient"]
+    cols = ["Ngày", "Sàn", "Phía", "Lượng tiền (VND)", "Snapshot đã đánh giá (giờ khớp liên tục)", "Snapshot bị bỏ qua (cờ lỗi, thiếu một phía, bắt chéo)",
+            "Số snapshot có số liệu", "Trung vị (bps)", "p90 (bps)", "Tỷ lệ không đủ độ sâu 3 mức"]
+    rows = []
+    for day in days:
+        acc = scan["days"][day]["board"]
         for board in config.BOARDS:
-            for amount in amounts:
+            for amount in scan["amounts"]:
                 for side in (sl.BUY, sl.SELL):
                     a = acc.get((board, side, amount), {"ok": [], "insufficient": 0, "skipped": 0})
                     n = len(a["ok"]) + a["insufficient"]
                     rows.append([day, board, side, int(amount), n, a["skipped"], len(a["ok"]),
                                  statistics.median(a["ok"]) if a["ok"] else None, calibrate_threshold(a["ok"], 0.90) if a["ok"] else None,
                                  a["insufficient"] / n if n else None])
-    notes.append("Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo. Slippage mua = (VWAP - mid) / mid x 10.000, "
-                 "bán = (mid - VWAP) / mid x 10.000, tính bằng điểm cơ bản; VWAP là giá bình quân khi đi qua tối đa 3 mức giá với lượng tiền cho trước "
-                 "(docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, kết luận từ đối chiếu dữ liệu [Kiểm tra] vì tài liệu SSI không nêu.")
-    notes.append("Trung vị và p90 chỉ tính trên các snapshot có số liệu (đủ độ sâu); tỷ lệ không đủ độ sâu tính trên các snapshot đã đánh giá (đủ hai phía, không "
-                 "cờ lỗi). Mỗi snapshot là một lần thay đổi của sổ (khung trùng không được lưu), nên mã sôi động có nhiều snapshot hơn mã ít giao dịch.")
-    return Table("11_slippage_theo_san", "Phân phối slippage theo sàn (mua và bán, hai mức tiền)", keys, cols, rows,
+    notes = [_SLIPPAGE_NOTE_FORMULA, _SLIPPAGE_NOTE_DIFFERENCE + " Bảng 11 là bảng phụ.",
+             "Trung vị và p90 chỉ tính trên các snapshot có số liệu (đủ độ sâu); tỷ lệ không đủ độ sâu tính trên các snapshot đã đánh giá (đủ hai phía, không "
+             "cờ lỗi). Mỗi snapshot là một lần thay đổi của sổ (khung trùng không được lưu)."]
+    return Table("11_slippage_theo_san", "Phân phối slippage theo sàn, tính theo snapshot (bảng phụ)", keys, cols, rows,
                  _src("book_snapshot, session_flag, symbol_board", days), "bps (điểm cơ bản); lượng tiền bằng VND; tỉ lệ trong [0, 1]", notes,
                  formats={"share_insufficient": "pct"})
+
+
+def slippage_by_symbol(conn: sqlite3.Connection, days: Sequence[str], notionals: Sequence[int] | None = None, _scan: dict | None = None) -> Table:
+    """Table 12: the same slippage BY SYMBOL (one weight per symbol, the main figure). For each symbol the median slippage over its snapshots with a
+    number (continuous matching); then per day, board, side and amount: symbols evaluated, symbols with a number, the share of symbols with
+    no snapshot deep enough ('không đủ độ sâu 3 mức'), and the median and p90 of the per-symbol medians."""
+    from liquidity_lens.analytics import slippage as sl
+    scan = _scan or _slippage_scan(conn, days, notionals)
+    keys = ["day", "board", "side", "q", "n_symbols", "n_with_number", "share_no_depth", "median_of_medians_bps", "p90_of_medians_bps"]
+    cols = ["Ngày", "Sàn", "Phía", "Lượng tiền (VND)", "Số mã đã đánh giá", "Số mã có số liệu", "Tỷ lệ mã không đủ độ sâu 3 mức",
+            "Trung vị của trung vị theo mã (bps)", "p90 của trung vị theo mã (bps)"]
+    rows = []
+    for day in days:
+        per_symbol = scan["days"][day]["symbol"]
+        for board in config.BOARDS:
+            for amount in scan["amounts"]:
+                for side in (sl.BUY, sl.SELL):
+                    mine = [v for (sym, b, sd, am), v in per_symbol.items() if (b, sd, am) == (board, side, amount)]
+                    medians = [statistics.median(v["ok"]) for v in mine if v["ok"]]
+                    n = len(mine)
+                    rows.append([day, board, side, int(amount), n, len(medians), (n - len(medians)) / n if n else None,
+                                 statistics.median(medians) if medians else None, calibrate_threshold(medians, 0.90) if medians else None])
+    notes = [_SLIPPAGE_NOTE_FORMULA, _SLIPPAGE_NOTE_DIFFERENCE,
+             "Mã không đủ độ sâu = mã không có snapshot nào đủ độ sâu 3 mức cho lượng tiền đó trong giờ khớp liên tục (mã chỉ có snapshot bị cờ lỗi hoặc "
+             "thiếu một phía thì không được đánh giá). Trung vị và p90 tính trên trung vị slippage của từng mã có số liệu."]
+    return Table("12_slippage_theo_ma", "Phân phối slippage theo mã, mỗi mã một trọng số (số chính)", keys, cols, rows,
+                 _src("book_snapshot, session_flag, symbol_board", days), "bps (điểm cơ bản); lượng tiền bằng VND; tỉ lệ trong [0, 1]", notes,
+                 formats={"share_no_depth": "pct"})
 
 
 # ------------------------------------------------------------------------------------------------ interrupted sessions
@@ -609,11 +660,13 @@ def build_tables(conn: sqlite3.Connection, days: Sequence[str], calibration_date
                  min_periods: int = 15, top_min_bars: int = TOP_MIN_BARS,
                  applied_floor: float = config.SPREAD_SIGMA_FLOOR_REL) -> list[Table]:
     days = list(days)
+    scan = _slippage_scan(conn, days)                      # one pass over the snapshots for tables 11 and 12
     tables = [
         collection_overview(conn, days), session_flags(conn, days), data_quality(conn, days), auctions(conn, days),
         alerts_by_metric(conn, days, calibration_dates), spread_floor_sensitivity(conn, days, calibration_dates, window, min_periods, applied_floor),
         window_width(conn, days, window, min_periods), securities_summary_reconcile(conn, days), top10(conn, days, top_min_bars),
-        volume_z_sensitivity(conn, days, calibration_dates, window, min_periods), slippage_by_board(conn, days),
+        volume_z_sensitivity(conn, days, calibration_dates, window, min_periods), slippage_by_board(conn, days, _scan=scan),
+        slippage_by_symbol(conn, days, _scan=scan),
     ]
     notes = [n for n in (interruption_note(conn, d) for d in days) if n]
     for t in tables:

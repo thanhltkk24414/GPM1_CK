@@ -104,6 +104,10 @@ def test_symbol_detail_shows_both_amounts_buy_and_sell_and_the_label(tmp_path, m
     assert len(grids) == 1 and len(grids[0]) == 4
     assert list(grids[0]["Lượng tiền"]) == ["100 triệu", "100 triệu", "1 tỷ", "1 tỷ"] and list(grids[0]["Phía"]) == ["Mua", "Bán", "Mua", "Bán"]
     assert set(grids[0]["Ghi chú"]) == {"không đủ độ sâu 3 mức"}                          # the sample book is too thin for both amounts
+    g = grids[0]
+    empty = g[g["Ghi chú"] == "không đủ độ sâu 3 mức"]
+    assert len(empty) == 4 and set(empty["Slippage (bps)"]) == {"—"} and set(empty["Giá khớp ước tính (VWAP, đồng)"]) == {"—"}
+    assert not any("None" in str(x) or "nan" in str(x).lower() for x in g.to_numpy().ravel())
 
 
 def test_ranking_page_has_the_slippage_column_when_it_is_fast_enough(tmp_path, monkeypatch):

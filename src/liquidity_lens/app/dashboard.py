@@ -150,13 +150,11 @@ def _symbol_detail(path: str, day: date, symbol: str, key: str) -> None:
         table = pd.DataFrame({
             "Lượng tiền": [v.money_label(int(x)) for x in slip["q"]],
             "Phía": ["Mua" if x == "buy" else "Bán" for x in slip["side"]],
-            "Giá khớp ước tính (VWAP, đồng)": slip["vwap"],
-            "Slippage (bps)": slip["slippage_bps"],
+            "Giá khớp ước tính (VWAP, đồng)": [v.dash_if_missing(x, 1) for x in slip["vwap"]],
+            "Slippage (bps)": [v.dash_if_missing(x, 1) for x in slip["slippage_bps"]],
             "Ghi chú": slip["reason"],
         })
-        st.dataframe(table, hide_index=True, width="stretch", column_config={
-            "Giá khớp ước tính (VWAP, đồng)": st.column_config.NumberColumn(format="%.1f"),
-            "Slippage (bps)": st.column_config.NumberColumn(format="%.1f")})
+        st.dataframe(table, hide_index=True, width="stretch")           # text cells: a missing number shows "—" with its reason, never None
     st.caption(v.SLIPPAGE_LABEL + " Slippage mua = (VWAP - mid) / mid x 10.000; bán = (mid - VWAP) / mid x 10.000; để trống khi ba mức không đủ độ sâu.")
 
 

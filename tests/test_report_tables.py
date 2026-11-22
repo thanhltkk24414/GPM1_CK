@@ -71,7 +71,7 @@ def test_every_table_documents_source_unit_and_columns(conn):
     tables = rt.build_tables(conn, [R.D18, R.D19])
     assert [t.key for t in tables] == [
         "01_tong_quan_thu_thap", "02_co_phien", "03_chat_luong_du_lieu", "04_khop_dinh_ky", "05_canh_bao",
-        "06_do_nhay_san_sigma", "07_be_rong_cua_so", "08_doi_chieu_securities_summary", "09_top10", "10_do_nhay_z_volume", "11_slippage_theo_san"]
+        "06_do_nhay_san_sigma", "07_be_rong_cua_so", "08_doi_chieu_securities_summary", "09_top10", "10_do_nhay_z_volume", "11_slippage_theo_san", "12_slippage_theo_ma"]
     for t in tables:
         assert t.title and t.source and t.unit, t.key
         assert len(t.keys) == len(t.columns) and all(len(r) == len(t.keys) for r in t.rows), t.key
@@ -335,7 +335,7 @@ def test_cli_writes_all_files_and_does_not_touch_the_database(db, tmp_path):
     files = sorted(p.name for p in out.iterdir())
     assert "report_tables.md" in files
     csvs = [f for f in files if f.endswith(".csv")]
-    assert len(csvs) == 10 and "08_doi_chieu_securities_summary.csv" not in csvs         # no daily_summary: that table is skipped
+    assert len(csvs) == 11 and "08_doi_chieu_securities_summary.csv" not in csvs         # no daily_summary: that table is skipped
     for c in csvs:
         assert (out / c).read_bytes().startswith(b"\xef\xbb\xbf")
     md = (out / "report_tables.md").read_text(encoding="utf-8")
@@ -491,6 +491,53 @@ def test_slippage_by_board_table(conn):
 def test_table_11_is_in_build_tables_and_carries_the_interruption_note(conn):
     tables = rt.build_tables(conn, [R.D18, R.D19])
     t = [x for x in tables if x.key == "11_slippage_theo_san"][0]
-    assert tables[-1] is t
+    assert tables[-2] is t and tables[-1].key == "12_slippage_theo_ma"
     assert len([n for n in t.notes if n.startswith(f"Phiên {R.D18} có gián đoạn")]) == 1
     assert {r["q"] for r in t.as_dicts()} == set(config.SLIPPAGE_NOTIONALS_VND)
+
+
+def test_slippage_by_symbol_table_one_weight_per_symbol(conn):
+    t = rt.slippage_by_symbol(conn, [R.D18, R.D19], notionals=(500, 1_000_000_000))
+    assert t.key == "12_slippage_theo_ma" and t.available
+    rows = {(r["day"], r["board"], r["side"], r["q"]): r for r in t.as_dicts()}
+    h = rows[(R.D18, "HOSE", "buy", 500)]                                      # H1 and H2 both have a usable book
+    assert (h["n_symbols"], h["n_with_number"], h["share_no_depth"]) == (2, 2, 0)
+    assert h["median_of_medians_bps"] == pytest.approx(0.5 / 100.5 * 10000) and h["p90_of_medians_bps"] == pytest.approx(0.5 / 100.5 * 10000)
+    big = rows[(R.D18, "HOSE", "buy", 1_000_000_000)]
+    assert (big["n_symbols"], big["n_with_number"], big["share_no_depth"], big["median_of_medians_bps"]) == (2, 0, 1, None)
+    assert rows[(R.D18, "HNX", "buy", 500)]["n_symbols"] == 0 and rows[(R.D18, "HNX", "buy", 500)]["share_no_depth"] is None   # X1 is flagged: not evaluated
+    assert rows[(R.D18, "UPCOM", "sell", 500)]["n_symbols"] == 1
+
+
+def test_a_symbol_counts_once_however_many_snapshots_it_has():
+    import sqlite3 as _s
+    from liquidity_lens.analytics import report_tables as _rt
+    c = _s.connect(":memory:")
+    from liquidity_lens.data.store import init_db
+    from liquidity_lens.data.symbol_board import save_symbol_board
+    import tempfile, os
+    path = os.path.join(tempfile.mkdtemp(), "w.db")
+    db = init_db(path)
+    save_symbol_board(db, {"BUSY": "HOSE", "QUIET": "HOSE"})
+    with db:
+        db.execute("INSERT INTO session_flag (board, ts, flag) VALUES ('HOSE', ?, 'LO')", (R.ts(R.D18, "09:15:00.000"),))
+        def snap(sym, sec, ask_qty):
+            return (sym, R.ts(R.D18, f"09:20:{sec:02d}.000"), R.ts(R.D18, f"09:20:{sec:02d}.100"), 100, 99, 98, 10_000, 10, 10, 101, 102, 103, ask_qty, 10, 10, 3, 3, None, "")
+        rows = [snap("BUSY", i, 10_000) for i in range(50)] + [snap("QUIET", 0, 1)]       # BUSY: 50 deep snapshots; QUIET: one thin one
+        db.executemany("INSERT INTO book_snapshot (symbol, ts, received_at, bid_p1, bid_p2, bid_p3, bid_q1, bid_q2, bid_q3, ask_p1, ask_p2, ask_p3, "
+                       "ask_q1, ask_q2, ask_q3, n_bids, n_asks, session_flag, flags) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+    by_snap = {(r["board"], r["side"], r["q"]): r for r in _rt.slippage_by_board(db, [R.D18], notionals=(500_000,)).as_dicts()}["HOSE", "buy", 500_000]
+    by_sym = {(r["board"], r["side"], r["q"]): r for r in _rt.slippage_by_symbol(db, [R.D18], notionals=(500_000,)).as_dicts()}["HOSE", "buy", 500_000]
+    assert by_snap["n_snapshots"] == 51 and by_snap["share_insufficient"] == 1 / 51          # by snapshot the busy symbol dominates: 2% insufficient
+    assert by_sym["n_symbols"] == 2 and by_sym["n_with_number"] == 1 and by_sym["share_no_depth"] == 0.5   # by symbol: half of the symbols
+    db.close()
+
+
+def test_both_slippage_tables_state_the_difference_and_carry_the_interruption_note(conn):
+    tables = {t.key: t for t in rt.build_tables(conn, [R.D18, R.D19])}
+    t11, t12 = tables["11_slippage_theo_san"], tables["12_slippage_theo_ma"]
+    for t in (t11, t12):
+        text = " ".join(t.notes)
+        assert "bảng 11 tính theo snapshot" in text and "bảng 12 tính theo mã" in text and "mỗi mã một trọng số" in text and "nghiêng về mã sôi động" in text
+        assert len([n for n in t.notes if n.startswith(f"Phiên {R.D18} có gián đoạn")]) == 1
+    assert {r["q"] for r in t12.as_dicts()} == set(config.SLIPPAGE_NOTIONALS_VND)

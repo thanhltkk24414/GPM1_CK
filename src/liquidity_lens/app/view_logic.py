@@ -334,6 +334,13 @@ def alert_kpis(summary: dict) -> list[KpiCard]:
 SLIPPAGE_LABEL = "Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo."
 
 
+def dash_if_missing(x: float | None, digits: int = 1) -> str:
+    """A number with `digits` decimals, or '—' when it is missing (None or NaN)."""
+    if x is None or (isinstance(x, float) and math.isnan(x)) or pd.isna(x):
+        return "—"
+    return f"{x:.{digits}f}"
+
+
 def money_label(q: int) -> str:
     """100_000_000 -> '100 triệu', 1_000_000_000 -> '1 tỷ'."""
     if q % 1_000_000_000 == 0:
