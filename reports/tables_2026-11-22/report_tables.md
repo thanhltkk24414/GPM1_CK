@@ -1,6 +1,6 @@
 # Bảng số liệu cho báo cáo Liquidity Lens
 
-- Cơ sở dữ liệu: `liquidity_lens_20261121_after_volume_n8.db` (mở chỉ đọc). Tạo lúc 2026-11-22 09:31 (giờ Asia/Ho_Chi_Minh).
+- Cơ sở dữ liệu: `liquidity_lens_20261121_after_volume_n8.db` (mở chỉ đọc). Tạo lúc 2026-11-22 09:52 (giờ Asia/Ho_Chi_Minh).
 - Ngày đưa vào bảng: 2026-11-18, 2026-11-19, 2026-11-20.
 - Ngày loại mặc định (phiên dượt, collector khởi động muộn): (không).
 - Mọi số lấy từ cơ sở dữ liệu, không điền tay; ô không tính được để trống kèm ghi chú.
@@ -490,7 +490,7 @@ Nguồn: Bảng DB: metrics_1m (volume). Ngày: 2026-11-18, 2026-11-19, 2026-11-
 - Khối lượng có đuôi dày: |z| lớn không tự nó là lỗi, vì một lần khớp lớn trên chuỗi thưa cho z rất lớn; quy tắc N chỉ loại các cửa sổ quá thưa. z của log(1 + volume) là hướng phát triển [Kiểm tra], chưa làm.
 - Phiên 2026-11-20 có gián đoạn (mất kết nối 13:35-14:18; không có snapshot nào của cả thị trường 13:00-14:17 (78 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.
 
-## 11. Phân phối slippage theo sàn (mua và bán, hai mức tiền)
+## 11. Phân phối slippage theo sàn, tính theo snapshot (bảng phụ)
 
 Nguồn: Bảng DB: book_snapshot, session_flag, symbol_board. Ngày: 2026-11-18, 2026-11-19, 2026-11-20.
 
@@ -536,5 +536,56 @@ Nguồn: Bảng DB: book_snapshot, session_flag, symbol_board. Ngày: 2026-11-18
 | 2026-11-20 | UPCOM | sell | 1.000.000.000 | 36.468 | 3.835 | 10.658 | 59,8516 | 251,1168 | 70,77% |
 
 - Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo. Slippage mua = (VWAP - mid) / mid x 10.000, bán = (mid - VWAP) / mid x 10.000, tính bằng điểm cơ bản; VWAP là giá bình quân khi đi qua tối đa 3 mức giá với lượng tiền cho trước (docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, kết luận từ đối chiếu dữ liệu [Kiểm tra] vì tài liệu SSI không nêu.
-- Trung vị và p90 chỉ tính trên các snapshot có số liệu (đủ độ sâu); tỷ lệ không đủ độ sâu tính trên các snapshot đã đánh giá (đủ hai phía, không cờ lỗi). Mỗi snapshot là một lần thay đổi của sổ (khung trùng không được lưu), nên mã sôi động có nhiều snapshot hơn mã ít giao dịch.
+- Khác biệt giữa hai bảng: bảng 11 tính theo snapshot (mã sôi động có nhiều snapshot hơn nên số trung vị nghiêng về mã sôi động và tỷ lệ không đủ độ sâu trông nhẹ hơn), bảng 12 tính theo mã (mỗi mã một trọng số, là số chính theo giả định của docs/design.md mục 14). Bảng 11 là bảng phụ.
+- Trung vị và p90 chỉ tính trên các snapshot có số liệu (đủ độ sâu); tỷ lệ không đủ độ sâu tính trên các snapshot đã đánh giá (đủ hai phía, không cờ lỗi). Mỗi snapshot là một lần thay đổi của sổ (khung trùng không được lưu).
+- Phiên 2026-11-20 có gián đoạn (mất kết nối 13:35-14:18; không có snapshot nào của cả thị trường 13:00-14:17 (78 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.
+
+## 12. Phân phối slippage theo mã, mỗi mã một trọng số (số chính)
+
+Nguồn: Bảng DB: book_snapshot, session_flag, symbol_board. Ngày: 2026-11-18, 2026-11-19, 2026-11-20.
+
+Đơn vị: bps (điểm cơ bản); lượng tiền bằng VND; tỉ lệ trong [0, 1]
+
+| Ngày | Sàn | Phía | Lượng tiền (VND) | Số mã đã đánh giá | Số mã có số liệu | Tỷ lệ mã không đủ độ sâu 3 mức | Trung vị của trung vị theo mã (bps) | p90 của trung vị theo mã (bps) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-18 | HOSE | buy | 100.000.000 | 391 | 295 | 24,55% | 34,106 | 230,5603 |
+| 2026-11-18 | HOSE | sell | 100.000.000 | 391 | 265 | 32,23% | 26,1815 | 145,9421 |
+| 2026-11-18 | HOSE | buy | 1.000.000.000 | 391 | 129 | 67,01% | 24,6914 | 69,0988 |
+| 2026-11-18 | HOSE | sell | 1.000.000.000 | 391 | 131 | 66,50% | 23,0516 | 57,7492 |
+| 2026-11-18 | HNX | buy | 100.000.000 | 237 | 130 | 45,15% | 167,0042 | 618,2329 |
+| 2026-11-18 | HNX | sell | 100.000.000 | 237 | 109 | 54,01% | 178,1109 | 490,3743 |
+| 2026-11-18 | HNX | buy | 1.000.000.000 | 237 | 28 | 88,19% | 130,3427 | 374,0052 |
+| 2026-11-18 | HNX | sell | 1.000.000.000 | 237 | 23 | 90,30% | 84,685 | 355,6317 |
+| 2026-11-18 | UPCOM | buy | 100.000.000 | 437 | 174 | 60,18% | 204,9261 | 1.008,4716 |
+| 2026-11-18 | UPCOM | sell | 100.000.000 | 437 | 134 | 69,34% | 150,5107 | 948,4872 |
+| 2026-11-18 | UPCOM | buy | 1.000.000.000 | 437 | 37 | 91,53% | 138,4572 | 534,7172 |
+| 2026-11-18 | UPCOM | sell | 1.000.000.000 | 437 | 36 | 91,76% | 91,1968 | 379,5577 |
+| 2026-11-19 | HOSE | buy | 100.000.000 | 384 | 288 | 25,00% | 33,5344 | 244,1312 |
+| 2026-11-19 | HOSE | sell | 100.000.000 | 384 | 251 | 34,64% | 27,3973 | 166,0598 |
+| 2026-11-19 | HOSE | buy | 1.000.000.000 | 384 | 124 | 67,71% | 26,9729 | 65,0484 |
+| 2026-11-19 | HOSE | sell | 1.000.000.000 | 384 | 131 | 65,89% | 23,9237 | 58,8976 |
+| 2026-11-19 | HNX | buy | 100.000.000 | 226 | 122 | 46,02% | 186,2009 | 475,1408 |
+| 2026-11-19 | HNX | sell | 100.000.000 | 226 | 111 | 50,88% | 191,0993 | 508,4503 |
+| 2026-11-19 | HNX | buy | 1.000.000.000 | 226 | 24 | 89,38% | 83,8619 | 707,9941 |
+| 2026-11-19 | HNX | sell | 1.000.000.000 | 226 | 24 | 89,38% | 88,3106 | 331,5273 |
+| 2026-11-19 | UPCOM | buy | 100.000.000 | 428 | 169 | 60,51% | 242,4682 | 1.183,4359 |
+| 2026-11-19 | UPCOM | sell | 100.000.000 | 428 | 123 | 71,26% | 159,7931 | 677,6042 |
+| 2026-11-19 | UPCOM | buy | 1.000.000.000 | 428 | 37 | 91,36% | 146,4255 | 640,6097 |
+| 2026-11-19 | UPCOM | sell | 1.000.000.000 | 428 | 36 | 91,59% | 107,5115 | 463,6621 |
+| 2026-11-20 | HOSE | buy | 100.000.000 | 375 | 283 | 24,53% | 37,22 | 188,3154 |
+| 2026-11-20 | HOSE | sell | 100.000.000 | 375 | 254 | 32,27% | 31,6901 | 178,1487 |
+| 2026-11-20 | HOSE | buy | 1.000.000.000 | 375 | 118 | 68,53% | 32,2268 | 71,0225 |
+| 2026-11-20 | HOSE | sell | 1.000.000.000 | 375 | 121 | 67,73% | 26,3745 | 66,8727 |
+| 2026-11-20 | HNX | buy | 100.000.000 | 229 | 116 | 49,34% | 191,4957 | 678,8389 |
+| 2026-11-20 | HNX | sell | 100.000.000 | 229 | 107 | 53,28% | 216,2026 | 547,8499 |
+| 2026-11-20 | HNX | buy | 1.000.000.000 | 229 | 25 | 89,08% | 128,3921 | 750,5241 |
+| 2026-11-20 | HNX | sell | 1.000.000.000 | 229 | 24 | 89,52% | 95,7854 | 423,4905 |
+| 2026-11-20 | UPCOM | buy | 100.000.000 | 479 | 191 | 60,13% | 322,5806 | 1.416,309 |
+| 2026-11-20 | UPCOM | sell | 100.000.000 | 479 | 142 | 70,35% | 190,4047 | 1.235,7816 |
+| 2026-11-20 | UPCOM | buy | 1.000.000.000 | 479 | 33 | 93,11% | 219,3957 | 1.256,9889 |
+| 2026-11-20 | UPCOM | sell | 1.000.000.000 | 479 | 33 | 93,11% | 103,0856 | 530,2365 |
+
+- Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo. Slippage mua = (VWAP - mid) / mid x 10.000, bán = (mid - VWAP) / mid x 10.000, tính bằng điểm cơ bản; VWAP là giá bình quân khi đi qua tối đa 3 mức giá với lượng tiền cho trước (docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, kết luận từ đối chiếu dữ liệu [Kiểm tra] vì tài liệu SSI không nêu.
+- Khác biệt giữa hai bảng: bảng 11 tính theo snapshot (mã sôi động có nhiều snapshot hơn nên số trung vị nghiêng về mã sôi động và tỷ lệ không đủ độ sâu trông nhẹ hơn), bảng 12 tính theo mã (mỗi mã một trọng số, là số chính theo giả định của docs/design.md mục 14).
+- Mã không đủ độ sâu = mã không có snapshot nào đủ độ sâu 3 mức cho lượng tiền đó trong giờ khớp liên tục (mã chỉ có snapshot bị cờ lỗi hoặc thiếu một phía thì không được đánh giá). Trung vị và p90 tính trên trung vị slippage của từng mã có số liệu.
 - Phiên 2026-11-20 có gián đoạn (mất kết nối 13:35-14:18; không có snapshot nào của cả thị trường 13:00-14:17 (78 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.
