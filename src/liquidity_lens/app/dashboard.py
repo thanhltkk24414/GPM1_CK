@@ -55,11 +55,14 @@ def _times(df: pd.DataFrame, cols: tuple[str, ...], fmt: str = "%H:%M") -> pd.Da
     return out
 
 
-def _header(status_row: pd.DataFrame) -> None:
+def _header(status_row: pd.DataFrame, sample: dict | None = None) -> None:
     st.title(v.PRODUCT_NAME)
+    banner = v.sample_banner(sample)
+    if banner:
+        st.warning(banner)
     st.markdown(f"**Mục tiêu.** {v.PRODUCT_GOAL}")
     st.markdown(f"**Đối tượng.** {v.PRODUCT_AUDIENCE}")
-    cs = v.connection_status(status_row, datetime.now(config.TZ))
+    cs = v.connection_status(status_row, datetime.now(config.TZ), sample=bool(sample))
     last = status_row.iloc[0]["last_received_at"]
     left, right = st.columns([3, 2])
     with left:
@@ -348,7 +351,11 @@ def main() -> None:
                  "Không có số liệu nào được hiển thị.")
         return
 
-    _header(status_row)
+    try:
+        sample = _call(path, "sample_info")
+    except q.DatabaseUnavailable:
+        sample = None
+    _header(status_row, sample)
     try:
         days = _call(path, "available_days")
         if days.empty:

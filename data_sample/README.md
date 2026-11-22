@@ -9,7 +9,9 @@ chỉ dùng cho học tập và kiểm chứng đồ án.
 - Ngày: 2026-11-18, 2026-11-19. Giờ lưu theo Asia/Ho_Chi_Minh.
 - Mã: 40 mã (UPCOM 13, HNX 13, HOSE 14); danh sách ở `symbols.txt`. Chọn theo từng sàn: ưu tiên các mã dùng để đối chiếu với `securitiesSummary`,
   rồi các mã có giá trị khớp cao nhất trong hai ngày. Mã còn lại của thị trường không có trong gói này.
-- File: `liquidity_lens_sample.db` (SQLite, schema giữ nguyên như dự án; kích thước 114.9 MB).
+- File: `liquidity_lens_sample.db` (SQLite, schema giữ nguyên như dự án, thêm một bảng nhỏ `data_sample_info` để dashboard nhận biết đây là DB mẫu;
+  kích thước 114.9 MB). Giới hạn kích thước mặc định của script là 200 MB [Giả định]: đề thi không nêu
+  giới hạn dung lượng nộp bài; đổi bằng `--max-mb`.
 
 Số dòng mỗi bảng:
 - `book_snapshot`: 488.056 dòng

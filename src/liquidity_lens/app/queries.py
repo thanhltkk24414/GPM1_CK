@@ -441,6 +441,17 @@ def market_timeline(conn: sqlite3.Connection, day: date, board: str | None = Non
     }, _SPEC_TIMELINE)
 
 
+# ------------------------------------------------------------------------------------------ (g) sample marker
+def sample_info(conn: sqlite3.Connection) -> dict | None:
+    """{"n_symbols": int, "days": [ISO dates]} when the database is the submission's data_sample (it carries the data_sample_info table written by
+    analytics/data_sample.py), else None. A full database has no such table. Read only."""
+    rows = _rows(conn, "SELECT key, value FROM data_sample_info")
+    info = {r["key"]: r["value"] for r in rows}
+    if info.get("kind") != "data_sample":
+        return None
+    return {"n_symbols": int(info.get("n_symbols", 0)), "days": [d for d in info.get("days", "").split(",") if d]}
+
+
 # ------------------------------------------------------------------------------------------ (f) data gaps
 def data_gaps(conn: sqlite3.Connection, day: date) -> pd.DataFrame:
     """What the database says about missing data on `day` (trading hours 09:00-11:30 and 13:00-15:00 only). Nothing is filled in.

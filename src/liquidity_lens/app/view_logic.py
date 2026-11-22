@@ -35,9 +35,28 @@ def _in_trading_hours(now: datetime) -> bool:
     return local.weekday() < 5 and TRADING_HOURS[0] <= local.time() < TRADING_HOURS[1]
 
 
-def connection_status(status: pd.DataFrame, now: datetime) -> ConnectionStatus:
-    """Connection status from queries.data_status (one row) and the current time."""
+def sample_banner(info: dict | None) -> str | None:
+    """One line shown at the top of the page when the database is the submission's data_sample (queries.sample_info), else None."""
+    if not info:
+        return None
+    days = sorted(datetime.fromisoformat(d) for d in info["days"])
+    if not days:
+        when = ""
+    elif len(days) == 1:
+        when = f", {days[0]:%d/%m/%Y}"
+    elif len({(d.month, d.year) for d in days}) == 1:
+        when = f", {days[0]:%d}-{days[-1]:%d/%m/%Y}"
+    else:
+        when = f", {days[0]:%d/%m/%Y}-{days[-1]:%d/%m/%Y}"
+    return f"Đang xem dữ liệu mẫu trích ({info['n_symbols']} mã{when}), không phải toàn thị trường."
+
+
+def connection_status(status: pd.DataFrame, now: datetime, sample: bool = False) -> ConnectionStatus:
+    """Connection status from queries.data_status (one row) and the current time. `sample`: the database is the submission's data_sample,
+    whose raw_message is empty by design, so there is no live stream to report."""
     row = status.iloc[0]
+    if sample and (int(row["frames_total"]) == 0 or pd.isna(row["last_received_at"])):
+        return ConnectionStatus("idle", "DB mẫu: không có luồng trực tiếp", "raw_message của DB mẫu để trống; các trang bên dưới đọc dữ liệu đã trích.")
     if int(row["frames_total"]) == 0 or pd.isna(row["last_received_at"]):
         return ConnectionStatus("none", "Chưa có dữ liệu trong cơ sở dữ liệu", "raw_message trống.")
     age = float(row["age_seconds"])

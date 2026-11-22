@@ -1,6 +1,6 @@
 """Cut data_sample/ (a small SQLite database of REAL collected rows, 18-19 November 2026) from a collected database.
 
-    python scripts/build_data_sample.py --db PATH [--out data_sample] [--days 2026-11-18,2026-11-19] [--max-mb 50]
+    python scripts/build_data_sample.py --db PATH [--out data_sample] [--days 2026-11-18,2026-11-19] [--max-mb 200]
 
 Run it on a COPY of the database (the source is opened read-only and is not modified either way). Refuses to keep a sample over --max-mb.
 """

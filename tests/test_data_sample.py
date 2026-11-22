@@ -129,3 +129,84 @@ def test_queries_and_dashboard_open_the_sample(sample):
         assert "Liquidity Lens" in [t.value for t in at.title]
     finally:
         config.DB_PATH = old
+
+
+# ------------------------------------------------------------------------------------------ limit, marker, banner (21-22 November)
+def test_default_size_limit_is_200_mb_and_the_readme_and_docs_say_so():
+    assert ds.MAX_BYTES == 200 * 1024 * 1024
+    root = Path(__file__).resolve().parents[1]
+    assert "200 MB" in (root / "docs" / "design.md").read_text(encoding="utf-8")
+
+
+def test_sample_carries_a_marker_table_and_a_normal_database_does_not(sample, source):
+    out, result = sample
+    c = q.connect_ro(out / ds.SAMPLE_DB_NAME)
+    info = q.sample_info(c)
+    c.close()
+    assert info == {"n_symbols": len(result.symbols), "days": [DAY]}
+    n = q.connect_ro(source)
+    assert q.sample_info(n) is None                                                     # a full database has no marker
+    n.close()
+    assert "200 MB" in (out / "README.md").read_text(encoding="utf-8")
+
+
+def test_sample_banner_text():
+    from liquidity_lens.app import view_logic as v
+    assert v.sample_banner({"n_symbols": 40, "days": ["2026-11-18", "2026-11-19"]}) == \
+        "Đang xem dữ liệu mẫu trích (40 mã, 18-19/11/2026), không phải toàn thị trường."
+    assert v.sample_banner({"n_symbols": 3, "days": ["2026-11-18"]}) == "Đang xem dữ liệu mẫu trích (3 mã, 18/11/2026), không phải toàn thị trường."
+    assert v.sample_banner(None) is None
+
+
+def test_empty_raw_message_of_a_sample_is_named_as_such():
+    import pandas as pd
+    from datetime import datetime
+    from liquidity_lens.app import view_logic as v
+    from liquidity_lens.config import TZ
+    empty = pd.DataFrame({"frames_total": [0], "last_received_at": [pd.NaT], "age_seconds": [float("nan")], "frames_recent": [0],
+                          "window_minutes": [5], "last_event": [None], "last_event_at": [None]})
+    now = datetime(2026, 11, 22, 10, 0, tzinfo=TZ)
+    assert v.connection_status(empty, now).label == "Chưa có dữ liệu trong cơ sở dữ liệu"           # unchanged for a normal database
+    s = v.connection_status(empty, now, sample=True)
+    assert s.level == "idle" and "DB mẫu: không có luồng trực tiếp" in s.label
+
+
+def _page(path):
+    from liquidity_lens import config
+    config.DB_PATH = Path(path)
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "src" / "liquidity_lens" / "app" / "dashboard.py"), default_timeout=90)
+    at.run()
+    return at
+
+
+def _all_text(at):
+    parts = [e.value for e in at.markdown] + [e.value for e in at.info] + [e.value for e in at.warning] + [e.value for e in at.caption]
+    parts += [e.value for e in at.success] + [e.value for e in at.error]
+    return "\n".join(parts)
+
+
+def test_dashboard_shows_the_sample_label_and_status_only_for_a_sample(sample, source, monkeypatch):
+    pytest.importorskip("streamlit")
+    from liquidity_lens import config
+    monkeypatch.setattr(config, "DB_PATH", config.DB_PATH)
+    out, result = sample
+    at = _page(out / ds.SAMPLE_DB_NAME)
+    assert not at.exception
+    text = _all_text(at)
+    assert f"Đang xem dữ liệu mẫu trích ({len(result.symbols)} mã, 18/11/2026), không phải toàn thị trường." in text
+    assert "DB mẫu: không có luồng trực tiếp" in text and "Chưa có dữ liệu trong cơ sở dữ liệu" not in text
+    full = _page(source)                                                                  # a database without the marker
+    assert "Đang xem dữ liệu mẫu" not in _all_text(full) and "DB mẫu" not in _all_text(full)
+
+
+def test_readme_has_the_quick_start_without_ssi_keys_and_uses_the_real_way_to_pass_the_database():
+    root = Path(__file__).resolve().parents[1]
+    text = (root / "README.md").read_text(encoding="utf-8")
+    assert "## Chạy thử nhanh không cần khóa SSI" in text
+    section = text.split("## Chạy thử nhanh không cần khóa SSI", 1)[1].split("\n## ", 1)[0]
+    for needle in ("LL_DB_PATH", "data_sample", "liquidity_lens_sample.db", "streamlit run src/liquidity_lens/app/dashboard.py",
+                   "pip install -e", "pytest -q", "không cần", "SSI_API_KEY"):
+        assert needle in section, needle
+    assert "-- --db" not in text                                                          # the dashboard has no --db option: it reads LL_DB_PATH
+    assert "chưa viết" not in text and "kèm tệp `NOTE`" not in text                       # the old note about make_submission is gone

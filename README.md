@@ -36,6 +36,32 @@ pip install -e ".[dev,app]"
 
 Trên macOS/Linux dùng `source .venv/bin/activate`. Cần Python từ 3.10. Nhóm `dev` là pytest; nhóm `app` là pandas, plotly và streamlit (Streamlit ghim `>=1.67,<1.68`).
 
+## Chạy thử nhanh không cần khóa SSI
+
+Không cần khóa SSI, không cần `.env`, không cần mạng: gói nộp có `data_sample/liquidity_lens_sample.db` (DB trích từ dữ liệu thu thật ngày 18-19/11/2026, 40 mã, không phải toàn thị trường; xem `data_sample/README.md`).
+
+```
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e ".[dev,app]"
+pytest -q
+```
+
+Chạy dashboard với DB mẫu (dashboard nhận đường dẫn DB qua biến môi trường `LL_DB_PATH`, hoặc ô "Cơ sở dữ liệu SQLite" ở thanh bên; không có tham số `--db`):
+
+```
+# PowerShell
+$env:LL_DB_PATH = "data_sample\liquidity_lens_sample.db"
+streamlit run src/liquidity_lens/app/dashboard.py
+```
+
+```
+# macOS/Linux
+LL_DB_PATH=data_sample/liquidity_lens_sample.db streamlit run src/liquidity_lens/app/dashboard.py
+```
+
+Dashboard hiện dòng nhãn "Đang xem dữ liệu mẫu trích (40 mã, 18-19/11/2026), không phải toàn thị trường." và ghi "DB mẫu: không có luồng trực tiếp" ở mục trạng thái kết nối. Các lệnh cần khóa SSI (collector, `smoke_test.py`, `reconcile_run.py`) không chạy được nếu thiếu `SSI_API_KEY` và `SSI_API_SECRET`; các phần còn lại (test, dashboard, `materialize.py`, `export_report_tables.py` trên DB có dữ liệu) không cần khóa.
+
 ## Cấu hình khóa
 
 Không có khóa nào trong repo. Tạo tệp `.env` ở thư mục gốc (tệp này bị `.gitignore`), mẫu ở `.env.example` (chỉ có tên biến, không có giá trị):
@@ -129,7 +155,7 @@ Chạy `materialize.py` cho từng ngày (ngày hiệu chỉnh ngưỡng trướ
 ## Dữ liệu mẫu và dữ liệu thật
 
 - `tests/fixtures/` và các DB dựng trong test là **dữ liệu mẫu có nhãn** (mã bịa như AAA, H1, U1; số bịa; mẫu cấu trúc theo tài liệu SSI). Không phải dữ liệu thị trường và không dùng để phân tích.
-- `data_sample/` (trong gói nộp) là DB rút gọn **trích từ dữ liệu thu thật**, kèm tệp `NOTE`; được tạo bởi `scripts/make_submission.py` (chưa viết).
+- `data_sample/` (trong gói nộp) là DB rút gọn **trích từ dữ liệu thu thật** ngày 18-19/11/2026 (40 mã, không phải toàn bộ), kèm `README.md` và `symbols.txt`; tạo bởi `scripts/build_data_sample.py`, còn gói nộp do `scripts/make_submission.py` tạo (ngoài thư mục dự án, có quét khóa).
 - Dữ liệu thu thật nằm ở `data/liquidity_lens.db` (không commit, `.gitignore`). Phiên 2026-11-17 là phiên dượt (collector bắt đầu muộn) và bị loại khỏi bảng báo cáo.
 
 ## Hạn chế đã biết
