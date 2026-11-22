@@ -1,4 +1,4 @@
-r"""Build the submission zip K244141644_LeTranKimThanh_NEOAPI_FinTech.zip OUTSIDE the repository and scan it for keys and tokens.
+r"""Build the submission zip K244141644_LeTranKimThanh_SSI_FinTech.zip OUTSIDE the repository and scan it for keys and tokens.
 
     python scripts/make_submission.py [--root .] [--out D:\GPM1_CK_backup\submission]
 

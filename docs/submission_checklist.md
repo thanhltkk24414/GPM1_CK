@@ -6,11 +6,11 @@ Cập nhật 2026-11-22. Mục chưa xác minh ghi `[Kiểm tra]`. Không có m�
 
 | # | File | Trạng thái |
 |---|---|---|
-| 1 | `K244141644_LeTranKimThanh_NEOAPI_FinTech.zip`: mã nguồn, test, tài liệu, bảng số liệu, `data_sample/`. Tạo bằng `python scripts/make_submission.py` (ghi vào `D:\GPM1_CK_backup\submission\`, ngoài thư mục dự án). | Có script; dựng lại ngay trước ngày nộp |
-| 2 | Báo cáo 8-12 trang (PDF hoặc DOCX). **Tên file theo đề: `[Kiểm tra]`**: tên và định dạng của file thứ hai và thứ ba không có trong repo (`docs/design.md` mục 7 chỉ nêu tên zip và "báo cáo 8-12 trang"); điền đúng tên theo đề thi vào đây. | Phải làm tay |
-| 3 | Video demo 3-5 phút. **Tên file theo đề: `[Kiểm tra]`** (như trên). | Phải làm tay |
+| 1 | `K244141644_LeTranKimThanh_SSI_FinTech.zip`: mã nguồn, test, tài liệu, bảng số liệu, `data_sample/`. Tạo bằng `python scripts/make_submission.py` (ghi vào `D:\GPM1_CK_backup\submission\`, ngoài thư mục dự án). | Có script; dựng lại ngay trước ngày nộp |
+| 2 | Báo cáo 8-12 trang: `K244141644_LeTranKimThanh_BaoCao.pdf` (hoặc `.docx`), tên theo chỉ định của người dùng ngày 22/11. | Phải làm tay |
+| 3 | Video demo 3-5 phút: `K244141644_LeTranKimThanh_Demo.mp4` (hoặc đường dẫn video), tên theo chỉ định của người dùng ngày 22/11. | Phải làm tay |
 
-Tên zip `K244141644_LeTranKimThanh_NEOAPI_FinTech.zip` lấy theo mẫu `MSSV_HoTen_NEOAPI_FinTech.zip` của đề. Mỗi file nộp là một file riêng, không nén báo cáo và video vào zip trừ khi đề yêu cầu `[Kiểm tra]`.
+Tên zip `K244141644_LeTranKimThanh_SSI_FinTech.zip` (thư mục gốc trong zip cùng tên) đổi từ mẫu `MSSV_HoTen_NEOAPI_FinTech.zip` của đề vì dự án dùng SSI FastConnect API V3 làm nguồn dữ liệu; **`[Kiểm tra]`** người chấm có chấp nhận tên khác mẫu của đề không (cùng vấn đề xác nhận bằng chữ về việc dùng SSI thay NEO API, `docs/design.md` mục 1). Mỗi file nộp là một file riêng, không nén báo cáo và video vào zip trừ khi đề yêu cầu `[Kiểm tra]`.
 
 ## 2. Việc còn phải làm tay
 

@@ -12,7 +12,7 @@ import pytest
 from liquidity_lens import submission as sub
 
 ROOT = Path(__file__).resolve().parents[1]
-STEM = "K244141644_LeTranKimThanh_NEOAPI_FinTech"
+STEM = "K244141644_LeTranKimThanh_SSI_FinTech"
 _PIECE = "abcd1234" + "efgh5678" + "ijkl9012" + "mnop3456"      # invented; looks like a key only once assembled
 _PIECE = "abcd1234" + "efgh5678" + "ijkl9012" + "mnop3456"      # invented, looks like a key only once assembled
 
