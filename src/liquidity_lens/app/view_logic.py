@@ -331,6 +331,18 @@ def alert_kpis(summary: dict) -> list[KpiCard]:
     ]
 
 
+SLIPPAGE_LABEL = "Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo."
+
+
+def money_label(q: int) -> str:
+    """100_000_000 -> '100 triệu', 1_000_000_000 -> '1 tỷ'."""
+    if q % 1_000_000_000 == 0:
+        return f"{q // 1_000_000_000} tỷ"
+    if q % 1_000_000 == 0:
+        return f"{q // 1_000_000} triệu"
+    return f"{q:,}".replace(",", ".")
+
+
 GAP_NOT_FILLED = "Dữ liệu trong khoảng này không có, không được điền bù."
 
 

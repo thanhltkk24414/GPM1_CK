@@ -144,6 +144,21 @@ def _symbol_detail(path: str, day: date, symbol: str, key: str) -> None:
     st.caption(f"Snapshot cuối cùng được lưu trước thời điểm chọn (khung trùng không được lưu). Chuỗi có dữ liệu từ "
                f"{first:%H:%M} đến {last:%H:%M}.")
 
+    st.subheader("Slippage khi mua hoặc bán một lượng tiền cố định")
+    slip = _call(path, "slippage_at", (symbol, at))
+    if not slip.empty:
+        table = pd.DataFrame({
+            "Lượng tiền": [v.money_label(int(x)) for x in slip["q"]],
+            "Phía": ["Mua" if x == "buy" else "Bán" for x in slip["side"]],
+            "Giá khớp ước tính (VWAP, đồng)": slip["vwap"],
+            "Slippage (bps)": slip["slippage_bps"],
+            "Ghi chú": slip["reason"],
+        })
+        st.dataframe(table, hide_index=True, width="stretch", column_config={
+            "Giá khớp ước tính (VWAP, đồng)": st.column_config.NumberColumn(format="%.1f"),
+            "Slippage (bps)": st.column_config.NumberColumn(format="%.1f")})
+    st.caption(v.SLIPPAGE_LABEL + " Slippage mua = (VWAP - mid) / mid x 10.000; bán = (mid - VWAP) / mid x 10.000; để trống khi ba mức không đủ độ sâu.")
+
 
 def _clear_ma() -> None:
     """Dialog dismissed: drop ?ma= so a reload does not open it again."""
@@ -213,6 +228,8 @@ def page_ranking(path: str, day: date, board: str | None, preset: str) -> None:
 
     trends = _call(path, "liquidity_trends", (day,), (("board", board),))
     table = ranking.merge(trends, on="symbol", how="left")
+    slip = _call(path, "slippage_ranking", (day,), (("board", board),))          # measured 0.1 s for ~1,300 symbols (design.md section 14)
+    table = table.merge(slip[["symbol", "slippage_buy_bps"]], on="symbol", how="left")
     vol_alert_symbols = set(alerts.loc[alerts["metric"] == "volume", "symbol"]) if not alerts.empty else set()
     shown = v.apply_preset(table, preset, vol_alert_symbols).reset_index(drop=True)
 
@@ -241,7 +258,7 @@ def page_ranking(path: str, day: date, board: str | None, preset: str) -> None:
     event = st.dataframe(
         shown, hide_index=True, width="stretch", key="rank_table", on_select="rerun", selection_mode="single-row",
         column_order=["rank", "symbol", "board", "spread_bps_median", "spread_trend", "depth_bid3_median", "depth_ask3_median",
-                      "volume_total", "volume_trend", "n_bars"],
+                      "slippage_buy_bps", "volume_total", "volume_trend", "n_bars"],
         column_config={
             "rank": st.column_config.NumberColumn("Hạng", format="%d", width="small"),
             "symbol": st.column_config.TextColumn("Mã", width="small"),
@@ -252,10 +269,14 @@ def page_ranking(path: str, day: date, board: str | None, preset: str) -> None:
             "spread_trend": st.column_config.LineChartColumn("Xu hướng spread (khung 30 phút)"),
             "depth_bid3_median": st.column_config.ProgressColumn("Độ sâu bid 3 mức", format="%d", min_value=0, max_value=depth_max),
             "depth_ask3_median": st.column_config.ProgressColumn("Độ sâu ask 3 mức", format="%d", min_value=0, max_value=depth_max),
+            "slippage_buy_bps": st.column_config.NumberColumn(
+                f"Slippage mua {v.money_label(config.SLIPPAGE_NOTIONALS_VND[0])} (bps)", format="%.1f",
+                help=v.SLIPPAGE_LABEL + " Tính trên snapshot cuối cùng trong giờ khớp liên tục theo lịch của sàn; để trống khi ba mức không đủ độ sâu."),
             "volume_total": st.column_config.NumberColumn("Khối lượng", format="%d"),
             "volume_trend": st.column_config.BarChartColumn("KL theo khung 30 phút"),
             "n_bars": st.column_config.NumberColumn("Số bar", format="%d", width="small"),
         })
+    st.caption(f"Cột slippage mua: {v.SLIPPAGE_LABEL} Lấy ở snapshot cuối cùng trong giờ khớp liên tục theo lịch của sàn.")
     st.caption("Xếp hạng theo spread trung vị tăng dần, rồi độ sâu giảm dần; bấm một dòng để mở chi tiết mã. Mã có ít bar có số liệu "
                "kém ổn định (xem cột Số bar). st.dataframe vẽ bằng canvas nên không nháy màu từng ô; hiệu ứng nháy chỉ có ở thẻ KPI "
                "(phát lại phiên) và cảnh báo. Đây là mô tả thanh khoản chào mua/chào bán nhìn thấy, không phải khuyến nghị.")

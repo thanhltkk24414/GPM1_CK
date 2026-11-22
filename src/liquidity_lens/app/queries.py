@@ -25,7 +25,9 @@ from liquidity_lens import config
 from liquidity_lens.analytics import gap_report
 from liquidity_lens.analytics.calibration import calibrate_thresholds
 from liquidity_lens.analytics.materialize import effective_flag_at
+from liquidity_lens.analytics import slippage as sl
 from liquidity_lens.analytics.sessions import BoardFlagTimeline
+from liquidity_lens.finance.orderbook import Level
 from liquidity_lens.data.symbol_board import load_symbol_board
 
 TZ_NAME = "Asia/Ho_Chi_Minh"
@@ -65,6 +67,9 @@ _SPEC_STATUS = {
     "last_received_at": "ts", "age_seconds": "float", "frames_recent": "int", "window_minutes": "int",
     "frames_total": "int", "last_event": "str", "last_event_at": "ts",
 }
+_SPEC_SLIPPAGE = {"side": "str", "q": "int", "vwap": "float", "slippage_bps": "float", "filled_qty": "int", "levels_used": "int",
+                  "reason": "str", "snapshot_ts": "ts"}
+_SPEC_SLIPPAGE_RANKING = {"symbol": "str", "slippage_buy_bps": "float", "snapshot_ts": "ts"}
 _SPEC_GAPS = {"kind": "str", "start": "str", "end": "str", "seconds": "Int", "count": "int"}
 DAY_COLUMNS = list(_SPEC_DAYS)
 SYMBOL_COLUMNS = list(_SPEC_SYMBOLS)
@@ -78,6 +83,8 @@ TREND_COLUMNS = list(_SPEC_TRENDS)
 TIMELINE_COLUMNS = list(_SPEC_TIMELINE)
 STATUS_COLUMNS = list(_SPEC_STATUS)
 GAP_COLUMNS = list(_SPEC_GAPS)
+SLIPPAGE_COLUMNS = list(_SPEC_SLIPPAGE)
+SLIPPAGE_RANKING_COLUMNS = list(_SPEC_SLIPPAGE_RANKING)
 
 
 class DatabaseUnavailable(Exception):
@@ -439,6 +446,59 @@ def market_timeline(conn: sqlite3.Connection, day: date, board: str | None = Non
         "volume": out["volume"].astype(int).tolist(), "spread_median": out["spread_median"].astype(float).tolist(),
         "n_alerts": out["n_alerts"].astype(int).tolist(),
     }, _SPEC_TIMELINE)
+
+
+# ------------------------------------------------------------------------------------------ (h) slippage
+def _levels(prices: Sequence[Any], qtys: Sequence[Any]) -> tuple[Level, ...]:
+    return tuple(Level(int(p), int(n)) for p, n in zip(prices, qtys) if pd.notna(p) and pd.notna(n))
+
+
+def slippage_at(conn: sqlite3.Connection, symbol: str, at: datetime, notionals: Sequence[int] | None = None) -> pd.DataFrame:
+    """Slippage (analytics/slippage.py) of buying and selling each amount of `notionals` (default config.SLIPPAGE_NOTIONALS_VND) through the
+    3-level book of the latest snapshot at or before `at` (same snapshot as book_at). One row per (amount, side): side, q, vwap,
+    slippage_bps, filled_qty, levels_used, reason (empty when there is a number), snapshot_ts. Empty (typed) without a snapshot.
+    An estimate from the visible book: not an executed price and not a forecast."""
+    book = book_at(conn, symbol, at)
+    if book.empty:
+        return _empty(_SPEC_SLIPPAGE)
+    bids, asks = _levels(book["bid_price"], book["bid_qty"]), _levels(book["ask_price"], book["ask_qty"])
+    flags = str(book["quality_flags"].iloc[0] or "")
+    data: dict[str, list] = {c: [] for c in _SPEC_SLIPPAGE}
+    for amount in (notionals if notionals is not None else config.SLIPPAGE_NOTIONALS_VND):
+        for side in (sl.BUY, sl.SELL):
+            r = sl.slippage(side, int(amount), bids, asks, flags)
+            for key, val in (("side", side), ("q", int(amount)), ("vwap", r.vwap if r.ok else float("nan")),
+                             ("slippage_bps", r.slippage_bps if r.ok else float("nan")), ("filled_qty", r.filled_qty),
+                             ("levels_used", r.levels_used), ("reason", r.reason or ""), ("snapshot_ts", book["snapshot_ts"].iloc[0])):
+                data[key].append(val)
+    return _frame(data, _SPEC_SLIPPAGE)
+
+
+def slippage_ranking(conn: sqlite3.Connection, day: date, board: str | None = None, q: int | None = None) -> pd.DataFrame:
+    """Slippage of BUYING `q` VND (default the first config.SLIPPAGE_NOTIONALS_VND) at the LAST snapshot of each symbol inside the scheduled
+    continuous-trading window of its board (config.CONTINUOUS_WINDOWS_BY_BOARD). Columns: symbol, slippage_buy_bps (NaN when there is no
+    number: thin book, flagged snapshot), snapshot_ts. One row per symbol that has bars on `day`. An estimate, not an executed price."""
+    q = int(q if q is not None else config.SLIPPAGE_NOTIONALS_VND[0])
+    mapping = _board_map(conn)
+    symbols = [r["symbol"] for r in _rows(conn, "SELECT DISTINCT symbol FROM metrics_1m WHERE minute LIKE ? ORDER BY symbol", (_day_prefix(day),))]
+    data: dict[str, list] = {c: [] for c in _SPEC_SLIPPAGE_RANKING}
+    for sym in symbols:
+        b = _board_of(mapping, sym)
+        if board is not None and b != board:
+            continue
+        windows = config.CONTINUOUS_WINDOWS_BY_BOARD.get(b or "HOSE", config.CONTINUOUS_WINDOWS)
+        end = datetime.combine(day, windows[-1][1], tzinfo=config.TZ)
+        rows = _rows(conn, "SELECT * FROM book_snapshot WHERE symbol = ? AND ts >= ? AND ts < ? ORDER BY ts DESC, rowid DESC LIMIT 1",
+                     (sym, day.isoformat(), _iso_ms(end)))
+        if not rows:
+            continue
+        r = rows[0]
+        res = sl.slippage(sl.BUY, q, _levels([r[f"bid_p{i}"] for i in (1, 2, 3)], [r[f"bid_q{i}"] for i in (1, 2, 3)]),
+                          _levels([r[f"ask_p{i}"] for i in (1, 2, 3)], [r[f"ask_q{i}"] for i in (1, 2, 3)]), r["flags"] or "")
+        data["symbol"].append(sym)
+        data["slippage_buy_bps"].append(res.slippage_bps if res.ok else float("nan"))
+        data["snapshot_ts"].append(r["ts"])
+    return _frame(data, _SPEC_SLIPPAGE_RANKING)
 
 
 # ------------------------------------------------------------------------------------------ (g) sample marker

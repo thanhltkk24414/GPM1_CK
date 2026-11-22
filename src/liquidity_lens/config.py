@@ -40,6 +40,9 @@ WATCHDOG_WINDOWS = ((time(9, 0), time(11, 30)), (time(13, 0), time(14, 45)))
 # [Giả định] 8, chosen from the sensitivity table for N = 3, 5, 8 (docs/design.md section 12); applied by materialize for volume only.
 VOLUME_MIN_NONZERO_BARS = 8
 
+# Amounts (VND) for the slippage estimate through the 3-level book (analytics/slippage.py): 100 million and 1 billion.
+SLIPPAGE_NOTIONALS_VND = (100_000_000, 1_000_000_000)
+
 # Default watchlist for the collector. [Kiểm tra] HOSE symbols only: the fallback session windows are HOSE's.
 DEFAULT_WATCHLIST = ("VIC", "HPG", "FPT")
 
