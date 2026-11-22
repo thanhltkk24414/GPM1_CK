@@ -37,7 +37,7 @@ Tên zip `K244141644_LeTranKimThanh_SSI_FinTech.zip` (thư mục gốc trong zip
 
 | Thành phần | Dung lượng |
 |---|---|
-| Zip | khoảng 18 MB (nén) |
+| Zip | 19,1 MB (nén) |
 | `data_sample/liquidity_lens_sample.db` | 114,9 MB giải nén |
 | Phần còn lại (src, tests, scripts, docs, bảng) | khoảng 4 MB giải nén |
 
