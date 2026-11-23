@@ -18,7 +18,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 from liquidity_lens import config
-from liquidity_lens.app import charts, html_ui
+from liquidity_lens.app import charts, dbcache, html_ui
 from liquidity_lens.app import queries as q
 from liquidity_lens.app import view_logic as v
 
@@ -29,14 +29,35 @@ REPLAY_STEPS = {"1 phút / giây": 1, "3 phút / giây": 3, "10 phút / giây": 
 
 
 # ------------------------------------------------------------------------------------------ data access
-@st.cache_data(ttl=30, show_spinner=False)
-def _call(path: str, name: str, args: tuple = (), kwargs: tuple = ()):
-    """Run one read-only query function on a fresh read-only connection (cached 30 s)."""
+@st.cache_data(show_spinner=False, max_entries=64)
+def _cached(path: str, stamp: tuple, name: str, args: tuple, kwargs: tuple):
+    """Run one read-only query function on a fresh read-only connection. The key holds the stamp of the database file and of its WAL
+    (dbcache.db_stamp): the result stays cached until the database changes, then it is asked again."""
     conn = q.connect_ro(path)
     try:
         return getattr(q, name)(conn, *args, **dict(kwargs))
     finally:
         conn.close()
+
+
+def _call(path: str, name: str, args: tuple = (), kwargs: tuple = ()):
+    return _cached(path, dbcache.db_stamp(path), name, args, kwargs)
+
+
+def _ranking_all(path: str, day: date, window: tuple[str, str] | None = None) -> pd.DataFrame:
+    """Ranking of all boards for a day and window (cached); one board is a pandas filter of it (view_logic.filter_board)."""
+    return _call(path, "liquidity_ranking", (day,), (("board", None), ("window", window)))
+
+
+def _alerts(path: str, day: date, board: str | None, symbol: str | None = None) -> pd.DataFrame:
+    """Alerts of the day for a board and symbol, filtered in pandas from the cached all-board result."""
+    out = v.filter_board(_call(path, "alerts_list", (), (("day", day),)), board)
+    return out if symbol is None else out[out["symbol"] == symbol].reset_index(drop=True)
+
+
+def _episodes(path: str, day: date, board: str | None, symbol: str | None = None) -> pd.DataFrame:
+    out = v.filter_board(_call(path, "alert_episodes", (), (("day", day),)), board)
+    return out if symbol is None else out[out["symbol"] == symbol].reset_index(drop=True)
 
 
 def _status(path: str) -> pd.DataFrame:
@@ -243,19 +264,19 @@ def page_ranking(path: str, day: date) -> None:
             rows_label = g2.selectbox("Số dòng hiển thị", v.ROW_OPTIONS, key="row_count")
         board = v.board_arg(board_label)
         window = v.window_bounds(window_label)
-        ranking = _call(path, "liquidity_ranking", (day,), (("board", board), ("window", window)))
+        ranking = v.filter_board(_ranking_all(path, day, window), board, rerank=True)
         if ranking.empty:
             st.info(f"Không có thanh phút cho {day:%d/%m/%Y}, sàn: {board or 'Tất cả'}, khung giờ: {window_label}. "
                     "Kiểm tra ngày, sàn, khung giờ hoặc chạy scripts/materialize.py.")
-            feed_slot.html(html_ui.alert_card_html(_call(path, "alert_episodes", (), (("day", day), ("board", board)))))
+            feed_slot.html(html_ui.alert_card_html(_episodes(path, day, board)))
             return
-        alerts = _call(path, "alerts_list", (), (("day", day), ("board", board)))
+        alerts = _alerts(path, day, board)
         timeline = _call(path, "market_timeline", (day,), (("board", board),))
-        episodes = _call(path, "alert_episodes", (), (("day", day), ("board", board)))
+        episodes = _episodes(path, day, board)
         with ctl_slot:
             on, step = _replay_controls(timeline)
         n = len(timeline)
-        bars = _call(path, "day_bars", (day,), (("board", board),)) if on else None
+        bars = v.filter_board(_call(path, "day_bars", (day,)), board) if on else None
         shown_timeline = _slice_window(timeline, window)
         scoped = trades if board is None else trades[trades["board"] == board]
         kpis = html_ui.ranking_kpi_specs(ranking, shown_timeline, len(alerts), int(alerts["symbol"].nunique()) if not alerts.empty else 0,
@@ -291,9 +312,9 @@ def page_ranking(path: str, day: date) -> None:
         if not on:
             st.session_state["replay_started"] = False
 
-        trends = _call(path, "liquidity_trends", (day,), (("board", board),))
-        slip = _call(path, "slippage_ranking", (day,), (("board", board), ("window", window)))
-        stats = _call(path, "symbol_window_stats", (day,), (("board", board), ("window", window)))
+        trends = _call(path, "liquidity_trends", (day,))                  # all symbols; the merge keeps the ranking's symbols
+        slip = _call(path, "slippage_ranking", (day,), (("window", window),))
+        stats = _call(path, "symbol_window_stats", (day,), (("window", window),))
         table = (ranking.merge(trends, on="symbol", how="left").merge(slip[["symbol", "slippage_buy_bps"]], on="symbol", how="left")
                  .merge(stats[["symbol", "obi3_median"]], on="symbol", how="left").merge(trades[["symbol", "last_price", "trade_value"]], on="symbol", how="left"))
         vol_alert_symbols = set(alerts.loc[alerts["metric"] == "volume", "symbol"]) if not alerts.empty else set()
@@ -380,9 +401,8 @@ def page_alerts(path: str, day: date, board: str | None, symbol: str | None) -> 
         shown_thresholds["Chỉ số"] = shown_thresholds["Chỉ số"].map(lambda m: v.METRIC_LABELS.get(m, m))
         st.dataframe(shown_thresholds, width="stretch", hide_index=True)
 
-    kw = (("day", day), ("board", board), ("symbol", symbol))
-    alerts = _call(path, "alerts_list", (), kw)
-    episodes = _call(path, "alert_episodes", (), kw)
+    alerts = _alerts(path, day, board, symbol)
+    episodes = _episodes(path, day, board, symbol)
     if alerts.empty:
         st.info(f"Không có cảnh báo cho {day:%d/%m/%Y}, sàn: {board or 'Tất cả'}, mã: {symbol or 'tất cả'}.")
         return
@@ -474,14 +494,14 @@ def main() -> None:
         notice = v.gap_notice(_call(path, "data_gaps", (day,)), day)
         if notice:
             st.warning(notice)
-        ranking_for_symbols = _call(path, "liquidity_ranking", (day,), (("board", board),))
-        symbols = ranking_for_symbols["symbol"].tolist()        # liquidity-rank order: the default symbol is a liquid one
+        all_ranking = _ranking_all(path, day)
+        symbols = v.filter_board(all_ranking, board, rerank=True)["symbol"].tolist()        # liquidity-rank order: the default symbol is a liquid one
         options = ([ALL_SYMBOLS] if page == PAGES[2] else []) + symbols
         with select_slot:
             chosen = st.selectbox("Mã", options, key=f"symbol_{page}") if options else None
 
         # deep link ?ma=FPT opens the symbol dialog once when the page is loaded
-        every_symbol = _call(path, "liquidity_ranking", (day,))["symbol"].tolist()
+        every_symbol = all_ranking["symbol"].tolist()
         ma = v.parse_symbol_param(st.query_params.get("ma"), every_symbol)
         if ma and st.session_state.get("_deep_link_opened") != (str(day), ma):
             st.session_state["_deep_link_opened"] = (str(day), ma)

@@ -412,6 +412,17 @@ def rows_caption(shown: int, total: int, capped: bool) -> str:
     return text + f" (giới hạn {_vi_int(shown)} dòng để trang không chậm; thu hẹp bằng bộ lọc để xem các mã còn lại)" if capped else text
 
 
+def filter_board(table: pd.DataFrame, board: str | None, rerank: bool = False) -> pd.DataFrame:
+    """Rows of one board from a result computed for all boards (what the board-specific query returns). With `rerank`, the `rank` column is
+    renumbered 1..n inside the board: the ranking order (spread, depth, symbol) is kept, so this equals queries.liquidity_ranking(board=...)."""
+    if board is None or table is None or table.empty:
+        return table
+    out = table[table["board"] == board].reset_index(drop=True)
+    if rerank and "rank" in out:
+        out["rank"] = range(1, len(out) + 1)
+    return out
+
+
 def dash_columns(table: pd.DataFrame, digits: dict[str, int]) -> pd.DataFrame:
     """Copy of `table` where the listed numeric columns become text with the given decimals and a missing number becomes "—" (the canvas tables
     show a missing number as None). These columns lose numeric sorting; use it only for display."""
