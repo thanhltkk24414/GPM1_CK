@@ -23,3 +23,11 @@ Hệ quả: các sparkline và mini-chart được dựng thành SVG rồi nhún
 - Chữ trong canvas có cỡ cố định nhỏ hơn phần còn lại của trang và không theo `baseFontSize`. Thử `zoom: 1.14` trên `[data-testid="stDataFrame"]` làm bảng rộng hơn khung và cắt mất cột bên phải (đã thử và gỡ ngày 2026-11-23). Chọn dòng vẫn chạy khi zoom, nhưng bố cục hỏng nên không dùng.
 - Cách đã làm: bảng xếp hạng chính nay là bảng HTML (`html_ui.rank_table_html`, chữ theo CSS của trang); bảng canvas chỉ còn trong expander "Bảng đầy đủ", bảng phát lại phiên và các bảng của trang Cảnh báo.
 - Ô trống: canvas hiện `None` cho số thiếu; `view_logic.dash_columns` đổi cột có thể thiếu số thành chữ "—" (mất sắp xếp theo số của cột đó).
+
+## Số dòng của bảng chính (đo 2026-11-23, DB chính, 1.291 mã sau lọc, Edge)
+| Số dòng | Dựng HTML phía server | Kích thước HTML | Thời gian đến khi bảng hiện đủ | Cuộn trang |
+|---|---|---|---|---|
+| 200 | 9 ms | 255 KB | 7,5 s | 0,5 s |
+| 1.291 (không giới hạn) | 41 ms | 1.312 KB | 8,0 s | 3,0 s |
+
+Dựng HTML không phải chỗ chậm; cuộn với hơn 1.000 dòng (mỗi dòng một ảnh SVG) thì trễ rõ, nên lựa chọn "Tất cả" giới hạn ở `view_logic.ALL_ROWS_CAP` = 200 dòng và dòng chữ dưới bảng nói rõ ("Hiển thị 200 / tổng 1.291 mã sau lọc (giới hạn 200 dòng ...)"). Dùng bộ lọc để thu hẹp rồi xem phần còn lại.

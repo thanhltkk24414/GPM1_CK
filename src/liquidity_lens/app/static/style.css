@@ -173,3 +173,7 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 @media (prefers-reduced-motion: reduce) {
   .ll-kpi, .ll-flash-up, .ll-flash-down, [data-testid="stSidebar"] label[data-testid="stRadioOption"] { animation: none !important; transition: none !important; }
 }
+
+/* bigger labels of the filter widgets and bigger text in the select boxes (specific selectors, never *) */
+[data-testid="stWidgetLabel"] p { font-size: 0.98rem; font-weight: 600; color: #10222E; }
+[data-baseweb="select"] div { font-size: 1rem; }

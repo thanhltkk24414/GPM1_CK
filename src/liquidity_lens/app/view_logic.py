@@ -385,6 +385,33 @@ def money_label(q: int) -> str:
     return f"{q:,}".replace(",", ".")
 
 
+SORT_OPTIONS = ("Spread (mặc định)", "GTGD", "Slippage mua")
+ROW_OPTIONS = ("20", "50", "100", "Tất cả")
+ALL_ROWS_CAP = 200          # "Tất cả" shows at most this many rows of the HTML table (see docs/ui_font_and_html.md for the measurement)
+
+
+def sort_table(table: pd.DataFrame, label: str) -> pd.DataFrame:
+    """Display order of the main table. The default keeps the ranking order (spread ascending, then depth); the other choices only reorder the
+    rows (traded value, biggest first; buy slippage, smallest first; missing numbers last). The rank column is never recomputed."""
+    if label == SORT_OPTIONS[1]:
+        return table.sort_values("trade_value", ascending=False, na_position="last", kind="stable").reset_index(drop=True)
+    if label == SORT_OPTIONS[2]:
+        return table.sort_values("slippage_buy_bps", ascending=True, na_position="last", kind="stable").reset_index(drop=True)
+    return table
+
+
+def row_limit(label: str, total: int, cap: int = ALL_ROWS_CAP) -> tuple[int, bool]:
+    """(rows to show, whether "Tất cả" was cut at `cap`)."""
+    if label == ROW_OPTIONS[-1]:
+        return min(total, cap), total > cap
+    return min(int(label), total), False
+
+
+def rows_caption(shown: int, total: int, capped: bool) -> str:
+    text = f"Hiển thị {_vi_int(shown)} / tổng {_vi_int(total)} mã sau lọc"
+    return text + f" (giới hạn {_vi_int(shown)} dòng để trang không chậm; thu hẹp bằng bộ lọc để xem các mã còn lại)" if capped else text
+
+
 def dash_columns(table: pd.DataFrame, digits: dict[str, int]) -> pd.DataFrame:
     """Copy of `table` where the listed numeric columns become text with the given decimals and a missing number becomes "—" (the canvas tables
     show a missing number as None). These columns lose numeric sorting; use it only for display."""

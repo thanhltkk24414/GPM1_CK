@@ -238,6 +238,9 @@ def page_ranking(path: str, day: date) -> None:
             obi_label = f1.selectbox("Hướng OBI3", v.OBI_FILTERS, key="obi_filter")
             slip_label = f2.selectbox(f"Slippage mua {v.money_label(config.SLIPPAGE_NOTIONALS_VND[0])}", v.SLIPPAGE_FILTERS, key="slip_filter")
             window_label = f3.selectbox("Khung giờ", tuple(v.WINDOWS), key="window_filter")
+            g1, g2, _ = st.columns(3)
+            sort_label = g1.selectbox("Sắp xếp bảng", v.SORT_OPTIONS, key="sort_table")
+            rows_label = g2.selectbox("Số dòng hiển thị", v.ROW_OPTIONS, key="row_count")
         board = v.board_arg(board_label)
         window = v.window_bounds(window_label)
         ranking = _call(path, "liquidity_ranking", (day,), (("board", board), ("window", window)))
@@ -299,9 +302,12 @@ def page_ranking(path: str, day: date) -> None:
             st.info("Không có mã nào khớp bộ lọc nhanh hoặc bộ lọc đã chọn. Chọn 'Tất cả' hoặc đổi sàn, khung giờ.")
             return
 
-        top = shown.head(TOP_N)
-        st.html(f'<div class="ll-rail-head" style="margin:6px 4px 8px"><h3>Xếp hạng thanh khoản</h3></div>' + html_ui.rank_table_html(top))
-        st.caption(f"Hiển thị {len(top)} trong {len(shown)} mã, xếp theo spread trung vị tăng dần rồi độ sâu giảm dần. Giá cuối và GTGD lấy từ trade_tick "
+        n_rows, capped = v.row_limit(rows_label, len(shown))
+        listed = v.sort_table(shown, sort_label).head(n_rows)
+        top = shown.head(TOP_N)                                  # the charts always use the 20 tightest symbols
+        st.html(f'<div class="ll-rail-head" style="margin:6px 4px 8px"><h3>Xếp hạng thanh khoản</h3></div>' + html_ui.rank_table_html(listed))
+        st.caption(v.rows_caption(len(listed), len(shown), capped))
+        st.caption(f"Thứ hạng (#) và thứ tự mặc định theo spread trung vị tăng dần rồi độ sâu giảm dần; ô Sắp xếp chỉ đổi thứ tự hiển thị. Giá cuối và GTGD lấy từ trade_tick "
                    "(giá cuối là lần khớp cuối cùng trong ngày, gồm khớp định kỳ ATO/ATC; GTGD là tổng giá x khối lượng của mọi lần khớp, gồm ATO/ATC). "
                    f"Cột slippage mua: {v.SLIPPAGE_LABEL} Lấy ở snapshot cuối cùng của khung giờ đang chọn.")
 
@@ -334,7 +340,7 @@ def page_ranking(path: str, day: date) -> None:
                     "spread_bps_median": st.column_config.ProgressColumn(
                         "Spread trung vị (bps)", format="%.1f", min_value=0, max_value=v.scale_max(shown["spread_bps_median"], q=0.5),
                         help="Thanh dài = spread rộng hơn (kém thanh khoản hơn). Thang cắt ở trung vị của các mã đang hiển thị."),
-                    "spread_trend": st.column_config.LineChartColumn("Xu hướng spread (khung 30 phút)"),
+                    "spread_trend": st.column_config.LineChartColumn("Xu hướng spread (30 phút)"),
                     "depth_bid3_median": st.column_config.ProgressColumn("Độ sâu bid 3 mức", format="%d", min_value=0, max_value=depth_max),
                     "depth_ask3_median": st.column_config.ProgressColumn("Độ sâu ask 3 mức", format="%d", min_value=0, max_value=depth_max),
                     "slippage_buy_bps": st.column_config.TextColumn(

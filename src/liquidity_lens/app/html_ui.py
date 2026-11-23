@@ -167,7 +167,7 @@ def rank_table_html(rows: pd.DataFrame) -> str:
     if rows is None or rows.empty:
         return '<div class="ll-empty">Không có mã nào khớp bộ lọc.</div>'
     head = ("<thead><tr><th>Mã · Sàn</th><th class=\"r\">Giá cuối</th><th class=\"r\">KL khớp</th><th class=\"r\">GTGD (tỷ)</th><th class=\"r\">Spread</th>"
-            "<th class=\"r\">Độ sâu 3 mức</th><th class=\"r\">Slippage mua 100 tr</th><th>Xu hướng spread</th></tr></thead>")
+            "<th class=\"r\">Độ sâu 3 mức</th><th class=\"r\">Slippage mua 100 tr</th><th>Xu hướng spread (30 phút)</th></tr></thead>")
     body = []
     for r in rows.itertuples():
         depth = (0 if not _ok(r.depth_bid3_median) else float(r.depth_bid3_median)) + (0 if not _ok(r.depth_ask3_median) else float(r.depth_ask3_median))
