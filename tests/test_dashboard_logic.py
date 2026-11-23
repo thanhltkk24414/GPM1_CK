@@ -124,9 +124,9 @@ def test_connection_status_error_when_last_event_is_a_disconnect_and_data_is_sta
     assert s.level == "error" and "DISCONNECT" in s.detail
 
 
-def test_connection_status_warns_when_stale_during_trading_hours():
-    s = v.connection_status(_status("2026-11-18 09:50:00+07:00", 600.0, 0, event="SUBSCRIBE_ACK"), WED_10)
-    assert s.level == "warn"
+def test_connection_status_is_lost_when_stale_during_trading_hours_without_a_disconnect_event():
+    s = v.connection_status(_status("2026-11-18 09:50:00+07:00", 600.0, 0, event="SUBSCRIBE_ACK"), WED_10)      # Task 4: one "lost" state
+    assert s.level == "error" and s.label == "Mất kết nối / collector dừng" and "có thể đã dừng" in s.detail
 
 
 def test_connection_status_idle_outside_trading_hours_and_weekend():

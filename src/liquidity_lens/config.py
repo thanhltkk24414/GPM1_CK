@@ -136,3 +136,12 @@ ALERT_MIN_CONSECUTIVE_MINUTES = 2
 # No alert at all (neither WATCH nor ALERT) while the cumulative traded value of the symbol in the session, up to the end of the alert minute, is under
 # this many VND (ATO and ATC included, like the "GTGD" of the dashboard): below it a z-score of a thin symbol says little.
 ALERT_MIN_CUM_TRADE_VALUE_VND = 500_000_000
+
+
+# ---------------------------------------------------------------------------------------------------- connection status of the dashboard (Task 4)
+# Local hours (Monday to Friday) of the status "Đang nhận dữ liệu / Mất kết nối" (morning and afternoon), the lunch break lies between the two. A public holiday is not
+# known and counts as a trading day. 09:00 is the start of the ATO of HOSE and of the session of HNX and UPCOM; 15:00 is the end of the UPCOM and HNX sessions.
+STATUS_SESSIONS = ((time(9, 0), time(11, 30)), (time(13, 0), time(15, 0)))
+# The newest frame of raw_message older than this many seconds, inside a session, means the connection is lost or the collector has stopped. On the 4 collected days
+# every minute of 09:00-11:30 and 13:00-14:45 had frames (the quietest, 14:37 of 23/11, had 733) except 13:00-14:17 of 20/11, the incident of docs/design.md section 12.
+STATUS_STALE_SECONDS = 60

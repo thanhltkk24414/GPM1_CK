@@ -15,8 +15,6 @@ import pandas as pd
 
 from liquidity_lens import config
 
-STALE_SECONDS = 120   # [Giả định] no frame for 2 minutes = the feed is stale
-TRADING_HOURS = (time(9, 0), time(15, 0))   # [Giả định] Mon-Fri, local time; holidays are not considered
 DISCONNECT_EVENTS = frozenset({"DISCONNECT", "CONNECT_FAILED", "RECONNECT_WAIT"})
 STATUS_CAPTION = ("Trạng thái suy ra từ dữ liệu trong cơ sở dữ liệu (thời điểm khung cuối và sự kiện collector cuối), "
                   "không kiểm tra collector trực tiếp.")
@@ -30,9 +28,17 @@ class ConnectionStatus:
     caption: str = STATUS_CAPTION
 
 
-def _in_trading_hours(now: datetime) -> bool:
+def market_phase(now: datetime) -> str:
+    """"trading" inside a session of config.STATUS_SESSIONS (Monday to Friday), "lunch" between the morning and the afternoon session, else "closed"
+    (before the open, after the close, weekend). Public holidays are not known."""
     local = now.astimezone(config.TZ)
-    return local.weekday() < 5 and TRADING_HOURS[0] <= local.time() < TRADING_HOURS[1]
+    if local.weekday() >= 5:
+        return "closed"
+    t = local.time()
+    (open_am, close_am), (open_pm, close_pm) = config.STATUS_SESSIONS
+    if open_am <= t < close_am or open_pm <= t < close_pm:
+        return "trading"
+    return "lunch" if close_am <= t < open_pm else "closed"
 
 
 def sample_banner(info: dict | None) -> str | None:
@@ -61,19 +67,22 @@ def connection_status(status: pd.DataFrame, now: datetime, sample: bool = False)
         return ConnectionStatus("none", "Chưa có dữ liệu trong cơ sở dữ liệu", "raw_message trống.")
     age = float(row["age_seconds"])
     event = row["last_event"] if isinstance(row["last_event"], str) else None
-    if age <= STALE_SECONDS:
-        return ConnectionStatus(
-            "ok", "Đang nhận dữ liệu",
-            f"Khung cuối cách đây {age:.0f} giây; {int(row['frames_recent'])} khung trong {int(row['window_minutes'])} phút gần nhất.")
-    since = f"Khung cuối cách đây {age / 60:.0f} phút."
+    last = pd.Timestamp(row["last_received_at"]).tz_convert(config.TZ) if pd.notna(row["last_received_at"]) else None
+    when = f"Khung cuối lúc {last:%Y-%m-%d %H:%M:%S}" if last is not None else "Chưa có khung nào"
+    ago = f"{age:.0f} giây" if age < 120 else f"{age / 60:.0f} phút" if age < 7200 else f"{age / 3600:.0f} giờ"
+    phase = market_phase(now)
+    if phase == "closed":
+        return ConnectionStatus("idle", "Ngoài giờ giao dịch / phiên đã đóng", f"{when} (cách đây {ago}). Không kiểm tra luồng dữ liệu ngoài giờ giao dịch.")
+    if phase == "lunch":
+        return ConnectionStatus("idle", "Nghỉ trưa", f"{when} (cách đây {ago}). Phiên chiều bắt đầu lúc {config.STATUS_SESSIONS[1][0]:%H:%M}.")
+    if age <= config.STATUS_STALE_SECONDS:
+        return ConnectionStatus("ok", "Đang nhận dữ liệu",
+                                f"{when} (cách đây {age:.0f} giây); {int(row['frames_recent'])} khung trong {int(row['window_minutes'])} phút gần nhất.")
     if event in DISCONNECT_EVENTS:
-        return ConnectionStatus("error", "Mất kết nối (theo sự kiện collector cuối cùng)",
-                                f"{since} Sự kiện cuối: {event}.")
-    if _in_trading_hours(now):
-        return ConnectionStatus("warn", "Dữ liệu dừng cập nhật trong giờ giao dịch",
-                                f"{since} Sự kiện cuối: {event or 'không có'}.")
-    return ConnectionStatus("idle", "Không có dữ liệu mới (ngoài giờ giao dịch hoặc collector đã dừng)",
-                            f"{since} Sự kiện cuối: {event or 'không có'}.")
+        cause = f"Sự kiện collector cuối: {event}: collector đang mất kết nối hoặc thử kết nối lại."
+    else:
+        cause = f"Sự kiện collector cuối: {event or 'không có'}: không thấy dấu hiệu mất kết nối, collector có thể đã dừng."
+    return ConnectionStatus("error", "Mất kết nối / collector dừng", f"{when} (cách đây {ago}), quá {config.STATUS_STALE_SECONDS} giây trong giờ giao dịch. {cause}")
 
 
 def ranking_summary(ranking: pd.DataFrame) -> dict:
