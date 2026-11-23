@@ -96,12 +96,13 @@ def test_kpi_numbers_are_exactly_the_query_results(page, tmp_path):
 
 
 # ------------------------------------------------------------------------------------------ sort selector
-TABLE = pd.DataFrame({"rank": [1, 2, 3], "symbol": ["A", "B", "C"], "trade_value": [5.0, 90.0, float("nan")], "slippage_buy_bps": [30.0, float("nan"), 4.0]})
+TABLE = pd.DataFrame({"rank": [1, 2, 3], "symbol": ["A", "B", "C"], "trade_value": [5.0, 90.0, float("nan")], "slip_buy_1b_median": [30.0, float("nan"), 4.0],
+                      "depth_ok_1b_pct": [100.0, 100.0, 100.0]})
 
 
 def test_sort_options_default_keeps_the_ranking_order():
     # task 2: the default is buy slippage (smallest first); the new sort options are tested in tests/test_task2_ui.py
-    assert v.SORT_OPTIONS[0] == "Slippage mua 100tr (mặc định)" and "GTGD" in v.SORT_OPTIONS
+    assert v.SORT_OPTIONS[0] == "Slippage mua 1 tỷ (trung vị, mặc định)" and "GTGD" in v.SORT_OPTIONS
     assert list(v.sort_table(TABLE, "GTGD")["symbol"]) == ["B", "A", "C"]                                    # biggest first, missing last
     assert list(v.sort_table(TABLE, v.SORT_OPTIONS[0])["symbol"]) == ["C", "A", "B"]                         # smallest cost first, missing last
     assert list(v.sort_table(TABLE, "GTGD")["rank"]) == [2, 1, 3]                                            # sort_table itself does not renumber (with_display_rank does)

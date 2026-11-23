@@ -47,13 +47,14 @@ def top_figure(table, sort_label: str, n: int = 20, height: int = 420) -> go.Fig
 
     from liquidity_lens.app import view_logic as v
 
-    column, _, axis = v.SORT_SPEC.get(sort_label, v.SORT_SPEC[v.SORT_OPTIONS[0]])
-    top = table[table[column].notna()].head(n)
+    column, _, axis, pct = v.SORT_SPEC.get(sort_label, v.SORT_SPEC[v.SORT_OPTIONS[0]])
+    keep = table[column].notna() & ~(v.thin_mask(table, pct) if pct else False)           # a symbol too thin in depth has no honest slippage number
+    top = table[keep].head(n)
     fig = px.bar(top.iloc[::-1], x=column, y="symbol", color="board", orientation="h", color_discrete_sequence=COLORWAY,
                  labels={column: axis, "symbol": "Mã", "board": "Sàn"})
     soft_bars(fig)
     fig.update_layout(hovermode="closest")
-    return style_fig(fig, f"{len(top)} mã đầu bảng theo {sort_label.replace(' (mặc định)', '')}", height=height)
+    return style_fig(fig, f"{len(top)} mã đầu bảng theo {v.plain_label(sort_label)}", height=height)
 
 
 def soft_bars(fig: go.Figure) -> go.Figure:

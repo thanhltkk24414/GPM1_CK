@@ -329,10 +329,8 @@ def page_ranking(path: str, day: date) -> None:
             st.session_state["replay_started"] = False
 
         trends = _call(path, "liquidity_trends", (day,))                  # all symbols; the merge keeps the ranking's symbols
-        slip = _call(path, "slippage_ranking", (day,), (("window", window),))
         stats = _call(path, "symbol_window_stats", (day,), (("window", window),))
-        table = (ranking.merge(trends, on="symbol", how="left").merge(slip[["symbol", "slippage_buy_bps", "snapshot_ts", "reason"]].rename(columns={"snapshot_ts": "slippage_snapshot", "reason": "slippage_reason"}),
-                                                  on="symbol", how="left")
+        table = (ranking.merge(trends, on="symbol", how="left")
                  .merge(stats[["symbol", "obi3_median"]], on="symbol", how="left").merge(trades[["symbol", "last_price", "trade_value"]], on="symbol", how="left"))
         vol_alert_symbols = set(alerts.loc[alerts["metric"] == "volume", "symbol"]) if not alerts.empty else set()
         shown = v.apply_slippage_filter(v.apply_obi_filter(v.apply_preset(table, preset, vol_alert_symbols), obi_label), slip_label).reset_index(drop=True)
@@ -344,10 +342,9 @@ def page_ranking(path: str, day: date) -> None:
         n_rows, capped = v.row_limit(rows_label, len(shown))
         ordered = v.with_display_rank(v.sort_table(shown, sort_label))
         listed = ordered.head(n_rows)
-        slip_title = v.slippage_title(listed["slippage_snapshot"])
-        st.html(f'<div class="ll-rail-head" style="margin:6px 4px 8px"><h3>Xếp hạng thanh khoản</h3></div>' + html_ui.rank_table_html(listed, slippage_title=slip_title))
+        st.html(f'<div class="ll-rail-head" style="margin:6px 4px 8px"><h3>Xếp hạng thanh khoản</h3></div>' + html_ui.rank_table_html(listed))
         st.caption(v.rows_caption(len(listed), len(shown), capped))
-        st.caption(v.SLIPPAGE_DASH_NOTE)
+        st.caption(v.slippage_note())
         st.caption(f"# là thứ tự trong bảng theo cách sắp xếp đang chọn (mặc định: slippage mua 100 triệu tăng dần, mã không có số xếp cuối), sau các bộ lọc kể cả GTGD tối thiểu. Giá cuối và GTGD lấy từ trade_tick "
                    "(giá cuối là lần khớp cuối cùng trong ngày, gồm khớp định kỳ ATO/ATC; GTGD là tổng giá x khối lượng của mọi lần khớp, gồm ATO/ATC). "
                    f"Cột slippage mua: {v.SLIPPAGE_LABEL} Lấy ở snapshot cuối cùng của khung giờ đang chọn.")
@@ -366,12 +363,11 @@ def page_ranking(path: str, day: date) -> None:
 
         with st.expander("Bảng đầy đủ: chọn một dòng để mở chi tiết mã"):
             depth_max = v.scale_max(pd.concat([shown["depth_bid3_median"], shown["depth_ask3_median"]]))
-            full = shown.copy()
-            full["slippage_buy_bps"] = [v.slippage_text(b, r if isinstance(r, str) else "") for b, r in zip(shown["slippage_buy_bps"], shown["slippage_reason"])]
+            full = shown
             event = st.dataframe(
                 full, hide_index=True, width="stretch", key="rank_table", on_select="rerun", selection_mode="single-row",
                 column_order=["rank", "symbol", "board", "spread_bps_median", "spread_ticks_median", "spread_trend", "depth_vnd3_median", "depth_bid3_median", "depth_ask3_median",
-                              "slippage_buy_bps", "volume_total", "volume_trend", "n_bars"],
+                              "slip_buy_1b_median", "slip_buy_100m_median", "depth_ok_1b_pct", "volume_total", "volume_trend", "n_bars"],
                 column_config={
                     "rank": st.column_config.NumberColumn("Hạng", format="%d", width="small"),
                     "symbol": st.column_config.TextColumn("Mã", width="small"),
@@ -384,9 +380,9 @@ def page_ranking(path: str, day: date) -> None:
                     "depth_vnd3_median": st.column_config.NumberColumn("Độ sâu 3 mức (đồng)", format="%d"),
                     "depth_bid3_median": st.column_config.ProgressColumn("Độ sâu bid 3 mức (cp)", format="%d", min_value=0, max_value=depth_max),
                     "depth_ask3_median": st.column_config.ProgressColumn("Độ sâu ask 3 mức (cp)", format="%d", min_value=0, max_value=depth_max),
-                    "slippage_buy_bps": st.column_config.TextColumn(
-                        f"{slip_title} (bps)",
-                        help=v.SLIPPAGE_LABEL + " Tính trên snapshot cuối cùng của khung giờ đang chọn; — là ba mức không đủ độ sâu."),
+                    "slip_buy_1b_median": st.column_config.NumberColumn("Slippage mua 1 tỷ (trung vị, bps)", format="%.1f", help=v.SLIPPAGE_LABEL),
+                    "slip_buy_100m_median": st.column_config.NumberColumn("Slippage mua 100tr (trung vị, bps)", format="%.1f", help=v.SLIPPAGE_LABEL),
+                    "depth_ok_1b_pct": st.column_config.NumberColumn("% phút đủ độ sâu 1 tỷ", format="%.1f"),
                     "volume_total": st.column_config.NumberColumn("KL khớp (cp)", format="%d"),
                     "volume_trend": st.column_config.BarChartColumn("KL theo khung 30 phút"),
                     "n_bars": st.column_config.NumberColumn("Số bar", format="%d", width="small"),

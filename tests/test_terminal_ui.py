@@ -48,7 +48,7 @@ def test_obi_filter():
 
 
 def test_slippage_filter_drops_symbols_without_a_number():
-    t = pd.DataFrame({"symbol": ["A", "B", "C", "D"], "slippage_buy_bps": [5.0, 20.0, 40.0, float("nan")]})
+    t = pd.DataFrame({"symbol": ["A", "B", "C", "D"], "slip_buy_100m_median": [5.0, 20.0, 40.0, float("nan")]})
     assert v.SLIPPAGE_FILTERS == ("Tất cả", "< 10 bps", "< 25 bps")
     assert list(v.apply_slippage_filter(t, "Tất cả")["symbol"]) == ["A", "B", "C", "D"]
     assert list(v.apply_slippage_filter(t, "< 10 bps")["symbol"]) == ["A"]

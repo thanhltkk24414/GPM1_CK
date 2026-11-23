@@ -184,25 +184,19 @@ def ranking_kpi_specs(ranking: pd.DataFrame, timeline: pd.DataFrame, n_alerts: i
 
 
 # ------------------------------------------------------------------------------------------------ ranking table
-def _snap_title(ts, reason: str = "") -> str:
-    text = ": ".join(x for x in (f"snapshot {ts:%H:%M:%S}" if _ok(ts) else "", reason) if x)
-    return f' title="{_e(text)}"' if text else ""
+def _slip_cell(median, depth_pct) -> str:
+    """The median slippage (bps), or "không đủ độ sâu" when fewer than config.SLIPPAGE_MIN_DEPTH_SHARE_PCT percent of the minutes had enough depth."""
+    if not _ok(median) or not _ok(depth_pct) or depth_pct < config.SLIPPAGE_MIN_DEPTH_SHARE_PCT:
+        return "không đủ độ sâu"
+    return vi(median, 1)
 
 
-def _slip_cell(bps, reason: str = "") -> str:
-    """The number (comma decimals), "—" for a thin book, "n/a" for an unusable snapshot (view_logic.slippage_text keeps the rule)."""
-    from liquidity_lens.app import view_logic as v
-
-    text = v.slippage_text(bps, reason)
-    return text if text in ("—", "n/a") else vi(bps, 1)
-
-
-def rank_table_html(rows: pd.DataFrame, animate: bool = True, slippage_title: str = "Slippage mua 100tr") -> str:
+def rank_table_html(rows: pd.DataFrame, animate: bool = True) -> str:
     """The ranking as an HTML table: rank badge, symbol and board, last price, volume, traded value, spread, depth, buy slippage, spread trend."""
     if rows is None or rows.empty:
         return '<div class="ll-empty">Không có mã nào khớp bộ lọc.</div>'
     head = (f"<thead><tr><th>Mã · Sàn</th><th class=\"r\">Giá cuối</th><th class=\"r\">KL khớp (nghìn cp)</th><th class=\"r\">GTGD (tỷ)</th><th class=\"r\">Spread</th><th class=\"r\">Spread (số bước giá)</th>"
-            f"<th class=\"r\">Độ sâu 3 mức (tỷ đồng)</th><th class=\"r\">{_e(slippage_title)}</th><th>Xu hướng spread (30 phút)</th></tr></thead>")
+            f"<th class=\"r\">Độ sâu 3 mức (tỷ đồng)</th><th class=\"r\">Slippage mua 1 tỷ (trung vị, bps)</th><th class=\"r\">Slippage mua 100tr (trung vị, bps)</th><th class=\"r\">% phút đủ độ sâu 1 tỷ</th><th>Xu hướng spread (30 phút)</th></tr></thead>")
     body = []
     for r in rows.itertuples():
         depth = getattr(r, "depth_vnd3_median", None)
@@ -212,7 +206,9 @@ def rank_table_html(rows: pd.DataFrame, animate: bool = True, slippage_title: st
             f'<tr><td><span class="ll-rank ll-rank-{board}">#{_e(r.rank)}</span><span class="ll-sym-cell"><b>{_e(r.symbol)}</b><small>{board}</small></span></td>'
             f'<td class="r">{price(r.last_price)}</td><td class="r">{kshares(r.volume_total)}</td><td class="r">{ty(r.trade_value)}</td>'
             f'<td class="r"><b>{vi(r.spread_bps_median, 1)}</b><small> bps</small></td><td class="r">{vi(ticks, 1) if _ok(ticks) else MISSING}</td><td class="r">{vi(float(depth) / 1e9, 2) if _ok(depth) else MISSING}</td>'
-            f'<td class="r"{_snap_title(getattr(r, "slippage_snapshot", None), getattr(r, "slippage_reason", ""))}>{_slip_cell(r.slippage_buy_bps, getattr(r, "slippage_reason", ""))}</td><td>{sparkline_img(r.spread_trend, ACCENT, w=110, h=30)}</td></tr>')
+            f'<td class="r">{_slip_cell(getattr(r, "slip_buy_1b_median", None), getattr(r, "depth_ok_1b_pct", None))}</td>'
+            f'<td class="r">{_slip_cell(getattr(r, "slip_buy_100m_median", None), getattr(r, "depth_ok_100m_pct", None))}</td>'
+            f'<td class="r">{vi(getattr(r, "depth_ok_1b_pct", None), 1) + "%" if _ok(getattr(r, "depth_ok_1b_pct", None)) else MISSING}</td><td>{sparkline_img(r.spread_trend, ACCENT, w=110, h=30)}</td></tr>')
     return f'<div class="ll-table-wrap"{" data-enter" if animate else ""}><table class="ll-table">{head}<tbody>{"".join(body)}</tbody></table></div>'
 
 

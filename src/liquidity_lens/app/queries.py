@@ -40,6 +40,8 @@ _SPEC_SYMBOLS = {"symbol": "str", "board": "str"}
 _SPEC_RANKING = {
     "rank": "int", "symbol": "str", "board": "str", "spread_bps_median": "float", "spread_ticks_median": "float",
     "depth_bid3_median": "float", "depth_ask3_median": "float", "depth_vnd3_median": "float", "volume_total": "int", "n_bars": "int",
+    "slip_buy_100m_median": "float", "slip_sell_100m_median": "float", "slip_buy_1b_median": "float", "slip_sell_1b_median": "float",
+    "depth_ok_100m_pct": "float", "depth_ok_1b_pct": "float",
 }
 _SPEC_SERIES = {
     "minute": "ts", "spread_bps": "float", "obi1": "float", "obi3": "float", "depth_bid3": "Int", "depth_ask3": "Int",
@@ -200,6 +202,9 @@ def list_symbols(conn: sqlite3.Connection, day: date, board: str | None = None) 
 
 
 # ------------------------------------------------------------------------------------------ (a) ranking
+_SLIP_COLUMNS = ("slip_buy_100m", "slip_sell_100m", "slip_buy_1b", "slip_sell_1b")
+
+
 def liquidity_ranking(conn: sqlite3.Connection, day: date, board: str | None = None, window: tuple[str, str] | None = None) -> pd.DataFrame:
     """Liquidity ranking of one day, optionally one board. One row per symbol with minute bars.
 
@@ -211,15 +216,19 @@ def liquidity_ranking(conn: sqlite3.Connection, day: date, board: str | None = N
     The ranking describes quoted liquidity of the visible book; it is not a price forecast or a recommendation.
     `window` = ("HH:MM", "HH:MM") (inclusive) keeps only the bars of that part of the day; None (default) is the whole day, as before.
     """
+    have = {r[1] for r in conn.execute("PRAGMA table_info(metrics_1m)")}
+    slip_sql = ", ".join(c if c in have else f"NULL AS {c}" for c in _SLIP_COLUMNS)       # an older database has no slippage columns yet: empty, not an error
     rows = _rows(
         conn,
-        "SELECT symbol, spread_bps, spread_ticks, depth_bid3, depth_ask3, depth_val_bid3 + depth_val_ask3, volume FROM metrics_1m WHERE minute LIKE ?" + (" AND substr(minute, 12, 5) BETWEEN ? AND ?" if window else ""),
+        "SELECT symbol, spread_bps, spread_ticks, depth_bid3, depth_ask3, depth_val_bid3 + depth_val_ask3, volume, " + slip_sql
+        + " FROM metrics_1m WHERE minute LIKE ?" + (" AND substr(minute, 12, 5) BETWEEN ? AND ?" if window else ""),
         (_day_prefix(day), *(window or ())),
     )
     if not rows:
         return _empty(_SPEC_RANKING)
     mapping = _board_map(conn)
-    df = pd.DataFrame([tuple(r) for r in rows], columns=["symbol", "spread_bps", "spread_ticks", "depth_bid3", "depth_ask3", "depth_vnd3", "volume"])
+    df = pd.DataFrame([tuple(r) for r in rows], columns=["symbol", "spread_bps", "spread_ticks", "depth_bid3", "depth_ask3", "depth_vnd3", "volume", *_SLIP_COLUMNS])
+    df[list(_SLIP_COLUMNS)] = df[list(_SLIP_COLUMNS)].astype("float64")
     df["board"] = [_board_of(mapping, s) for s in df["symbol"]]
     if board is not None:
         df = df[df["board"] == board]
@@ -235,7 +244,14 @@ def liquidity_ranking(conn: sqlite3.Connection, day: date, board: str | None = N
         "depth_vnd3_median": g["depth_vnd3"].median(),
         "volume_total": g["volume"].sum(),
         "n_bars": g["volume"].size(),
+        "slip_buy_100m_median": g["slip_buy_100m"].median(), "slip_sell_100m_median": g["slip_sell_100m"].median(),
+        "slip_buy_1b_median": g["slip_buy_1b"].median(), "slip_sell_1b_median": g["slip_sell_1b"].median(),
+        "depth_ok_100m_pct": 100.0 * g["slip_buy_100m"].count() / g["volume"].size(),
+        "depth_ok_1b_pct": 100.0 * g["slip_buy_1b"].count() / g["volume"].size(),
     }).reset_index()
+    for col, pct in (("slip_buy_100m", "depth_ok_100m_pct"), ("slip_buy_1b", "depth_ok_1b_pct")):
+        if col not in have:                                  # no such column in this database: unknown, not 0%
+            out[pct] = float("nan")
     out["_depth"] = out["depth_bid3_median"].fillna(0) + out["depth_ask3_median"].fillna(0)
     out = out.sort_values(["spread_bps_median", "_depth", "symbol"], ascending=[True, False, True], na_position="last")
     out["rank"] = range(1, len(out) + 1)

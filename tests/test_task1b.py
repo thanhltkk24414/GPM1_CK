@@ -147,23 +147,3 @@ def test_slippage_ranking_tells_thin_book_from_unusable_snapshot(ro):
     assert t.loc["HHH", "reason"].startswith("snapshot có cờ") and pd.isna(t.loc["HHH", "slippage_buy_bps"])
 
 
-def test_slippage_text_signs():
-    assert v.slippage_text(7.46, "") == "7.5"
-    assert v.slippage_text(float("nan"), sl.INSUFFICIENT_DEPTH) == "—"
-    assert v.slippage_text(float("nan"), "snapshot có cờ CROSSED") == "n/a"
-    assert v.slippage_text(float("nan"), "thiếu phía bán (không có mid)") == "n/a"
-    assert v.slippage_text(float("nan"), "") == "—"                                              # no snapshot information at all
-
-
-def test_html_table_shows_the_two_signs_and_the_note_explains_both():
-    rows = pd.DataFrame({
-        "rank": [1, 2, 3], "symbol": ["AAA", "UUU", "HHH"], "board": ["HOSE", "UPCOM", "HNX"], "last_price": [1, 1, 1], "volume_total": [1, 1, 1],
-        "trade_value": [1, 1, 1], "spread_bps_median": [1.0] * 3, "depth_bid3_median": [1.0] * 3, "depth_ask3_median": [1.0] * 3,
-        "slippage_buy_bps": [7.5, float("nan"), float("nan")], "slippage_reason": ["", sl.INSUFFICIENT_DEPTH, "snapshot có cờ CROSSED"],
-        "spread_trend": [[1.0, 2.0]] * 3, "n_bars": [1] * 3})
-    h = html_ui.rank_table_html(rows)
-    cells = [c for c in h.split('<td class="r"') if "7,5" in c or "—<" in c or "n/a<" in c]
-    assert any(">7,5<" in c for c in cells) and any(c.split("</td>")[0].endswith(">—") for c in cells) and any(c.split("</td>")[0].endswith(">n/a") for c in cells)
-    assert 'title="snapshot có cờ CROSSED"' in h or "cờ CROSSED" in h
-    note = v.SLIPPAGE_DASH_NOTE
-    assert "—" in note and "n/a" in note and "không đủ độ sâu" in note and "cờ" in note

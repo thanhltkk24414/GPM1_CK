@@ -41,15 +41,6 @@ def test_volume_column_is_in_thousand_shares_and_says_so():
 
 
 # ---- 6. slippage column
-def test_slippage_title_carries_the_snapshot_time_and_cells_their_own():
-    label = v.slippage_title(ROWS["slippage_snapshot"])
-    assert label == "Slippage mua 100tr (snapshot 14:29)"
-    h = html_ui.rank_table_html(ROWS, slippage_title=label)
-    assert label in h and 'title="snapshot 14:29:58"' in h and 'title="snapshot 14:27:03"' in h
-    assert v.slippage_title(pd.Series([], dtype="datetime64[ns]")) == "Slippage mua 100tr"
-    assert "—" in v.SLIPPAGE_DASH_NOTE and "ba mức" in v.SLIPPAGE_DASH_NOTE and "độ sâu" in v.SLIPPAGE_DASH_NOTE
-
-
 # ---- 5. episode length
 def test_episode_length_counts_both_end_minutes():
     conn = q.connect_ro(S.build_sample_db(Path(__import__("tempfile").mkdtemp()) / "s.db"))
@@ -124,8 +115,8 @@ def test_symbol_page_has_a_searchable_symbol_box_at_the_top(db):
 
 
 # ---- 6 on the page
-def test_ranking_page_shows_the_slippage_title_and_the_dash_note(db):
+def test_ranking_page_shows_the_slippage_columns_and_the_note(db):
     at = _app(db)
     text = _text(at)
-    assert re.search(r"Slippage mua 100tr \(snapshot \d\d:\d\d\)", text) and "KL khớp (nghìn cp)" in text
-    assert v.SLIPPAGE_DASH_NOTE in text
+    assert "Slippage mua 1 tỷ (trung vị, bps)" in text and "% phút đủ độ sâu 1 tỷ" in text and "KL khớp (nghìn cp)" in text
+    assert v.slippage_note() in text

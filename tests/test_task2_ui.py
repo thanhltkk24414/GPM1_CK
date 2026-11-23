@@ -18,19 +18,19 @@ SCRIPT = str(ROOT / "src" / "liquidity_lens" / "app" / "dashboard.py")
 TABLE = pd.DataFrame({
     "rank": [1, 2, 3, 4], "symbol": ["A", "B", "C", "D"], "board": ["HOSE"] * 4,
     "spread_bps_median": [10.0, 12.0, 8.0, 30.0], "spread_ticks_median": [2.0, 1.0, 3.0, 1.0],
-    "trade_value": [5e9, 90e9, 1e9, float("nan")], "slippage_buy_bps": [30.0, float("nan"), 4.0, 9.0],
+    "trade_value": [5e9, 90e9, 1e9, float("nan")], "slip_buy_1b_median": [30.0, float("nan"), 4.0, 9.0], "depth_ok_1b_pct": [100.0] * 4,
     "depth_vnd3_median": [1e9, 2e9, 5e8, 3e9]})
 
 
 # ------------------------------------------------------------------------------------------ sorting
 def test_sort_options_and_default():
-    assert v.SORT_OPTIONS == ("Slippage mua 100tr (mặc định)", "Spread (bps)", "Spread (số bước giá)", "GTGD")
-    assert v.SORT_OPTIONS[0].startswith("Slippage mua 100tr")
+    assert v.SORT_OPTIONS == ("Slippage mua 1 tỷ (trung vị, mặc định)", "Slippage mua 100tr (trung vị)", "Spread (bps)", "Spread (số bước giá)", "GTGD")
+    assert v.SORT_OPTIONS[0].startswith("Slippage mua 1 tỷ")
 
 
 def test_sort_table_orders_and_puts_missing_last():
     sym = lambda label: list(v.sort_table(TABLE, label)["symbol"])  # noqa: E731
-    assert sym(v.SORT_OPTIONS[0]) == ["C", "D", "A", "B"]                      # buy slippage ascending, missing last
+    assert sym(v.SORT_OPTIONS[0]) == ["C", "D", "A", "B"]                      # median buy slippage of 1 billion ascending, missing last
     assert sym("Spread (bps)") == ["C", "A", "B", "D"]
     assert sym("Spread (số bước giá)") == ["B", "D", "A", "C"]                 # 1.0, 1.0 (stable: B before D), 2.0, 3.0
     assert sym("GTGD") == ["B", "A", "C", "D"]                                 # biggest first, missing last
@@ -70,7 +70,7 @@ def _rows():
     return pd.DataFrame({
         "rank": [1, 2], "symbol": ["FPT", "ACV"], "board": ["HOSE", "UPCOM"], "last_price": [47000, None], "volume_total": [15_300_000, 482_100],
         "trade_value": [721_800_000_000, None], "spread_bps_median": [10.6, 26.4], "spread_ticks_median": [2.0, 1.0],
-        "depth_vnd3_median": [2_345_000_000.0, 80_000_000.0], "slippage_buy_bps": [7.5, float("nan")], "slippage_reason": ["", ""],
+        "depth_vnd3_median": [2_345_000_000.0, 80_000_000.0], "slip_buy_1b_median": [7.5, float("nan")], "depth_ok_1b_pct": [80.0, 10.0],
         "spread_trend": [[8.0, 9.0], [20.0, 30.0]], "n_bars": [120, 90]})
 
 
@@ -84,7 +84,7 @@ def test_table_has_the_ticks_column_and_depth_in_billions():
 # ------------------------------------------------------------------------------------------ top chart
 def test_top_chart_uses_the_sort_criterion_and_the_table_order():
     fig = charts.top_figure(v.with_display_rank(v.sort_table(TABLE, v.SORT_OPTIONS[0])), v.SORT_OPTIONS[0])
-    assert "Slippage mua 100tr" in fig.layout.title.text and fig.layout.xaxis.title.text.startswith("Slippage mua 100tr")
+    assert "Slippage mua 1 tỷ" in fig.layout.title.text and fig.layout.xaxis.title.text.startswith("Slippage mua 1 tỷ")
     ys = [y for t in fig.data for y in t.y]
     assert set(ys) == {"A", "C", "D"}                                     # B has no slippage number: no bar
     first = charts.top_figure(v.sort_table(TABLE, "GTGD"), "GTGD")
@@ -94,7 +94,7 @@ def test_top_chart_uses_the_sort_criterion_and_the_table_order():
 
 
 def test_top_chart_shows_at_most_twenty_symbols():
-    big = pd.DataFrame({"symbol": [f"S{i:02d}" for i in range(40)], "board": ["HOSE"] * 40, "slippage_buy_bps": list(range(40)), "spread_bps_median": [1.0] * 40,
+    big = pd.DataFrame({"symbol": [f"S{i:02d}" for i in range(40)], "board": ["HOSE"] * 40, "slip_buy_1b_median": list(range(40)), "depth_ok_1b_pct": [100.0] * 40, "spread_bps_median": [1.0] * 40,
                         "spread_ticks_median": [1.0] * 40, "trade_value": [1e10] * 40})
     fig = charts.top_figure(big, v.SORT_OPTIONS[0])
     assert len({y for t in fig.data for y in t.y}) == 20

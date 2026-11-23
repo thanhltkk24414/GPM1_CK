@@ -147,7 +147,7 @@ def test_kpi_cards_from_the_ranking_data():
 ROWS = pd.DataFrame({
     "rank": [1, 2], "symbol": ["FPT", "ACV"], "board": ["HOSE", "UPCOM"], "last_price": [47000, None], "volume_total": [15_300_000, 482_100],
     "trade_value": [721_800_000_000, None], "spread_bps_median": [10.6, 26.4], "depth_bid3_median": [1000.0, 500.0], "depth_ask3_median": [900.0, 400.0],
-    "slippage_buy_bps": [7.5, float("nan")], "spread_trend": [[8.0, 9.0, 10.0], [20.0, 30.0]], "n_bars": [120, 90]})
+    "slip_buy_1b_median": [7.5, float("nan")], "depth_ok_1b_pct": [80.0, 10.0], "slip_buy_100m_median": [3.0, float("nan")], "depth_ok_100m_pct": [100.0, 0.0], "spread_trend": [[8.0, 9.0, 10.0], [20.0, 30.0]], "n_bars": [120, 90]})
 
 
 def test_ranking_table_is_html_with_units_dashes_and_a_sparkline_per_row():

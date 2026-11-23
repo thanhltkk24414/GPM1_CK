@@ -53,6 +53,19 @@ def _iso(ts: datetime) -> str:
     return ts.isoformat(timespec="seconds")
 
 
+SLIP_COLUMNS = ("slip_buy_100m", "slip_sell_100m", "slip_buy_1b", "slip_sell_1b")
+
+
+def ensure_metrics_columns(conn: sqlite3.Connection) -> None:
+    """Add the four slippage columns to an existing metrics_1m (a derived table: recomputable from the raw tables). Idempotent; existing rows get NULL
+    until their day is materialized again. The raw tables and the collector's DDL are not touched."""
+    have = {r[1] for r in conn.execute("PRAGMA table_info(metrics_1m)")}
+    for col in SLIP_COLUMNS:
+        if col not in have:
+            conn.execute(f"ALTER TABLE metrics_1m ADD COLUMN {col} REAL")
+    conn.commit()
+
+
 def materialize_metrics(
     conn: sqlite3.Connection,
     trading_date: date,
@@ -78,6 +91,7 @@ def materialize_metrics(
     stored z-scores inside that transaction (`cal.AlertMismatch` rolls the whole day back). Without `calibration_dates`, or when no
     calibration day has z-scores, the fixed `watch` / `alert` thresholds are used, as before.
     """
+    ensure_metrics_columns(conn)
     day = trading_date.isoformat()
     sym_clause, sym_args = "", ()
     if symbols:
@@ -141,6 +155,7 @@ def materialize_metrics(
             "depth_bid3": bar.depth_bid3, "depth_ask3": bar.depth_ask3,
             "depth_val_bid3": bar.depth_val_bid3, "depth_val_ask3": bar.depth_val_ask3,
             "volume": bar.volume,
+            "slip_buy_100m": bar.slip_buy_100m, "slip_sell_100m": bar.slip_sell_100m, "slip_buy_1b": bar.slip_buy_1b, "slip_sell_1b": bar.slip_sell_1b,
             "z_obi3": z["obi3"], "z_spread_bps": z["spread_bps"], "z_volume": z["volume"],
             "n_obs": n_obs,
         })

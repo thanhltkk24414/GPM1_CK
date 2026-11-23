@@ -439,24 +439,13 @@ def alert_kpis(summary: dict) -> list[KpiCard]:
     ]
 
 
-SLIPPAGE_DASH_NOTE = ("Cột slippage: \"—\" nghĩa là ba mức giá tốt nhất của sổ lệnh không đủ độ sâu để khớp hết 100 triệu đồng; \"n/a\" nghĩa là "
-                      "snapshot không dùng được (bị cờ chất lượng, thiếu một phía hoặc sổ bắt chéo). Cả hai đều không có số để so sánh.")
+SLIPPAGE_NOTE = ("Slippage mua = chi phí ước lượng khi mua 100 triệu hoặc 1 tỷ đồng qua 3 mức giá tốt nhất của sổ lệnh, so với giá giữa (bps); mỗi phút tính từ snapshot "
+                 "dùng cho phút đó, rồi lấy trung vị theo mã trên các phút có số (đủ độ sâu 3 mức). \"% phút đủ độ sâu 1 tỷ\" là tỷ lệ phút có số. Mã có dưới "
+                 "{pct:.0f}% số phút đủ độ sâu xếp cuối và ghi \"không đủ độ sâu\": trung vị của vài phút may mắn đủ sâu sẽ làm sổ mỏng trông tốt.")
 
 
-def slippage_text(bps, reason: str = "") -> str:
-    """Slippage cell: the number; "—" when the three levels are too thin (or nothing is known); "n/a" when the snapshot cannot be used
-    (quality flag, a side missing, crossed book)."""
-    from liquidity_lens.analytics import slippage as sl
-
-    if bps is not None and not pd.isna(bps):
-        return f"{float(bps):.1f}"
-    return "—" if not reason or reason == sl.INSUFFICIENT_DEPTH else "n/a"
-
-
-def slippage_title(snapshots: "pd.Series") -> str:
-    """Title of the slippage column: the latest snapshot time among the rows shown (each symbol uses its own last snapshot of the window)."""
-    ts = pd.to_datetime(snapshots, errors="coerce").dropna()
-    return "Slippage mua 100tr" + ("" if ts.empty else f" (snapshot {ts.max():%H:%M})")
+def slippage_note() -> str:
+    return SLIPPAGE_NOTE.format(pct=config.SLIPPAGE_MIN_DEPTH_SHARE_PCT)
 
 
 SLIPPAGE_LABEL = "Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo."
@@ -478,24 +467,42 @@ def money_label(q: int) -> str:
     return f"{q:,}".replace(",", ".")
 
 
-SORT_OPTIONS = ("Slippage mua 100tr (mặc định)", "Spread (bps)", "Spread (số bước giá)", "GTGD")
-# label -> (column, ascending, name of the measure on the chart axis)
+SORT_OPTIONS = ("Slippage mua 1 tỷ (trung vị, mặc định)", "Slippage mua 100tr (trung vị)", "Spread (bps)", "Spread (số bước giá)", "GTGD")
+# label -> (column, ascending, name of the measure on the chart axis, column with the share of minutes with enough depth or None)
 SORT_SPEC = {
-    SORT_OPTIONS[0]: ("slippage_buy_bps", True, "Slippage mua 100tr (bps)"),
-    SORT_OPTIONS[1]: ("spread_bps_median", True, "Spread trung vị (bps)"),
-    SORT_OPTIONS[2]: ("spread_ticks_median", True, "Spread trung vị (số bước giá)"),
-    SORT_OPTIONS[3]: ("trade_value", False, "GTGD (đồng)"),
+    SORT_OPTIONS[0]: ("slip_buy_1b_median", True, "Slippage mua 1 tỷ (trung vị, bps)", "depth_ok_1b_pct"),
+    SORT_OPTIONS[1]: ("slip_buy_100m_median", True, "Slippage mua 100tr (trung vị, bps)", "depth_ok_100m_pct"),
+    SORT_OPTIONS[2]: ("spread_bps_median", True, "Spread trung vị (bps)", None),
+    SORT_OPTIONS[3]: ("spread_ticks_median", True, "Spread trung vị (số bước giá)", None),
+    SORT_OPTIONS[4]: ("trade_value", False, "GTGD (đồng)", None),
 }
+
+
+def plain_label(label: str) -> str:
+    """The sort label without the "(mặc định)" mark, for titles."""
+    return label.replace(", mặc định", "").replace(" (mặc định)", "")
+
+
+def thin_mask(table: pd.DataFrame, pct_column: str) -> pd.Series:
+    """True for the symbols whose share of minutes with enough depth is under config.SLIPPAGE_MIN_DEPTH_SHARE_PCT (or unknown)."""
+    if pct_column not in table:
+        return pd.Series(True, index=table.index)
+    return table[pct_column].isna() | (table[pct_column] < config.SLIPPAGE_MIN_DEPTH_SHARE_PCT)
+
+
 DEFAULT_MIN_TRADE_VALUE_TY = 1.0     # minimum traded value (billion VND) of the whole day; the sample database of the tests turns it off (tests/conftest.py)
 ROW_OPTIONS = ("20", "50", "100", "Tất cả")
 ALL_ROWS_CAP = 200          # "Tất cả" shows at most this many rows of the HTML table (see docs/ui_font_and_html.md for the measurement)
 
 
 def sort_table(table: pd.DataFrame, label: str) -> pd.DataFrame:
-    """Display order of the main table by the chosen measure (SORT_SPEC): buy slippage, spread in bps, spread in price steps (smallest first) or traded
-    value (biggest first). Missing numbers go last; equal values keep the earlier order (stable). An unknown label gives the default (slippage)."""
-    column, ascending, _ = SORT_SPEC.get(label, SORT_SPEC[SORT_OPTIONS[0]])
-    return table.sort_values(column, ascending=ascending, na_position="last", kind="stable").reset_index(drop=True)
+    """Display order of the main table by the chosen measure (SORT_SPEC): median buy slippage of 1 billion or 100 million (smallest first), spread in bps or in
+    price steps (smallest first), traded value (biggest first). For a slippage sort, the symbols whose share of minutes with enough depth is under
+    config.SLIPPAGE_MIN_DEPTH_SHARE_PCT go after all the others. Missing numbers go last; equal values keep the earlier order (stable). An unknown label gives the default."""
+    column, ascending, _, pct = SORT_SPEC.get(label, SORT_SPEC[SORT_OPTIONS[0]])
+    t = table.copy()
+    t["_thin"] = thin_mask(t, pct).astype(int) if pct else 0
+    return t.sort_values(["_thin", column], ascending=[True, ascending], na_position="last", kind="stable").drop(columns="_thin").reset_index(drop=True)
 
 
 def with_display_rank(table: pd.DataFrame) -> pd.DataFrame:
@@ -600,7 +607,7 @@ def apply_obi_filter(table: pd.DataFrame, label: str, col: str = "obi3_median") 
     return table
 
 
-def apply_slippage_filter(table: pd.DataFrame, label: str, col: str = "slippage_buy_bps") -> pd.DataFrame:
+def apply_slippage_filter(table: pd.DataFrame, label: str, col: str = "slip_buy_100m_median") -> pd.DataFrame:
     """Symbols whose buy slippage is below the limit; a symbol without a number (not deep enough) never passes."""
     limit = _SLIPPAGE_LIMITS.get(label)
     return table if limit is None else table[table[col] < limit]

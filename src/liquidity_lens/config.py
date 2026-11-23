@@ -102,3 +102,8 @@ REHEARSAL_DATES = ("2026-11-17",)
 # Days with known lost data, shown as the note of the volume reconciliation table (analytics/validation.py).
 # Source: docs/design.md section 12 (incident 2026-11-20: 0 frames from 13:00 to 14:17 on a socket that looked open).
 KNOWN_DATA_LOSS = {"2026-11-20": "mất dữ liệu 13:00–14:18"}
+
+
+# Ranking by slippage (app/view_logic.py): a symbol whose share of minute bars WITH a slippage number (three levels deep enough for the amount) is
+# under this percentage is ranked last and shows "không đủ độ sâu", so a thin book cannot look good from the few minutes in which it happened to be deep.
+SLIPPAGE_MIN_DEPTH_SHARE_PCT = 50.0

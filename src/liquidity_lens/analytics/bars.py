@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from datetime import datetime, time
 from typing import Callable, Mapping, Sequence
 
-from liquidity_lens.config import CONTINUOUS_FLAGS, OPENING_MATCH_WINDOW
+from liquidity_lens.analytics import slippage as sl
+from liquidity_lens.config import CONTINUOUS_FLAGS, OPENING_MATCH_WINDOW, SLIPPAGE_NOTIONALS_VND
 from liquidity_lens.data.normalize import MarketRef, TradeTick
 from liquidity_lens.data.quality import is_usable, quality_flags
 from liquidity_lens.finance import metrics
@@ -26,12 +27,21 @@ class MinuteBar:
     depth_val_bid3: int
     depth_val_ask3: int
     volume: int
+    slip_buy_100m: float | None = None      # slippage (bps) of buying / selling 100 million and 1 billion VND through the 3 levels of the bar's snapshot;
+    slip_sell_100m: float | None = None     # None when the three levels are too thin for the amount (analytics/slippage.py), nothing is filled in
+    slip_buy_1b: float | None = None
+    slip_sell_1b: float | None = None
 
 
 def _ticks(b: BookSnapshot, b_tick: int | None, ticks_for) -> float | None:
     if ticks_for is not None:
         return ticks_for(b.symbol, b.bids[0].price, b.asks[0].price) if b.bids and b.asks else None
     return metrics.spread_ticks(b, b_tick) if b_tick else None
+
+
+def _slip(b: BookSnapshot, side: str, q: int) -> float | None:
+    res = sl.slippage(side, q, b.bids, b.asks)
+    return res.slippage_bps if res.ok else None
 
 
 def _minute(ts: datetime) -> datetime:
@@ -97,6 +107,8 @@ def to_minute_bars(
                 depth_val_bid3=metrics.depth_value(b, "bid", 3),
                 depth_val_ask3=metrics.depth_value(b, "ask", 3),
                 volume=volume.get((symbol, minute), 0),
+                slip_buy_100m=_slip(b, sl.BUY, SLIPPAGE_NOTIONALS_VND[0]), slip_sell_100m=_slip(b, sl.SELL, SLIPPAGE_NOTIONALS_VND[0]),
+                slip_buy_1b=_slip(b, sl.BUY, SLIPPAGE_NOTIONALS_VND[1]), slip_sell_1b=_slip(b, sl.SELL, SLIPPAGE_NOTIONALS_VND[1]),
             )
         )
     return bars

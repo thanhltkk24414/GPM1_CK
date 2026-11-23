@@ -54,6 +54,9 @@ def test_schema_is_the_project_schema_and_the_tables_the_dashboard_needs_have_ro
     c = sqlite3.connect(out / ds.SAMPLE_DB_NAME)
     ref = sqlite3.connect(":memory:")
     ref.executescript(DDL)
+    # the sample also holds the 4 slippage columns that materialize adds to metrics_1m
+    from liquidity_lens.analytics.materialize import ensure_metrics_columns
+    ensure_metrics_columns(ref)
     expected = {r[0]: r[1] for r in ref.execute("SELECT name, sql FROM sqlite_master WHERE type='table'")}
     got = {r[0]: r[1] for r in c.execute("SELECT name, sql FROM sqlite_master WHERE type='table'")}
     for name, sql in expected.items():
