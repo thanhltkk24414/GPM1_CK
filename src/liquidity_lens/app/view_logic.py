@@ -166,11 +166,11 @@ của chính sàn đó). Không lấy trung bình, không điền tiếp: phút 
 - `volume` = tổng khối lượng khớp trong phút, cộng từ các bản tin trade (mỗi bản tin là một lần khớp, không phải một lệnh đặt). Khớp mở cửa
   HOSE (ATO) không nằm trong chỉ số theo phút, và khớp định kỳ ATO/ATC chưa nằm trong chỉ số nào. {VOLUME_CHECK}
 
-**Z-score và cảnh báo.** Z vững (mặc định): `z = (x − trung vị) / (1,4826 × MAD)`, với trung vị và MAD (độ lệch tuyệt đối trung vị) của tối đa 30 thanh (phút có
-thanh) trước đó, tối thiểu 15 quan sát, của cùng mã, cùng ngày, cùng buổi sáng hoặc chiều (bề rộng thực tế của 30 thanh: trung vị 31 phút, p90 67 phút, p99 119 phút).
-Cách cũ `z = (x − trung bình) / σ` (σ mẫu) vẫn là một tuỳ chọn trong cấu hình. Mẫu số có sàn để cửa sổ phẳng không cho z cực lớn: spread_bps không nhỏ hơn 10% của
-|trung vị|; volume không nhỏ hơn 10% của |trung vị| và không nhỏ hơn 1.000 cổ phiếu; OBI3 không có sàn, MAD = 0 thì không tính. Cảnh báo WATCH khi |z| đạt p95 và
-ALERT khi đạt p99 của phân phối |z| của từng chỉ số; ALERT cần |z| ở mức p99 trong ít nhất 2 phút liên tiếp của cùng mã và chỉ số, một phút đơn lẻ chỉ là WATCH; mã
+**Z-score và cảnh báo.** `z = (x − trung bình) / σ`, với trung bình và σ (mẫu) của tối đa 30 thanh (phút có thanh) trước đó, tối thiểu 15 quan sát, của cùng mã, cùng ngày,
+cùng buổi sáng hoặc chiều (bề rộng thực tế của 30 thanh: trung vị 31 phút, p90 67 phút, p99 119 phút). Mẫu số có sàn để cửa sổ phẳng không cho z cực lớn: spread_bps không nhỏ
+hơn 10% của |trung bình| và không nhỏ hơn {SPREAD_FLOOR} bps; OBI3 không nhỏ hơn {OBI3_FLOOR} (p10 của σ trượt trên phiên 18/11); volume không nhỏ hơn 10% của |trung bình| và không
+nhỏ hơn {VOLUME_FLOOR} cổ phiếu (10 lô chẵn). Z vững (trung vị và MAD) là một tùy chọn trong cấu hình, không dùng mặc định vì MAD gần 0 trên chuỗi thưa làm z nổ. Cảnh báo WATCH khi
+|z| đạt p95 và ALERT khi đạt p99 của phân phối |z| của từng chỉ số; ALERT cần |z| ở mức p99 trong ít nhất 2 phút liên tiếp của cùng mã và chỉ số, một phút đơn lẻ chỉ là WATCH; mã
 chưa khớp tổng cộng 0,5 tỷ đồng trong ngày (tính đến hết phút đó) thì không có cảnh báo nào. Cảnh báo liên tiếp của cùng mã và chỉ số cách nhau tối đa 5 phút được gộp
 thành một đợt khi hiển thị.
 
@@ -180,6 +180,7 @@ thành một đợt khi hiển thị.
 - Cờ phiên UPCOM đến trễ khoảng 1 giây ở một số mốc đổi phiên nên một ít snapshot đầu phiên bị loại.
 - {LATE_ALERTS}
 - Mã không có trong bảng `symbol_board` không có cờ phiên và không có thanh phút.
+- Vì ALERT cần ít nhất 2 phút liên tiếp, một đột biến chỉ ở phút cuối của buổi (11:29, 14:59) luôn là WATCH, không thể là ALERT; phút cuối chỉ có thể là ALERT khi phút liền trước cũng vượt p99.
 """
 
 
@@ -187,9 +188,17 @@ NO_RECONCILE_DATA = "Cơ sở dữ liệu này chưa có dữ liệu đối chi�
 NO_ALERT_RATE_DATA = "Chưa đủ dữ liệu để so sánh tỷ lệ cảnh báo cuối phiên chiều với giữa buổi."
 
 
+def _vi_floor(x: float, digits: int) -> str:
+    return f"{x:.{digits}f}".replace(".", ",")
+
+
 def methods_markdown(volume_check: str = NO_RECONCILE_DATA, late_alerts: str = NO_ALERT_RATE_DATA) -> str:
     """The methods text with the two evidence sentences filled in (computed from the database by volume_sentence and late_alert_sentence)."""
-    return _METHODS_TEMPLATE.replace("{VOLUME_CHECK}", volume_check).replace("{LATE_ALERTS}", late_alerts)
+    text = _METHODS_TEMPLATE.replace("{VOLUME_CHECK}", volume_check).replace("{LATE_ALERTS}", late_alerts)
+    for token, value in (("{SPREAD_FLOOR}", _vi_floor(config.SPREAD_SIGMA_FLOOR_ABS_BPS, 3)), ("{OBI3_FLOOR}", _vi_floor(config.OBI3_SIGMA_FLOOR_ABS, 3)),
+                         ("{VOLUME_FLOOR}", f"{config.VOLUME_SIGMA_FLOOR_ABS:,.0f}".replace(",", "."))):
+        text = text.replace(token, value)
+    return text
 
 
 METHODS_MARKDOWN = methods_markdown()
