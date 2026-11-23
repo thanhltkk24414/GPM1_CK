@@ -23,7 +23,8 @@
 
 :root {
   /* the palette of the brief */
-  --aqua: #40E4D2;        /* accent areas: top band, hero KPI card, selected pill. TEXT ON AQUA IS ALWAYS var(--ink) (white would be about 1.6:1) */
+  --aqua: #40E4D2;        /* small accents: logo tile, HNX badge and bar, hover tint. TEXT ON AQUA IS ALWAYS var(--ink) (white would be about 1.6:1) */
+  --aqua-soft: #C6F7F2;   /* aqua softened for big areas (hero card, selected pill): easier on the eye, same hue */
   --sand: #F4EBDC;        /* page background */
   --card: #FFFFFF;        /* card background */
   --line: #E3E3E3;        /* borders and rules */
@@ -49,7 +50,7 @@
   background-attachment: fixed;
   color: var(--ink);
 }
-[data-testid="stMainBlockContainer"], [data-testid="stSidebar"], .ll-logo, .ll-topbar, .ll-kpi-row, .ll-table-wrap, .ll-rail-card, .ll-pagehead, .ll-kpi, .ll-empty {
+[data-testid="stMainBlockContainer"], [data-testid="stSidebar"], [data-testid="stMetric"], .ll-logo, .ll-topbar, .ll-kpi-row, .ll-table-wrap, .ll-rail-card, .ll-pagehead, .ll-kpi, .ll-empty {
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 [data-testid="stMainBlockContainer"] { padding: 1.4rem 1.4rem 3rem; max-width: 1640px; }
@@ -66,19 +67,19 @@ h2, h3 { color: var(--ink); font-weight: 700; letter-spacing: -0.2px; }
 /* ---- sidebar: white panel, brand, pages as pills ---- */
 [data-testid="stSidebar"] { background: color-mix(in srgb, var(--card) 78%, transparent); border-right: 1px solid var(--line); }
 .ll-logo { display: flex; align-items: center; gap: 12px; padding: 6px 4px 14px; }
-.ll-logo-mark { width: 40px; height: 40px; border-radius: 14px; background: linear-gradient(135deg, var(--aqua) 0%, var(--teal) 100%); box-shadow: var(--shadow); flex: none; }
-.ll-logo-title { font-weight: 800; font-size: 1.1rem; color: var(--ink); line-height: 1.15; }
+.ll-logo-mark { width: 42px; height: 42px; border-radius: 14px; object-fit: cover; box-shadow: var(--shadow); flex: none; }
+.ll-logo-title { white-space: nowrap; font-weight: 800; font-size: 1rem; color: var(--ink); line-height: 1.15; }
 .ll-logo-sub { font-size: 0.8rem; color: var(--muted); }
 [data-testid="stSidebar"] label[data-testid="stRadioOption"] { border-radius: 14px; padding: 11px 14px; margin-bottom: 6px; width: 100%; color: var(--ink); background: transparent; }
 [data-testid="stSidebar"] label[data-testid="stRadioOption"] > div > div:first-child { display: none; }
 [data-testid="stSidebar"] label[data-testid="stRadioOption"]:hover { background: var(--hover-row); }
-[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] { background: var(--aqua); color: var(--ink); box-shadow: var(--shadow); }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] { background: var(--aqua-soft); color: var(--ink); box-shadow: var(--shadow); border: 1px solid var(--aqua); }
 [data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] p { color: var(--ink); font-weight: 800; }
 [data-testid="stSidebar"] button, [data-baseweb="select"] > div { border-radius: 12px; }
 [data-testid="stSidebar"] [data-testid="stExpander"] { border-radius: 14px; background: var(--tint); border: 1px solid var(--line); }
 
-/* ---- top band (aqua) and page head ---- */
-.ll-topbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; padding: 10px 12px; border-radius: 22px; background: var(--aqua); color: var(--ink); }
+/* ---- top band (pink, chips centred) and page head ---- */
+.ll-topbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; margin-bottom: 14px; padding: 10px 12px; border-radius: 22px; background: var(--alert-bg); color: var(--ink); }
 .ll-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; font-size: 0.92rem; font-weight: 600; background: var(--card); color: var(--ink); max-width: 100%; white-space: nowrap; }
 .ll-st { font-weight: 800; }
 .ll-pill-ok .ll-st { color: var(--pos); } .ll-pill-warn .ll-st { color: var(--watch-fg); } .ll-pill-error .ll-st { color: var(--alert-fg); }
@@ -109,6 +110,7 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 .ll-k-value { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 10px; flex-wrap: wrap; }
 .ll-k-value span { font-size: 2.1rem; font-weight: 800; letter-spacing: -1px; line-height: 1.05; color: var(--ink); }
 .ll-k-value small { font-size: 0.9rem; font-weight: 700; color: var(--muted); letter-spacing: 0.4px; }
+.ll-chips .ll-chip { border-radius: 14px; }
 .ll-chips { display: flex; gap: 6px; flex-wrap: wrap; min-height: 28px; }
 .ll-chip { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--tint); color: var(--ink); }
 .ll-chip-warn { background: var(--watch-bg); color: var(--watch-fg); border: 1px solid color-mix(in srgb, var(--watch-fg) 25%, transparent); }
@@ -119,7 +121,7 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 .ll-progress span { display: block; height: 100%; border-radius: 999px; background: var(--ink); }
 .ll-k-spark { margin-top: auto; padding-top: 10px; }
 .ll-spark { display: block; width: 100%; height: 44px; }
-.ll-kpi-hero { background: var(--aqua); color: var(--ink); border-color: var(--aqua); box-shadow: var(--shadow-up); }
+.ll-kpi-hero { background: var(--aqua-soft); color: var(--ink); border-color: var(--aqua); box-shadow: var(--shadow-up); }
 .ll-kpi-hero .ll-k-label, .ll-kpi-hero .ll-k-value small, .ll-kpi-hero .ll-k-value span { color: var(--ink); }
 .ll-kpi-hero .ll-chip { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
 
@@ -156,7 +158,8 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 
 /* ---- right rail ---- */
 .ll-rail-card { position: relative; border-radius: 24px; padding: 20px 20px 14px; margin-bottom: 16px; }
-.ll-rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.ll-rail-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.ll-rail-head .ll-chip { display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; }
 .ll-rail-head h3 { margin: 0; padding: 0; font-size: 1.05rem; font-weight: 800; color: var(--ink); }
 .ll-rail-sub { margin: -6px 0 12px; font-size: 0.8rem; color: var(--muted); }
 .ll-alert-item { border-radius: 18px; padding: 12px 14px; margin-bottom: 10px; background: var(--tint); border: 1px solid var(--line); }
@@ -172,6 +175,10 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 .ll-bar-HNX { background: var(--aqua) !important; } .ll-bar-UPCOM { background: var(--watch-fg) !important; }
 .ll-rail-card.ll-note { background: var(--watch-bg); color: var(--watch-fg); border-color: color-mix(in srgb, var(--watch-fg) 25%, transparent); }
 .ll-note p { margin: 0; font-size: 0.85rem; color: var(--watch-fg); line-height: 1.5; }
+
+/* the numbers of st.metric (symbol detail page) in the dashboard font, heavy like the KPI cards */
+[data-testid="stMetricValue"] { font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 800; letter-spacing: -0.5px; color: var(--ink); }
+[data-testid="stMetricLabel"] { color: var(--muted); font-weight: 600; }
 
 /* bigger labels of the filter widgets and bigger text in the select boxes (specific selectors, never *) */
 [data-testid="stWidgetLabel"] p { font-size: 0.98rem; font-weight: 600; color: var(--ink); }

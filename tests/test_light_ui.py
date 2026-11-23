@@ -61,7 +61,7 @@ def test_plotly_style_uses_the_same_font_size_margin_and_palette():
     fig = charts.style_fig(go.Figure(go.Scatter(x=[1, 2], y=[1, 2])), "T", height=300)
     assert fig.layout.font.family.startswith("Plus Jakarta Sans") and fig.layout.font.size == charts.FONT_SIZE == 14
     assert fig.layout.title.font.size == charts.TITLE_SIZE == 18
-    assert charts.COLORWAY[:4] == ("#0E8F7E", "#B4234A", "#7A5A00", "#0B2B2F")
+    assert charts.COLORWAY[:4] == ("#0E8F7E", "#B4234A", "#0B2B2F", "#0A6B72")
     assert charts.BID_COLOR == "#0E8F7E" and charts.ASK_COLOR == "#B4234A"
     assert fig.layout.paper_bgcolor == "rgba(0,0,0,0)" and fig.layout.yaxis.gridcolor == charts.GRID
     assert fig.layout.margin.t == charts.MARGIN["t"]

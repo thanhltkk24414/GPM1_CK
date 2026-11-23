@@ -105,7 +105,7 @@ def sparkline_img(values, color: str, cls: str = "", bars: bool = False, w: int 
 
 # ------------------------------------------------------------------------------------------------ brand, top bar, page title
 def logo_html() -> str:
-    return ('<div class="ll-logo"><span class="ll-logo-mark"></span><div><div class="ll-logo-title">Liquidity Lens</div>'
+    return ('<div class="ll-logo"><img class="ll-logo-mark" src="/app/static/logo.png" alt=""><div><div class="ll-logo-title">Liquidity Lens</div>'
             '<div class="ll-logo-sub">Giám sát thanh khoản</div></div></div>')
 
 

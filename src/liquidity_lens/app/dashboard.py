@@ -99,17 +99,19 @@ def _footer(status_caption: str | None = None) -> None:
 # ------------------------------------------------------------------------------------------ symbol detail (page 2 and the dialog)
 def _series_figure(series: pd.DataFrame, symbol: str) -> go.Figure:
     series = v.fill_gaps(series)                  # minutes without a bar break the lines instead of being bridged
-    fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.06,
-                        subplot_titles=("spread_bps", "OBI3 (mô tả, trong [-1, 1])", "Khối lượng khớp trong phút"))
-    fig.add_trace(go.Scatter(x=series["minute"], y=series["spread_bps"], mode="lines", name="spread_bps",
-                             line={"color": charts.COLORWAY[0]}), row=1, col=1)
-    fig.add_trace(go.Scatter(x=series["minute"], y=series["obi3"], mode="lines", name="OBI3",
-                             line={"color": charts.COLORWAY[1]}), row=2, col=1)
-    fig.add_hline(y=0, line_dash="dot", line_color="gray", row=2, col=1)
-    fig.add_trace(go.Bar(x=series["minute"], y=series["volume"], name="volume", marker_color=charts.COLORWAY[2]), row=3, col=1)
+    fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.07,
+                        subplot_titles=("Chênh lệch giá mua-bán (spread, bps)", "Mất cân bằng sổ lệnh (OBI3, từ -1 đến 1)", "Khối lượng khớp trong phút"))
+    fig.add_trace(go.Scatter(x=series["minute"], y=series["spread_bps"], mode="lines+markers", name="Chênh lệch giá mua-bán",
+                             line={"color": charts.COLORWAY[0], "width": 2.2}, marker={"size": 5, "color": charts.COLORWAY[0]}), row=1, col=1)
+    fig.add_trace(go.Scatter(x=series["minute"], y=series["obi3"], mode="lines+markers", name="Mất cân bằng sổ lệnh (OBI3)",
+                             line={"color": charts.COLORWAY[1], "width": 2.2}, marker={"size": 5, "color": charts.COLORWAY[1]}), row=2, col=1)
+    fig.add_hline(y=0, line_dash="dot", line_color=charts.MUTED, row=2, col=1)
+    fig.add_trace(go.Bar(x=series["minute"], y=series["volume"], name="Khối lượng khớp", width=48000,
+                         marker={"color": charts.FILLS[0], "line": {"color": charts.EDGES[0], "width": 1}}), row=3, col=1)
     fig.update_yaxes(range=[-1, 1], row=2, col=1)
+    fig.update_xaxes(rangebreaks=[{"bounds": [11.5, 13], "pattern": "hour"}])          # no empty space for the lunch break
     fig.update_layout(showlegend=False)
-    return charts.style_fig(fig, f"{symbol}: chỉ số theo phút", height=600)
+    return charts.style_fig(fig, f"{symbol}: diễn biến theo phút", height=600)
 
 
 def _book_figure(book: pd.DataFrame) -> go.Figure:
@@ -131,9 +133,9 @@ def _symbol_detail(path: str, day: date, symbol: str, key: str) -> None:
                 "hoặc mã chưa có trong bảng symbol_board).")
         return
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Số bar", f"{len(series):,}".replace(",", "."))
-    c2.metric("spread_bps trung vị", f"{series['spread_bps'].median():.1f}" if series["spread_bps"].notna().any() else "n/a")
-    c3.metric("OBI3 trung bình", f"{series['obi3'].mean():+.2f}" if series["obi3"].notna().any() else "n/a")
+    c1.metric("Số phút có dữ liệu", f"{len(series):,}".replace(",", "."))
+    c2.metric("Spread trung vị (bps)", f"{series['spread_bps'].median():.1f}" if series["spread_bps"].notna().any() else "n/a")
+    c3.metric("Mất cân bằng sổ lệnh (TB)", f"{series['obi3'].mean():+.2f}" if series["obi3"].notna().any() else "n/a")
     c4.metric("Tổng khối lượng", f"{int(series['volume'].fillna(0).sum()):,}".replace(",", "."))
     st.plotly_chart(_series_figure(series, symbol), width="stretch", key=f"series_{key}")
     st.caption("OBI3 và z-score là chỉ báo mô tả, không dự báo giá. Khoảng trống trên biểu đồ là phút không có snapshot "
@@ -334,6 +336,7 @@ def page_ranking(path: str, day: date) -> None:
 
         fig = px.bar(top.iloc[::-1], x="spread_bps_median", y="symbol", color="board", orientation="h", color_discrete_sequence=charts.COLORWAY,
                      labels={"spread_bps_median": "Spread trung vị (bps)", "symbol": "Mã", "board": "Sàn"})
+        charts.soft_bars(fig)
         fig.update_layout(hovermode="closest")
         st.plotly_chart(charts.style_fig(fig, f"{len(top)} mã có spread trung vị thấp nhất", height=420), width="stretch")
 
@@ -429,6 +432,7 @@ def page_alerts(path: str, day: date, board: str | None, symbol: str | None) -> 
     nbins = max(1, int((hist["start"].max() - hist["start"].min()).total_seconds() // 1800) + 1)
     fig = px.histogram(hist, x="start", color="metric", nbins=nbins, color_discrete_sequence=charts.COLORWAY,
                        labels={"start": "Thời điểm bắt đầu đợt", "metric": "Chỉ số", "count": "Số đợt"})
+    charts.soft_bars(fig)
     fig.update_layout(bargap=0.05)
     fig.update_yaxes(title_text="Số đợt")
     st.plotly_chart(charts.style_fig(fig, "Số đợt cảnh báo theo khung 30 phút", height=340), width="stretch")

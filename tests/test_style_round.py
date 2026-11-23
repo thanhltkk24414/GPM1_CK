@@ -44,7 +44,7 @@ def _motion_body(css: str) -> str:
 
 # ------------------------------------------------------------------------------------------ tokens in one place
 EXPECTED = {"aqua": "#40E4D2", "sand": "#F4EBDC", "card": "#FFFFFF", "line": "#E3E3E3", "alert-bg": "#FFD6E3", "alert-fg": "#B4234A",
-            "watch-bg": "#FFFBDD", "watch-fg": "#7A5A00", "teal": "#0E8F7E", "ink": "#0B2B2F"}
+            "watch-bg": "#FFFBDD", "watch-fg": "#7A5A00", "teal": "#0E8F7E", "ink": "#0B2B2F", "aqua-soft": "#C6F7F2"}
 
 
 def test_the_palette_of_the_brief_is_defined_once_as_css_tokens():
@@ -97,7 +97,8 @@ def pairs() -> list[tuple[str, str, str]]:
     grey = _mix(ink, white, 0.06)
     return [
         ("main text on card (white)", ink, white), ("main text on page (sand)", ink, sand),
-        ("text on aqua band / hero card / selected pill", ink, aqua),
+        ("text on aqua (logo tile, HNX badge only)", ink, aqua), ("text on soft aqua: hero card, selected pill", ink, t["aqua-soft"]),
+        ("text on the pink top band", ink, t["alert-bg"]), ("muted text on soft aqua", t["muted"], t["aqua-soft"]),
         ("muted text on card", t["muted"], white), ("muted text on page", t["muted"], sand),
         ("accent text (teal-text) on card", t["teal-text"], white), ("accent text (teal-text) on page", t["teal-text"], sand),
         ("ALERT badge", t["alert-fg"], t["alert-bg"]), ("WATCH badge and note card", t["watch-fg"], t["watch-bg"]),
@@ -124,8 +125,9 @@ def test_text_on_aqua_is_the_ink_colour_never_white():
     t = tokens.load()
     assert ratio("#FFFFFF", t["aqua"]) < 2 and ratio(t["ink"], t["aqua"]) >= 4.5
     body = {pre: b for pre, b in _blocks(CSS)}
-    for sel in (".ll-kpi-hero", '[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"]', ".ll-topbar"):
-        assert sel in body and "var(--aqua)" in body[sel] and "var(--ink)" in body[sel], sel
+    for sel in (".ll-kpi-hero", '[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"]'):
+        assert sel in body and "var(--aqua-soft)" in body[sel] and "var(--ink)" in body[sel], sel
+    assert "var(--alert-bg)" in body[".ll-topbar"] and "var(--ink)" in body[".ll-topbar"]
 
 
 # ------------------------------------------------------------------------------------------ motion
@@ -220,3 +222,73 @@ def test_book_chart_ask_is_hatched_and_bid_is_solid():
     bid, ask = dashboard._book_figure(book).data
     assert bid.marker.color == tokens.TEAL and not bid.marker.pattern.shape
     assert ask.marker.color == tokens.ALERT_FG and ask.marker.pattern.shape == "/"
+
+
+# ------------------------------------------------------------------------------------------ review of the first look: pink band, soft aqua, chips, metrics, charts, logo
+def _rules():
+    return {pre: b for pre, b in _blocks(CSS)}
+
+
+def test_top_band_is_pink_and_centred():
+    band = _rules()[".ll-topbar"]
+    assert "var(--alert-bg)" in band and "justify-content: center" in band
+
+
+def test_rail_header_chip_is_one_centred_line():
+    rules = _rules()
+    chip = rules[".ll-rail-head .ll-chip"]
+    assert "white-space: nowrap" in chip and "text-align: center" in chip and "justify-content: center" in chip
+    assert "flex-wrap: wrap" in rules[".ll-rail-head"]
+
+
+def test_metric_numbers_use_the_dashboard_font_and_a_heavy_weight():
+    hit = [b for pre, b in _blocks(CSS) if "stMetricValue" in pre and "font-family" in b and "font-weight: 800" in b and "Plus Jakarta Sans" in b]
+    assert hit
+    assert any('[data-testid="stMetric"]' in pre and "font-family" in b for pre, b in _blocks(CSS))
+
+
+def test_chart_names_are_plain_words():
+    import pandas as pd
+
+    from liquidity_lens.app import dashboard
+
+    minute = pd.date_range("2026-11-23 09:00", periods=6, freq="min", tz="Asia/Ho_Chi_Minh")
+    series = pd.DataFrame({"minute": minute, "spread_bps": [10.0, 11, 12, 11, 10, 9], "obi3": [0.1, 0.2, -0.1, 0.0, 0.3, 0.2], "volume": [100, 0, 300, 200, 0, 50]})
+    fig = dashboard._series_figure(series, "ABC")
+    titles = " | ".join(a.text for a in fig.layout.annotations)
+    assert "spread_bps" not in titles and "[-1, 1]" not in titles and "Chênh lệch giá mua-bán" in titles and "Mất cân bằng sổ lệnh" in titles
+    assert "chỉ số theo phút" not in fig.layout.title.text and "ABC" in fig.layout.title.text
+    assert [t.name for t in fig.data] == ["Chênh lệch giá mua-bán", "Mất cân bằng sổ lệnh (OBI3)", "Khối lượng khớp"]
+    src = (APP / "dashboard.py").read_text(encoding="utf-8")
+    assert '"spread_bps trung vị"' not in src and '"OBI3 trung bình"' not in src and '"Số bar"' not in src.split("def _symbol_detail")[1].split("st.plotly_chart")[0]
+
+
+def test_symbol_chart_is_denser_and_uses_the_palette():
+    import pandas as pd
+
+    from liquidity_lens.app import dashboard
+
+    minute = pd.date_range("2026-11-23 09:00", periods=6, freq="min", tz="Asia/Ho_Chi_Minh")
+    series = pd.DataFrame({"minute": minute, "spread_bps": [10.0, 11, 12, 11, 10, 9], "obi3": [0.1, 0.2, -0.1, 0.0, 0.3, 0.2], "volume": [100, 0, 300, 200, 0, 50]})
+    spread, obi, vol = dashboard._series_figure(series, "ABC").data
+    assert spread.mode == "lines+markers" and obi.mode == "lines+markers"                       # an isolated minute is still visible
+    assert spread.line.color == tokens.TEAL and obi.line.color == tokens.ALERT_FG
+    assert vol.marker.color == tokens.AQUA and vol.marker.line.color == tokens.TEAL and vol.width == 48000
+    fig = dashboard._series_figure(series, "ABC")
+    assert any(rb.bounds == (11.5, 13) for rb in fig.layout.xaxis.rangebreaks)                  # the lunch break is not drawn as empty space
+
+
+def test_filled_charts_use_the_pastel_fills_with_palette_edges():
+    import plotly.express as px
+
+    assert charts.FILLS == (tokens.AQUA, tokens.ALERT_BG, tokens.WATCH_BG) and charts.EDGES == (tokens.TEAL, tokens.ALERT_FG, tokens.WATCH_FG)
+    df = pd.DataFrame({"x": [1, 2, 3, 4], "metric": ["a", "b", "c", "a"]})
+    fig = charts.soft_bars(px.histogram(df, x="x", color="metric"))
+    assert [t.marker.color for t in fig.data] == list(charts.FILLS)
+    assert [t.marker.line.color for t in fig.data] == list(charts.EDGES) and all(t.marker.line.width >= 1 for t in fig.data)
+
+
+def test_sidebar_shows_the_supplied_logo():
+    h = html_ui.logo_html()
+    assert '<img class="ll-logo-mark" src="/app/static/logo.png"' in h and "Liquidity Lens" in h
+    assert (APP / "static" / "logo.png").stat().st_size > 1000

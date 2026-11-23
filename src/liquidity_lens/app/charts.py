@@ -11,10 +11,12 @@ import plotly.graph_objects as go
 
 from liquidity_lens.app import tokens
 
-COLORWAY = (tokens.TEAL, tokens.ALERT_FG, tokens.WATCH_FG, tokens.INK, tokens.TEAL_DEEP)   # all from the CSS tokens; aqua stays for areas (1.6:1 on white is too pale for a line)
+COLORWAY = (tokens.TEAL, tokens.ALERT_FG, tokens.INK, tokens.TEAL_DEEP, tokens.WATCH_FG)   # all from the CSS tokens; aqua stays for areas (1.6:1 on white is too pale for a line)
 BID_COLOR, ASK_COLOR = tokens.TEAL, tokens.ALERT_FG                  # bid: deep teal, solid; ask: alert colour, dashed (lines) or hatched (bars): not told apart by colour alone
 BID_LINE = {"color": BID_COLOR, "dash": "solid"}
 ASK_LINE = {"color": ASK_COLOR, "dash": "dash"}
+FILLS = (tokens.AQUA, tokens.ALERT_BG, tokens.WATCH_BG)               # bars and areas: the pastel colours of the palette ...
+EDGES = (tokens.TEAL, tokens.ALERT_FG, tokens.WATCH_FG)               # ... each with an edge in its strong colour, so they stay visible on white
 MARGIN = {"l": 8, "r": 24, "t": 60, "b": 8}
 FONT_FAMILY = "Plus Jakarta Sans, system-ui, -apple-system, Segoe UI, sans-serif"
 FONT_SIZE, TITLE_SIZE = 14, 18
@@ -35,6 +37,14 @@ def style_fig(fig: go.Figure, title: str | None = None, height: int = 360) -> go
     )
     fig.update_xaxes(showgrid=False, zeroline=False, showline=False)
     fig.update_yaxes(gridcolor=GRID, gridwidth=1, zeroline=False, showline=False)
+    return fig
+
+
+def soft_bars(fig: go.Figure) -> go.Figure:
+    """Colour the traces of a bar or histogram figure in order with FILLS and EDGES."""
+    for i, trace in enumerate(fig.data):
+        trace.marker.color = FILLS[i % len(FILLS)]
+        trace.marker.line = {"color": EDGES[i % len(EDGES)], "width": 1.2}
     return fig
 
 
