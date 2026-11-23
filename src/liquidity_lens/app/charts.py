@@ -17,6 +17,9 @@ BID_LINE = {"color": BID_COLOR, "dash": "solid"}
 ASK_LINE = {"color": ASK_COLOR, "dash": "dash"}
 FILLS = (tokens.AQUA, tokens.ALERT_BG, tokens.WATCH_BG)               # bars and areas: the pastel colours of the palette ...
 EDGES = (tokens.TEAL, tokens.ALERT_FG, tokens.WATCH_FG)               # ... each with an edge in its strong colour, so they stay visible on white
+# markers of the alert minutes on the symbol charts: one colour per level (WATCH pale yellow with a dark yellow edge, ALERT the alert colour)
+WATCH_MARKER = {"symbol": "diamond", "size": 11, "color": tokens.WATCH_BG, "line": {"color": tokens.WATCH_FG, "width": 2}}
+ALERT_MARKER = {"symbol": "circle", "size": 12, "color": tokens.ALERT_FG, "line": {"color": tokens.INK, "width": 1.5}}
 MARGIN = {"l": 8, "r": 24, "t": 60, "b": 8}
 FONT_FAMILY = "Plus Jakarta Sans, system-ui, -apple-system, Segoe UI, sans-serif"
 FONT_SIZE, TITLE_SIZE = 14, 18

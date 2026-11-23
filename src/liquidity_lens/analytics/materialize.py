@@ -7,7 +7,7 @@ from typing import Callable, Sequence
 
 from liquidity_lens import config
 from liquidity_lens.analytics import calibration as cal
-from liquidity_lens.analytics.alerts import METRICS, detect_alerts, score_bars
+from liquidity_lens.analytics.alerts import METRICS, AlertRules, CumValue, detect_alerts, finalize_alerts, score_bars
 from liquidity_lens.analytics.bars import MinuteBar, to_minute_bars
 from liquidity_lens.analytics.sessions import BoardFlagTimeline, fallback_phase, stale_break_phase
 from liquidity_lens.data.normalize import MarketRef, TradeTick
@@ -78,6 +78,10 @@ def materialize_metrics(
     spread_sigma_floor_rel: float = config.SPREAD_SIGMA_FLOOR_REL,
     calibration_dates: Sequence[str] | None = None,
     volume_min_nonzero: int = config.VOLUME_MIN_NONZERO_BARS,
+    zscore_method: str | None = None,
+    volume_sigma_floor_rel: float | None = None,
+    volume_sigma_floor_abs: float | None = None,
+    alert_rules: AlertRules | None = None,
 ) -> tuple[int, int]:
     """Rebuild metrics_1m and alerts for one trading day from the raw tables.
 
@@ -90,7 +94,15 @@ def materialize_metrics(
     calibration days. metrics_1m and the final alerts are then written together in ONE transaction, and the alerts are checked against the
     stored z-scores inside that transaction (`cal.AlertMismatch` rolls the whole day back). Without `calibration_dates`, or when no
     calibration day has z-scores, the fixed `watch` / `alert` thresholds are used, as before.
+
+    The z-score is `zscore_method` (None = config.ZSCORE_METHOD, "robust"; "standard" is the earlier rule; the config values are read at call time) with a floor on the divisor for spread_bps (relative, 10% of the
+    centre) and for volume (relative and absolute). `alert_rules` (default: AlertRules.from_config()) applies the persistence rule (an ALERT needs the
+    ALERT threshold in consecutive minutes) and the liquidity rule (no alert while the session's cumulative traded value of the symbol is too small).
     """
+    rules = alert_rules if alert_rules is not None else AlertRules.from_config()
+    zscore_method = zscore_method or config.ZSCORE_METHOD
+    volume_sigma_floor_rel = config.VOLUME_SIGMA_FLOOR_REL if volume_sigma_floor_rel is None else volume_sigma_floor_rel
+    volume_sigma_floor_abs = config.VOLUME_SIGMA_FLOOR_ABS if volume_sigma_floor_abs is None else volume_sigma_floor_abs
     ensure_metrics_columns(conn)
     day = trading_date.isoformat()
     sym_clause, sym_args = "", ()
@@ -125,8 +137,8 @@ def materialize_metrics(
     bars: list[MinuteBar] = to_minute_bars(
         books, trades, refs=refs, tick_for=tick_for, symbol_board=mapping or None, ticks_for=ticks_for
     )
-    scores = score_bars(bars, window=window, min_periods=min_periods, sigma_floor_rel={"spread_bps": spread_sigma_floor_rel},
-                        volume_min_nonzero=volume_min_nonzero)   # volume z only when the window has enough traded bars; obi3/spread unchanged
+    scores = score_bars(bars, window=window, min_periods=min_periods, sigma_floor_rel={"spread_bps": spread_sigma_floor_rel, "volume": volume_sigma_floor_rel},
+                        volume_min_nonzero=volume_min_nonzero, method=zscore_method, sigma_floor_abs={"volume": volume_sigma_floor_abs})   # volume z only when the window has enough traded bars; obi3/spread unchanged
 
     thresholds = None
     if calibration_dates is not None:
@@ -141,7 +153,7 @@ def materialize_metrics(
         thresholds = found if found.by_metric else None
 
     seen: dict[tuple, deque] = defaultdict(lambda: deque(maxlen=window))
-    metric_rows, alert_rows = [], []
+    metric_rows, candidates = [], []
     for bar, z in zip(bars, scores):
         group = (bar.symbol, bar.minute.date(), "AM" if bar.minute.hour < 12 else "PM")
         hist = seen[group]
@@ -161,15 +173,16 @@ def materialize_metrics(
         })
         values = {m: getattr(bar, m) for m in METRICS}
         if thresholds is not None:   # only metrics that have a calibrated threshold can raise an alert
-            found_alerts = detect_alerts(bar.symbol, bar.minute, values, {m: z[m] for m in METRICS if m in thresholds.by_metric},
-                                         thresholds.watch, thresholds.alert)
+            candidates += detect_alerts(bar.symbol, bar.minute, values, {m: z[m] for m in METRICS if m in thresholds.by_metric},
+                                        thresholds.watch, thresholds.alert)
         else:
-            found_alerts = detect_alerts(bar.symbol, bar.minute, values, z, watch, alert)
-        for a in found_alerts:
-            alert_rows.append({
-                "symbol": a.symbol, "minute": _iso(a.minute), "metric": a.metric,
-                "value": a.value, "z": a.z, "severity": a.severity, "message": a.message,
-            })
+            candidates += detect_alerts(bar.symbol, bar.minute, values, z, watch, alert)
+
+    cum = CumValue()
+    for t in trades:
+        cum.add(t.symbol, t.ts.strftime("%Y-%m-%dT%H:%M"), float(t.price * t.qty))
+    alert_rows = [{"symbol": a.symbol, "minute": _iso(a.minute), "metric": a.metric, "value": a.value, "z": a.z, "severity": a.severity, "message": a.message}
+                  for a in finalize_alerts(candidates, rules, cum)]
 
     def insert(table: str, rows: list[dict]) -> None:
         if rows:
@@ -184,7 +197,7 @@ def materialize_metrics(
         insert("metrics_1m", metric_rows)
         insert("alerts", alert_rows)
         if thresholds is not None:   # still inside the transaction: a mismatch rolls back metrics_1m and alerts together
-            check = cal.verify_alerts(conn, trading_date, thresholds, symbols)
+            check = cal.verify_alerts(conn, trading_date, thresholds, symbols, rules)
             if not check.ok:
                 raise cal.AlertMismatch(check)
     return len(metric_rows), len(alert_rows)

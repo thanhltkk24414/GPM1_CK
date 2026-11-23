@@ -17,7 +17,7 @@ from datetime import date, datetime
 from typing import Iterable, Sequence
 
 from liquidity_lens import config
-from liquidity_lens.analytics.alerts import METRICS, calibrate_threshold, detect_alerts
+from liquidity_lens.analytics.alerts import METRICS, AlertRules, CumValue, calibrate_threshold, detect_alerts, finalize_alerts
 from liquidity_lens.finance.zscore import rolling_zscore
 
 _Z_COLUMN = {"obi3": "z_obi3", "spread_bps": "z_spread_bps", "volume": "z_volume"}
@@ -90,14 +90,23 @@ def calibrate_thresholds(
                       provisional=len(used) < config.THRESHOLD_FINAL_MIN_SESSIONS)
 
 
-def rebuild_alerts(
-    conn: sqlite3.Connection, trading_date: date, thresholds: Thresholds, symbols: Sequence[str] | None = None
-) -> int:
-    """Rewrite the alerts of one day (and of `symbols`, if given) from the z-scores stored in metrics_1m, with the
-    per-metric thresholds. One transaction; idempotent; other days are untouched. Returns the number of alerts.
-    Raises ValueError, leaving the existing alerts as they are, when there are no thresholds at all."""
-    if not thresholds.by_metric:
-        raise ValueError("no thresholds: no calibration session has z-scores, existing alerts are left unchanged")
+def _cum_values(conn: sqlite3.Connection, day: str, symbols: Sequence[str] | None) -> CumValue:
+    """Cumulative traded value by minute of the day from trade_tick (every tick, ATO and ATC included)."""
+    cum = CumValue()
+    sym_clause, sym_args = "", ()
+    if symbols:
+        sym_clause = f" AND symbol IN ({','.join('?' * len(symbols))})"
+        sym_args = tuple(symbols)
+    for symbol, minute, value in conn.execute(
+            f"SELECT symbol, substr(ts, 1, 16), SUM(price * qty) FROM trade_tick WHERE ts >= ? AND ts < ?{sym_clause} GROUP BY symbol, substr(ts, 1, 16)",
+            (day, day + "T99", *sym_args)):
+        cum.add(symbol, minute, float(value))
+    return cum
+
+
+def _expected_alerts(conn: sqlite3.Connection, trading_date: date, thresholds: Thresholds, symbols: Sequence[str] | None,
+                     rules: AlertRules) -> list:
+    """The alerts of a day implied by the z-scores stored in metrics_1m, the thresholds and the rules (persistence, liquidity)."""
     day = trading_date.isoformat()
     sym_clause, sym_args = "", ()
     if symbols:
@@ -107,14 +116,31 @@ def rebuild_alerts(
         "SELECT symbol, minute, obi3, spread_bps, volume, z_obi3, z_spread_bps, z_volume FROM metrics_1m "
         f"WHERE minute LIKE ?{sym_clause} ORDER BY minute, symbol", (day + "%", *sym_args),
     ).fetchall()
-    out = []
+    found = []
     for r in rows:
         values = {"obi3": r["obi3"], "spread_bps": r["spread_bps"], "volume": r["volume"]}
         z = {m: r[_Z_COLUMN[m]] for m in METRICS if m in thresholds.by_metric}
         minute = datetime.fromisoformat(r["minute"])
-        for a in detect_alerts(r["symbol"], minute, values, z, thresholds.watch, thresholds.alert):
-            out.append({"symbol": a.symbol, "minute": r["minute"], "metric": a.metric, "value": a.value, "z": a.z,
-                        "severity": a.severity, "message": a.message})
+        found += detect_alerts(r["symbol"], minute, values, z, thresholds.watch, thresholds.alert)
+    return finalize_alerts(found, rules, _cum_values(conn, day, symbols) if rules.min_cum_value_vnd > 0 else None)
+
+
+def rebuild_alerts(
+    conn: sqlite3.Connection, trading_date: date, thresholds: Thresholds, symbols: Sequence[str] | None = None,
+    rules: AlertRules | None = None,
+) -> int:
+    """Rewrite the alerts of one day (and of `symbols`, if given) from the z-scores stored in metrics_1m, with the per-metric thresholds and the alert
+    `rules` (default: none, every threshold crossing is an alert). One transaction; idempotent; other days are untouched. Returns the number of alerts.
+    Raises ValueError, leaving the existing alerts as they are, when there are no thresholds at all."""
+    if not thresholds.by_metric:
+        raise ValueError("no thresholds: no calibration session has z-scores, existing alerts are left unchanged")
+    day = trading_date.isoformat()
+    sym_clause, sym_args = "", ()
+    if symbols:
+        sym_clause = f" AND symbol IN ({','.join('?' * len(symbols))})"
+        sym_args = tuple(symbols)
+    out = [{"symbol": a.symbol, "minute": a.minute.isoformat(), "metric": a.metric, "value": a.value, "z": a.z, "severity": a.severity, "message": a.message}
+           for a in _expected_alerts(conn, trading_date, thresholds, symbols, rules or AlertRules())]
     with conn:
         conn.execute(f"DELETE FROM alerts WHERE minute LIKE ?{sym_clause}", (day + "%", *sym_args))
         if out:
@@ -364,9 +390,10 @@ class AlertMismatch(Exception):
         self.check = check
 
 
-def verify_alerts(conn: sqlite3.Connection, trading_date: date, thresholds: Thresholds, symbols: Sequence[str] | None = None) -> AlertCheck:
-    """Compare the alerts of a day with the count implied by the z-scores stored in metrics_1m and `thresholds`: for every metric,
-    WATCH = |z| in [watch, alert) and ALERT = |z| >= alert; a metric without a threshold must have no alerts. Read-only."""
+def verify_alerts(conn: sqlite3.Connection, trading_date: date, thresholds: Thresholds, symbols: Sequence[str] | None = None,
+                  rules: AlertRules | None = None) -> AlertCheck:
+    """Compare the alerts of a day with the count implied by the z-scores stored in metrics_1m, `thresholds` and the alert `rules` (default: none):
+    for every metric, the number of WATCH and of ALERT; a metric without a threshold must have no alerts. Read-only."""
     day = trading_date.isoformat()
     sym_clause, sym_args = "", ()
     if symbols:
@@ -374,15 +401,14 @@ def verify_alerts(conn: sqlite3.Connection, trading_date: date, thresholds: Thre
         sym_args = tuple(symbols)
     actual = {(r[0], r[1]): r[2] for r in conn.execute(
         f"SELECT metric, severity, COUNT(*) FROM alerts WHERE minute LIKE ?{sym_clause} GROUP BY metric, severity", (day + "%", *sym_args))}
+    implied: dict[tuple[str, str], int] = {}
+    for a in _expected_alerts(conn, trading_date, thresholds, symbols, rules or AlertRules()):
+        implied[(a.metric, a.severity)] = implied.get((a.metric, a.severity), 0) + 1
     mismatches = []
     for m in METRICS:
-        t = thresholds.by_metric.get(m)
-        zs = [abs(r[0]) for r in conn.execute(
-            f"SELECT {_Z_COLUMN[m]} FROM metrics_1m WHERE minute LIKE ? AND {_Z_COLUMN[m]} IS NOT NULL{sym_clause}", (day + "%", *sym_args))]
-        expected = {"WATCH": sum(1 for z in zs if t and t.watch <= z < t.alert), "ALERT": sum(1 for z in zs if t and z >= t.alert)}
         for sev in ("WATCH", "ALERT"):
-            if expected[sev] != actual.get((m, sev), 0):
-                mismatches.append({"metric": m, "severity": sev, "expected": expected[sev], "actual": actual.get((m, sev), 0)})
+            if implied.get((m, sev), 0) != actual.get((m, sev), 0):
+                mismatches.append({"metric": m, "severity": sev, "expected": implied.get((m, sev), 0), "actual": actual.get((m, sev), 0)})
     if not mismatches:
         return AlertCheck(True, [], f"khớp: bảng alerts ngày {day} đúng số đếm theo ngưỡng hiện hành")
     detail = "; ".join(f"{x['metric']} {x['severity']}: mong đợi {x['expected']}, thực tế {x['actual']}" for x in mismatches)

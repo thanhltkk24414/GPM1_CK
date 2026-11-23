@@ -107,3 +107,23 @@ KNOWN_DATA_LOSS = {"2026-11-20": "mất dữ liệu 13:00–14:18"}
 # Ranking by slippage (app/view_logic.py): a symbol whose share of minute bars WITH a slippage number (three levels deep enough for the amount) is
 # under this percentage is ranked last and shows "không đủ độ sâu", so a thin book cannot look good from the few minutes in which it happened to be deep.
 SLIPPAGE_MIN_DEPTH_SHARE_PCT = 50.0
+
+
+# ---------------------------------------------------------------------------------------------------- z-score method and alert rules (Task 3)
+# Method of the rolling z-score of materialize: "robust" = (x - median) / (1.4826 x MAD) over the same 30-bar window and 15-observation minimum;
+# "standard" = (x - mean) / std, the earlier rule, kept as an option. See docs/design.md section 2.
+ZSCORE_METHOD = "robust"
+
+# Floor of the divisor for volume, like SPREAD_SIGMA_FLOOR_REL for spread: sigma_eff = max(sigma, VOLUME_SIGMA_FLOOR_REL x |median|, VOLUME_SIGMA_FLOOR_ABS).
+# A thin symbol trades a few hundred shares a minute with almost no spread around that, so a sigma of a few shares makes any trade look enormous.
+# The relative floor scales with the symbol; the absolute floor (shares) is the size under which a change is within the lot granularity (100 shares)
+# and the noise of a thin symbol: 1,000 shares = 10 lots. [Giả định] 1,000, chosen from the sensitivity table of docs/design.md section 2.2.
+VOLUME_SIGMA_FLOOR_REL = 0.10
+VOLUME_SIGMA_FLOOR_ABS = 1000.0
+
+# An ALERT needs |z| at or above the ALERT threshold in this many consecutive minutes of the same symbol and metric; a single minute is only a WATCH.
+ALERT_MIN_CONSECUTIVE_MINUTES = 2
+
+# No alert at all (neither WATCH nor ALERT) while the cumulative traded value of the symbol in the session, up to the end of the alert minute, is under
+# this many VND (ATO and ATC included, like the "GTGD" of the dashboard): below it a z-score of a thin symbol says little.
+ALERT_MIN_CUM_TRADE_VALUE_VND = 500_000_000

@@ -109,7 +109,7 @@ def page_methods(path: str, status_caption: str | None = None) -> None:
 
 
 # ------------------------------------------------------------------------------------------ symbol detail (page 2 and the dialog)
-def _series_figure(series: pd.DataFrame, symbol: str) -> go.Figure:
+def _series_figure(series: pd.DataFrame, symbol: str, alerts: pd.DataFrame | None = None) -> go.Figure:
     series = v.fill_gaps(series)                  # minutes without a bar break the lines instead of being bridged
     fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.07,
                         subplot_titles=("Chênh lệch giá mua-bán (spread, bps)", "Mất cân bằng sổ lệnh (OBI3, từ -1 đến 1)", "Khối lượng khớp trong phút"))
@@ -122,8 +122,28 @@ def _series_figure(series: pd.DataFrame, symbol: str) -> go.Figure:
                          marker={"color": charts.FILLS[0], "line": {"color": charts.EDGES[0], "width": 1}}), row=3, col=1)
     fig.update_yaxes(range=[-1, 1], row=2, col=1)
     fig.update_xaxes(rangebreaks=[{"bounds": [11.5, 13], "pattern": "hour"}])          # no empty space for the lunch break
-    fig.update_layout(showlegend=False)
+    marked = _add_alert_markers(fig, series, alerts)
+    fig.update_layout(showlegend=marked)
     return charts.style_fig(fig, f"{symbol}: diễn biến theo phút", height=600)
+
+
+def _add_alert_markers(fig: go.Figure, series: pd.DataFrame, alerts: pd.DataFrame | None) -> bool:
+    """Mark the WATCH (diamond, pale yellow) and ALERT (dot, alert colour) minutes of the symbol on the chart of the metric that raised them: spread in
+    the first row, OBI3 in the second, volume in the third. The mark sits on the value of the series at that minute. Returns whether any mark was added."""
+    if alerts is None or alerts.empty:
+        return False
+    added = False
+    levels = (("WATCH", "Theo dõi", charts.WATCH_MARKER), ("ALERT", "Cảnh báo mạnh", charts.ALERT_MARKER))
+    for row, metric in enumerate(("spread_bps", "obi3", "volume"), start=1):
+        for severity, name, marker in levels:
+            hit = alerts.loc[(alerts["metric"] == metric) & (alerts["severity"] == severity), ["minute"]]
+            at = series.merge(hit, on="minute")[["minute", metric]].dropna()
+            if at.empty:
+                continue
+            fig.add_trace(go.Scatter(x=at["minute"], y=at[metric], mode="markers", name=name, marker=marker, legendgroup=severity,
+                                     showlegend=not any(t.legendgroup == severity for t in fig.data)), row=row, col=1)
+            added = True
+    return added
 
 
 def _book_figure(book: pd.DataFrame) -> go.Figure:
@@ -149,9 +169,9 @@ def _symbol_detail(path: str, day: date, symbol: str, key: str) -> None:
     c2.metric("Spread trung vị (bps)", f"{series['spread_bps'].median():.1f}" if series["spread_bps"].notna().any() else "n/a")
     c3.metric("Mất cân bằng sổ lệnh (TB)", f"{series['obi3'].mean():+.2f}" if series["obi3"].notna().any() else "n/a")
     c4.metric("Tổng khối lượng", f"{int(series['volume'].fillna(0).sum()):,}".replace(",", "."))
-    st.plotly_chart(_series_figure(series, symbol), width="stretch", key=f"series_{key}")
+    st.plotly_chart(_series_figure(series, symbol, _alerts(path, day, None, symbol)), width="stretch", key=f"series_{key}")
     st.caption("OBI3 và z-score là chỉ báo mô tả, không dự báo giá. Khoảng trống trên biểu đồ là phút không có snapshot "
-               "mới (sổ không đổi) hoặc ngoài phiên khớp liên tục.")
+               "mới (sổ không đổi) hoặc ngoài phiên khớp liên tục. Hình thoi vàng là phút \"Theo dõi\", chấm đỏ là phút \"Cảnh báo mạnh\", đặt trên biểu đồ của chỉ số đã phát cảnh báo.")
 
     st.subheader("Sổ lệnh 3 mức giá tại một thời điểm")
     first, last = series["minute"].iloc[0], series["minute"].iloc[-1]
