@@ -16,7 +16,8 @@ def db_stamp(path: str | Path) -> tuple:
     for p in (str(path), str(path) + "-wal"):
         try:
             st = os.stat(p)
-            out.append((st.st_mtime_ns, st.st_size))
+            # an EMPTY -wal file (what opening a WAL database leaves behind) counts as no file: opening the database to read it must not change the stamp
+            out.append(None if p.endswith("-wal") and st.st_size == 0 else (st.st_mtime_ns, st.st_size))
         except OSError:
             out.append(None)
     return tuple(out)

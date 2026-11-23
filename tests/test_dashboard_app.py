@@ -31,6 +31,8 @@ def _app(db_path: str) -> AppTest:
     config.DB_PATH = Path(db_path)                  # restored by monkeypatch at teardown
     at = AppTest.from_file(SCRIPT, default_timeout=60)
     at.run()
+    if at.session_state["charts_deferred_once"] if "charts_deferred_once" in at.session_state else False:
+        at.run()                                  # the charts of the ranking page come one second after the first paint (a timer fragment): this run stands for it
     assert at.sidebar.text_input[0].value == str(Path(db_path))
     return at
 
@@ -82,7 +84,7 @@ def test_deep_link_opens_the_symbol_dialog(sample_path):
     at.query_params["ma"] = "hhh"                                # lower case is accepted and normalised
     at.run()
     assert not at.exception
-    assert len(at.get("plotly_chart")) >= 4                      # 2 on the ranking page + the dialog's series and book
+    assert {c.key for c in at.get("plotly_chart")} >= {"series_dialog", "book_dialog"}      # the dialog's series and book; the 2 ranking charts come one second later (timer)
     assert at.session_state["_deep_link_opened"] == ("2026-11-18", "HHH")
 
 
@@ -91,6 +93,7 @@ def test_unknown_symbol_in_the_address_is_ignored(sample_path):
     at = AppTest.from_file(SCRIPT, default_timeout=60)
     at.query_params["ma"] = "ZZZ"
     at.run()
+    at.run()                                                     # see above: the charts of the second run
     assert not at.exception and len(at.get("plotly_chart")) == 2 and "_deep_link_opened" not in at.session_state      # the two ranking charts (sparklines are images now)
 
 

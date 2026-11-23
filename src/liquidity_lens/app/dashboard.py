@@ -18,7 +18,8 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 from liquidity_lens import config
-from liquidity_lens.app import charts, dbcache, html_ui
+from liquidity_lens.app import charts, html_ui
+from liquidity_lens.app import data_access as da
 from liquidity_lens.app import queries as q
 from liquidity_lens.app import view_logic as v
 
@@ -29,19 +30,9 @@ REPLAY_STEPS = {"1 phút / giây": 1, "3 phút / giây": 3, "10 phút / giây": 
 
 
 # ------------------------------------------------------------------------------------------ data access
-@st.cache_data(show_spinner=False, max_entries=64)
-def _cached(path: str, stamp: tuple, name: str, args: tuple, kwargs: tuple):
-    """Run one read-only query function on a fresh read-only connection. The key holds the stamp of the database file and of its WAL
-    (dbcache.db_stamp): the result stays cached until the database changes, then it is asked again."""
-    conn = q.connect_ro(path)
-    try:
-        return getattr(q, name)(conn, *args, **dict(kwargs))
-    finally:
-        conn.close()
-
-
 def _call(path: str, name: str, args: tuple = (), kwargs: tuple = ()):
-    return _cached(path, dbcache.db_stamp(path), name, args, kwargs)
+    """A read-only query of app/queries.py through the process-level cache (app/data_access.py): the stamp of the database file and of its WAL is part of the key."""
+    return da.call(path, name, args, kwargs)
 
 
 def _ranking_all(path: str, day: date, window: tuple[str, str] | None = None) -> pd.DataFrame:
@@ -219,6 +210,30 @@ def symbol_dialog(path: str, day: date, symbol: str) -> None:
     _symbol_detail(path, day, symbol, key="dialog")
 
 
+# ------------------------------------------------------------------------------------------ charts of the ranking page
+@st.fragment(run_every="1s")
+def _charts_timer() -> None:
+    """The first call (inside the page run) only arms the timer; the tick one second later runs the whole page again, now with the charts (the cache is warm,
+    so the second run is short)."""
+    if st.session_state.get("charts_timer_armed"):
+        st.rerun()
+    st.session_state["charts_timer_armed"] = True
+
+
+def _draw_charts(ordered: pd.DataFrame, shown: pd.DataFrame, sort_label: str) -> None:
+    st.plotly_chart(charts.top_figure(ordered, sort_label, TOP_N), width="stretch")        # the first 20 rows of the same table: same filters, same order
+
+    scatter = shown.assign(depth_total=shown["depth_vnd3_median"] / 1e9)
+    scatter = scatter[(scatter["depth_total"] > 0) & scatter["spread_bps_median"].notna()]
+    if not scatter.empty:
+        fig2 = px.scatter(scatter, x="spread_bps_median", y="depth_total", size="volume_total", color="board", hover_name="symbol",
+                          log_x=True, log_y=True, size_max=30, color_discrete_sequence=charts.COLORWAY,
+                          labels={"spread_bps_median": "Spread trung vị (bps, log)", "depth_total": "Độ sâu 3 mức giá, bid + ask (tỷ đồng, log)",
+                                  "board": "Sàn", "volume_total": "Khối lượng"})
+        fig2.update_layout(hovermode="closest")
+        st.plotly_chart(charts.style_fig(fig2, "Spread và độ sâu 3 mức giá (kích thước = khối lượng khớp liên tục)", height=420), width="stretch")
+
+
 # ------------------------------------------------------------------------------------------ page 1
 def _replay_controls(timeline: pd.DataFrame) -> tuple[bool, int]:
     """Toggle and speed of the session replay. Returns (replay on, step in minutes per second)."""
@@ -369,17 +384,12 @@ def page_ranking(path: str, day: date) -> None:
                    "(giá cuối là lần khớp cuối cùng trong ngày, gồm khớp định kỳ ATO/ATC; GTGD là tổng giá x khối lượng của mọi lần khớp, gồm ATO/ATC). "
                    f"Cột slippage mua: {v.SLIPPAGE_LABEL} Lấy ở snapshot cuối cùng của khung giờ đang chọn.")
 
-        st.plotly_chart(charts.top_figure(ordered, sort_label, TOP_N), width="stretch")        # the first 20 rows of the same table: same filters, same order
-
-        scatter = shown.assign(depth_total=shown["depth_vnd3_median"] / 1e9)
-        scatter = scatter[(scatter["depth_total"] > 0) & scatter["spread_bps_median"].notna()]
-        if not scatter.empty:
-            fig2 = px.scatter(scatter, x="spread_bps_median", y="depth_total", size="volume_total", color="board", hover_name="symbol",
-                              log_x=True, log_y=True, size_max=30, color_discrete_sequence=charts.COLORWAY,
-                              labels={"spread_bps_median": "Spread trung vị (bps, log)", "depth_total": "Độ sâu 3 mức giá, bid + ask (tỷ đồng, log)",
-                                      "board": "Sàn", "volume_total": "Khối lượng"})
-            fig2.update_layout(hovermode="closest")
-            st.plotly_chart(charts.style_fig(fig2, "Spread và độ sâu 3 mức giá (kích thước = khối lượng khớp liên tục)", height=420), width="stretch")
+        if st.session_state.get("charts_deferred_once"):
+            _draw_charts(ordered, shown, sort_label)
+        else:                                    # first view of the session: the table and the cards are on the screen first, the charts follow a second later
+            st.session_state["charts_deferred_once"] = True
+            st.caption("Đang vẽ biểu đồ…")
+            _charts_timer()
 
         with st.expander("Bảng đầy đủ: chọn một dòng để mở chi tiết mã"):
             depth_max = v.scale_max(pd.concat([shown["depth_bid3_median"], shown["depth_ask3_median"]]))
@@ -495,7 +505,7 @@ def main() -> None:
     with nav_slot:
         page = st.radio("Trang", PAGES, key="page", label_visibility="collapsed")
         if st.button("Làm mới dữ liệu"):
-            st.cache_data.clear()
+            da.clear()
             st.rerun()
 
     try:

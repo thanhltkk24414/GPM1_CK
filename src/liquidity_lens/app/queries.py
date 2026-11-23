@@ -364,7 +364,63 @@ def alert_episodes(
     metric: str | None = None,
     gap_minutes: int = 5,
 ) -> pd.DataFrame:
-    """Alerts merged into episodes: alerts of the same symbol and metric at most `gap_minutes` apart are one episode
+    """Alerts merged into episodes, grouped IN SQL with window functions: alerts of the same symbol and metric at most `gap_minutes` apart are one episode
+    (same rule as analytics.calibration.count_episodes). The alerts table is not changed. `alert_episodes_pandas` is the reference that the tests compare with.
+
+    Columns: symbol, board, metric, start, end, n_alerts, duration_minutes (end - start + 1: a one-minute episode lasts 1 minute), peak_z (signed z of the
+    alert with the largest |z|; the earliest one on a tie), peak_severity (ALERT if any alert of the episode is ALERT, else WATCH).
+    Order: start, symbol, metric. A volume episode means volume rose unusually (volume z-scores are never very negative).
+    """
+    where, params = [], []
+    if day is not None:
+        where.append("minute LIKE ?")
+        params.append(_day_prefix(day))
+    if symbol is not None:
+        where.append("symbol = ?")
+        params.append(symbol)
+    if metric is not None:
+        where.append("metric = ?")
+        params.append(metric)
+    sql = f"""
+    WITH a AS (SELECT symbol, metric, minute, z, severity, CAST(strftime('%s', substr(minute, 1, 19)) AS INTEGER) AS t
+               FROM alerts{(' WHERE ' + ' AND '.join(where)) if where else ''}),
+    f AS (SELECT *, CASE WHEN LAG(t) OVER w IS NULL OR t - LAG(t) OVER w > ? THEN 1 ELSE 0 END AS new_ep
+          FROM a WINDOW w AS (PARTITION BY symbol, metric ORDER BY t)),
+    e AS (SELECT *, SUM(new_ep) OVER (PARTITION BY symbol, metric ORDER BY t ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ep FROM f),
+    r AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY symbol, metric, ep ORDER BY ABS(z) DESC, t) AS rn FROM e)
+    SELECT symbol, metric, MIN(minute) AS start, MAX(minute) AS stop, COUNT(*) AS n_alerts, MAX(CASE WHEN severity = 'ALERT' THEN 1 ELSE 0 END) AS has_alert,
+           MAX(CASE WHEN rn = 1 THEN z END) AS peak_z
+    FROM r GROUP BY symbol, metric, ep"""
+    rows = _rows(conn, sql, (*params, gap_minutes * 60))
+    if not rows:
+        return _empty(_SPEC_EPISODES)
+    mapping = _board_map(conn)
+    df = pd.DataFrame([tuple(r) for r in rows], columns=["symbol", "metric", "start", "end", "n_alerts", "has_alert", "peak_z"])
+    df["start"], df["end"] = _ts_series(df["start"].tolist()), _ts_series(df["end"].tolist())
+    df["board"] = [_board_of(mapping, s) for s in df["symbol"]]
+    if board is not None:
+        df = df[df["board"] == board]
+        if df.empty:
+            return _empty(_SPEC_EPISODES)
+    df["duration_minutes"] = ((df["end"] - df["start"]).dt.total_seconds() // 60).astype(int) + 1
+    df["peak_severity"] = ["ALERT" if x else "WATCH" for x in df["has_alert"]]
+    df["peak_z"] = df["peak_z"].astype(float)
+    out = df.sort_values(["start", "symbol", "metric"]).reset_index(drop=True)
+    return _from_df(out, _SPEC_EPISODES)
+
+
+EPISODE_COLUMNS = list(_SPEC_EPISODES)
+
+
+def alert_episodes_pandas(
+    conn: sqlite3.Connection,
+    day: date | None = None,
+    board: str | None = None,
+    symbol: str | None = None,
+    metric: str | None = None,
+    gap_minutes: int = 5,
+) -> pd.DataFrame:
+    """REFERENCE implementation (pandas) of `alert_episodes`, kept so that a test proves the SQL version gives the same frame. Alerts merged into episodes: alerts of the same symbol and metric at most `gap_minutes` apart are one episode
     (same rule as analytics.calibration.count_episodes). The alerts table is not changed.
 
     Columns: symbol, board, metric, start, end, n_alerts, duration_minutes (end - start + 1: a one-minute episode lasts 1 minute), peak_z (signed z of the
