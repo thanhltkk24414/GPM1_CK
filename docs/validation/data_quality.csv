@@ -1,5 +1,5 @@
-﻿Ngày,Snapshot,EMPTY_BID (thiếu phía mua),EMPTY_ASK (thiếu phía bán),CROSSED (sổ chéo),BID_ORDER,ASK_ORDER,OUT_OF_BAND,OFF_TICK,BAD_QTY,Khung quote lặp không lưu,Snapshot trùng (mã + thời điểm),Bản ghi trade trùng hệt,Trade có giá hoặc KL <= 0
-2026-11-18,656562,4444,3474,0,0,0,0,0,0,196864,103931,0,0
-2026-11-19,615499,7108,2888,0,0,0,0,0,0,194986,93759,0,0
-2026-11-20,447620,5903,2658,0,0,0,0,0,0,147871,69744,0,0
-2026-11-23,548139,4657,3392,0,0,0,0,0,0,189264,80786,0,0
+﻿Ngày,Snapshot,EMPTY_BID (thiếu phía mua),EMPTY_ASK (thiếu phía bán),CROSSED (sổ chéo),BID_ORDER,ASK_ORDER,OUT_OF_BAND,OFF_TICK,BAD_QTY,Khung quote lặp không lưu,"Cặp (mã, thời điểm) có nhiều snapshot (bình thường: timestamp theo giây)","Snapshot dư, trùng hệt mọi mức giá",Bản ghi trade trùng hệt,Trade có giá hoặc KL <= 0
+2026-11-18,656562,4444,3474,0,0,0,0,0,0,196864,103931,8834,0,0
+2026-11-19,615499,7108,2888,0,0,0,0,0,0,194986,93759,7806,0,0
+2026-11-20,447620,5903,2658,0,0,0,0,0,0,147871,69744,6776,0,0
+2026-11-23,548139,4657,3392,0,0,0,0,0,0,189264,80786,6930,0,0

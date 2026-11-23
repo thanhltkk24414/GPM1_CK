@@ -181,6 +181,7 @@ VI = {
     "same_timestamp_groups": "Cặp (mã, thời điểm) có nhiều snapshot (bình thường: timestamp theo giây)", "identical_snapshots": "Snapshot dư, trùng hệt mọi mức giá", "duplicate_trades": "Bản ghi trade trùng hệt", "bad_trades": "Trade có giá hoặc KL <= 0",
     "ws_qty": "KL websocket (cp)", "total_match": "totalMatch (cp)", "diff": "Chênh lệch (cp)", "rel_diff_pct": "Chênh lệch (%)", "match": "Khớp đúng",
     "stored_differs": "Giá trị lưu khác tính lại", "not_integer": "Không nguyên", "bars_without_snapshot_found": "Thanh không tìm thấy snapshot",
+    "n": "Số thanh", "non_integer_pct": "Không nguyên (%)", "below_1_pct": "Dưới 1 bước (%)", "eq1_pct": "1 bước (%)", "eq2_pct": "2 bước (%)", "eq3_pct": "3 bước (%)", "ge4_pct": "Từ 4 bước (%)",
     "module": "Module", "function": "Hàm", "test_files": "Số file test nhắc tới", "tested": "Có test", "file": "File test", "tests": "Số test",
 }
 

@@ -1,9 +1,9 @@
 # Kiểm chứng dữ liệu (Liquidity Lens)
 
-Tạo lúc 2026-11-23T23:42:04+07:00 từ `D:\GPM1_CK\data\liquidity_lens.db`; các ngày: 2026-11-18, 2026-11-19, 2026-11-20, 2026-11-23. Mọi bảng chỉ đọc từ cơ sở dữ liệu thu được; dữ liệu mẫu trong `tests/fixtures/` không được dùng ở đây.
+Tạo lúc 2026-11-23T23:47:48+07:00 từ `D:\GPM1_CK\data\liquidity_lens.db`; các ngày: 2026-11-18, 2026-11-19, 2026-11-20, 2026-11-23. Mọi bảng chỉ đọc từ cơ sở dữ liệu thu được; dữ liệu mẫu trong `tests/fixtures/` không được dùng ở đây.
 
 ## 1. Độ phủ theo phút
-Độ phủ = số thanh phút có snapshot dùng được / số phút khớp liên tục của sàn (HOSE 225, HNX 240, UPCOM 270 phút); chỉ tính mã có ít nhất một thanh. Ngày có dữ liệu bị mất (cột Ghi chú) không phải lỗi của mã.
+Độ phủ = số thanh phút có snapshot dùng được / số phút khớp liên tục của sàn (HOSE 225, HNX 240, UPCOM 270 phút); chỉ tính mã có ít nhất một thanh. **Độ phủ thấp ở phần lớn mã không phải mất dữ liệu:** thanh phút chỉ có khi sổ lệnh đổi trong phút (không điền tiếp), nên mã ít giao dịch có ít thanh; độ phủ đo mức hoạt động của sổ lệnh. Dữ liệu bị mất được ghi ở cột Ghi chú và bảng khoảng đứt kết nối.
 
 | Ngày | Sàn | Số mã có thanh | Số mã trong symbol_board | Độ phủ trung bình (%) | Độ phủ trung vị (%) | Số mã độ phủ dưới 50% | Ghi chú |
 |---|---|---|---|---|---|---|---|
@@ -34,12 +34,12 @@ Tạo lúc 2026-11-23T23:42:04+07:00 từ `D:\GPM1_CK\data\liquidity_lens.db`; c
 
 ## 2. Chất lượng dữ liệu
 
-| Ngày | Snapshot | EMPTY_BID (thiếu phía mua) | EMPTY_ASK (thiếu phía bán) | CROSSED (sổ chéo) | BID_ORDER | ASK_ORDER | OUT_OF_BAND | OFF_TICK | BAD_QTY | Khung quote lặp không lưu | Snapshot trùng (mã + thời điểm) | Bản ghi trade trùng hệt | Trade có giá hoặc KL <= 0 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 2026-11-18 | 656562 | 4444 | 3474 | 0 | 0 | 0 | 0 | 0 | 0 | 196864 | 103931 | 0 | 0 |
-| 2026-11-19 | 615499 | 7108 | 2888 | 0 | 0 | 0 | 0 | 0 | 0 | 194986 | 93759 | 0 | 0 |
-| 2026-11-20 | 447620 | 5903 | 2658 | 0 | 0 | 0 | 0 | 0 | 0 | 147871 | 69744 | 0 | 0 |
-| 2026-11-23 | 548139 | 4657 | 3392 | 0 | 0 | 0 | 0 | 0 | 0 | 189264 | 80786 | 0 | 0 |
+| Ngày | Snapshot | EMPTY_BID (thiếu phía mua) | EMPTY_ASK (thiếu phía bán) | CROSSED (sổ chéo) | BID_ORDER | ASK_ORDER | OUT_OF_BAND | OFF_TICK | BAD_QTY | Khung quote lặp không lưu | Cặp (mã, thời điểm) có nhiều snapshot (bình thường: timestamp theo giây) | Snapshot dư, trùng hệt mọi mức giá | Bản ghi trade trùng hệt | Trade có giá hoặc KL <= 0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-18 | 656562 | 4444 | 3474 | 0 | 0 | 0 | 0 | 0 | 0 | 196864 | 103931 | 8834 | 0 | 0 |
+| 2026-11-19 | 615499 | 7108 | 2888 | 0 | 0 | 0 | 0 | 0 | 0 | 194986 | 93759 | 7806 | 0 | 0 |
+| 2026-11-20 | 447620 | 5903 | 2658 | 0 | 0 | 0 | 0 | 0 | 0 | 147871 | 69744 | 6776 | 0 | 0 |
+| 2026-11-23 | 548139 | 4657 | 3392 | 0 | 0 | 0 | 0 | 0 | 0 | 189264 | 80786 | 6930 | 0 | 0 |
 
 ## 3. Đối chiếu khối lượng với securitiesSummary
 **Giới hạn:** chỉ 15 mã mỗi ngày (5 mã có giá trị khớp cao nhất mỗi sàn) được đối chiếu, nên kết quả không nói gì về các mã còn lại.
@@ -181,7 +181,7 @@ _(hiển thị 30 trên 60 dòng; đủ trong file CSV)_
 _(hiển thị 60 trên 62 dòng; đủ trong file CSV)_
 
 ## 6. Kiểm thử
-Số test thu thập được: 862; kết quả lần chạy: 862 passed, 4 warnings in 97.94s (0:01:37). Hàm tính toán công khai có test nhắc tới: 97/108.
+Số test thu thập được: 862; kết quả lần chạy: 862 passed, 4 warnings in 98.06s (0:01:38). Hàm tính toán công khai có test nhắc tới: 97/108.
 
 | File test | Số test |
 |---|---|
