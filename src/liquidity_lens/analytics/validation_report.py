@@ -71,18 +71,25 @@ def connection_gaps(conn: sqlite3.Connection) -> pd.DataFrame:
 # ------------------------------------------------------------------------------------------------ quality
 def quality_table(conn: sqlite3.Connection) -> pd.DataFrame:
     """Per day: snapshots, snapshots with an empty side (EMPTY_BID, EMPTY_ASK) or a crossed book (CROSSED) and the other quality flags (report_tables.data_quality), plus
-    duplicate snapshots (same symbol and timestamp), trade rows identical in every field, and trade rows with a price or quantity of 0 or less."""
+    - same_timestamp_groups: (symbol, timestamp) pairs that have more than one snapshot. NOT an error: the exchange timestamp has a one second resolution, so several
+      updates of the book share it with different levels;
+    - identical_snapshots: snapshots beyond the first that are identical in symbol, timestamp, every price and quantity and the number of levels (a real duplicate; the
+      minute bars take the last snapshot of the minute, so a duplicate changes no number);
+    - duplicate_trades: trade rows identical in every field; bad_trades: trade rows with a price or quantity of 0 or less."""
     days = [r[0] for r in conn.execute("SELECT DISTINCT substr(minute, 1, 10) FROM metrics_1m ORDER BY 1").fetchall()]
     t = report_tables.data_quality(conn, days)
     df = pd.DataFrame(t.as_dicts())[["day", "snapshots", "empty_bid", "empty_ask", "crossed", "bid_order", "ask_order", "out_of_band", "off_tick", "bad_qty", "dropped"]]
-    dup_snap, dup_trade, bad_trade = [], [], []
+    same_ts, identical, dup_trade, bad_trade = [], [], [], []
+    levels = "bid_p1, bid_p2, bid_p3, bid_q1, bid_q2, bid_q3, ask_p1, ask_p2, ask_p3, ask_q1, ask_q2, ask_q3, n_bids, n_asks"
     for day in df["day"]:
         lo, hi = day, day + "T99"
-        dup_snap.append(conn.execute("SELECT COUNT(*) FROM (SELECT 1 FROM book_snapshot WHERE ts >= ? AND ts < ? GROUP BY symbol, ts HAVING COUNT(*) > 1)", (lo, hi)).fetchone()[0])
+        same_ts.append(conn.execute("SELECT COUNT(*) FROM (SELECT 1 FROM book_snapshot WHERE ts >= ? AND ts < ? GROUP BY symbol, ts HAVING COUNT(*) > 1)", (lo, hi)).fetchone()[0])
+        identical.append(conn.execute(f"SELECT COALESCE(SUM(n - 1), 0) FROM (SELECT COUNT(*) AS n FROM book_snapshot WHERE ts >= ? AND ts < ? "
+                                      f"GROUP BY symbol, ts, {levels} HAVING COUNT(*) > 1)", (lo, hi)).fetchone()[0])
         dup_trade.append(conn.execute("SELECT COUNT(*) FROM (SELECT 1 FROM trade_tick WHERE ts >= ? AND ts < ? GROUP BY symbol, ts, price, qty, side, total_vol HAVING COUNT(*) > 1)",
                                       (lo, hi)).fetchone()[0])
         bad_trade.append(conn.execute("SELECT COUNT(*) FROM trade_tick WHERE ts >= ? AND ts < ? AND (price <= 0 OR qty <= 0)", (lo, hi)).fetchone()[0])
-    df["duplicate_snapshots"], df["duplicate_trades"], df["bad_trades"] = dup_snap, dup_trade, bad_trade
+    df["same_timestamp_groups"], df["identical_snapshots"], df["duplicate_trades"], df["bad_trades"] = same_ts, identical, dup_trade, bad_trade
     return df.rename(columns={"dropped": "repeated_quote_frames_not_stored"})
 
 
@@ -171,7 +178,7 @@ VI = {
     "symbols_under_50pct": "Số mã độ phủ dưới 50%", "note": "Ghi chú", "start": "Bắt đầu", "end": "Kết thúc", "seconds": "Số giây", "lost_seconds_in_trading_time": "Giây mất trong giờ giao dịch",
     "cause": "Nguyên nhân", "snapshots": "Snapshot", "empty_bid": "EMPTY_BID (thiếu phía mua)", "empty_ask": "EMPTY_ASK (thiếu phía bán)", "crossed": "CROSSED (sổ chéo)",
     "bid_order": "BID_ORDER", "ask_order": "ASK_ORDER", "out_of_band": "OUT_OF_BAND", "off_tick": "OFF_TICK", "bad_qty": "BAD_QTY", "repeated_quote_frames_not_stored": "Khung quote lặp không lưu",
-    "duplicate_snapshots": "Snapshot trùng (mã + thời điểm)", "duplicate_trades": "Bản ghi trade trùng hệt", "bad_trades": "Trade có giá hoặc KL <= 0",
+    "same_timestamp_groups": "Cặp (mã, thời điểm) có nhiều snapshot (bình thường: timestamp theo giây)", "identical_snapshots": "Snapshot dư, trùng hệt mọi mức giá", "duplicate_trades": "Bản ghi trade trùng hệt", "bad_trades": "Trade có giá hoặc KL <= 0",
     "ws_qty": "KL websocket (cp)", "total_match": "totalMatch (cp)", "diff": "Chênh lệch (cp)", "rel_diff_pct": "Chênh lệch (%)", "match": "Khớp đúng",
     "stored_differs": "Giá trị lưu khác tính lại", "not_integer": "Không nguyên", "bars_without_snapshot_found": "Thanh không tìm thấy snapshot",
     "module": "Module", "function": "Hàm", "test_files": "Số file test nhắc tới", "tested": "Có test", "file": "File test", "tests": "Số test",
@@ -242,7 +249,8 @@ def summary_markdown(out_dir: Path, meta: dict) -> str:
         f"Tạo lúc {meta.get('generated_at', '')} từ `{meta.get('database', '')}`; các ngày: {', '.join(meta.get('days', []))}. Mọi bảng chỉ đọc từ cơ sở dữ liệu thu được; "
         "dữ liệu mẫu trong `tests/fixtures/` không được dùng ở đây.", "",
         "## 1. Độ phủ theo phút", "Độ phủ = số thanh phút có snapshot dùng được / số phút khớp liên tục của sàn "
-        "(HOSE 225, HNX 240, UPCOM 270 phút); chỉ tính mã có ít nhất một thanh. Ngày có dữ liệu bị mất (cột Ghi chú) không phải lỗi của mã.", "", _md(f("coverage_board")),
+        "(HOSE 225, HNX 240, UPCOM 270 phút); chỉ tính mã có ít nhất một thanh. **Độ phủ thấp ở phần lớn mã không phải mất dữ liệu:** thanh phút chỉ có khi sổ lệnh đổi trong phút "
+        "(không điền tiếp), nên mã ít giao dịch có ít thanh; độ phủ đo mức hoạt động của sổ lệnh. Dữ liệu bị mất được ghi ở cột Ghi chú và bảng khoảng đứt kết nối.", "", _md(f("coverage_board")),
         "### Khoảng đứt kết nối", "", _md(f("gaps")),
         "## 2. Chất lượng dữ liệu", "", _md(f("quality")),
         "## 3. Đối chiếu khối lượng với securitiesSummary", "**Giới hạn:** chỉ 15 mã mỗi ngày (5 mã có giá trị khớp cao nhất mỗi sàn) được đối chiếu, nên kết quả không nói gì về các mã còn lại.", "",

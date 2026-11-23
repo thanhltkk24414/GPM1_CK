@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-11-23T23:42:04+07:00",
+  "database": "D:\\GPM1_CK\\data\\liquidity_lens.db",
+  "days": [
+    "2026-11-18",
+    "2026-11-19",
+    "2026-11-20",
+    "2026-11-23"
+  ],
+  "tests_collected": 862,
+  "tests_result": "862 passed, 4 warnings in 97.94s (0:01:37)"
+}

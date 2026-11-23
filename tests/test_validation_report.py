@@ -65,7 +65,7 @@ def test_quality_table_counts_flags_duplicates_and_bad_trades(conn):
     conn.commit()
     t = vr.quality_table(conn).set_index("day").loc[day]
     assert t["snapshots"] == conn.execute("SELECT COUNT(*) FROM book_snapshot").fetchone()[0]
-    assert t["duplicate_snapshots"] == 1 and t["duplicate_trades"] == 1 and t["bad_trades"] == 0 and t["crossed"] == 1
+    assert t["identical_snapshots"] == 1 and t["same_timestamp_groups"] >= 1 and t["duplicate_trades"] == 1 and t["bad_trades"] == 0 and t["crossed"] == 1
     for col in ("empty_bid", "empty_ask", "bid_order", "ask_order", "bad_qty"):
         assert col in t.index
 

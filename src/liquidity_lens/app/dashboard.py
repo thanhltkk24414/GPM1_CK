@@ -110,7 +110,8 @@ def page_validation() -> None:
 
     st.subheader("1. Độ phủ theo phút theo phiên và sàn")
     st.caption("Độ phủ = số thanh phút có snapshot dùng được / số phút khớp liên tục của sàn (HOSE 225, HNX 240, UPCOM 270 phút), chỉ tính mã có ít nhất một thanh. "
-               "Ngày có dữ liệu bị mất được ghi ở cột Ghi chú.")
+               "Độ phủ thấp ở phần lớn mã không phải mất dữ liệu: thanh phút chỉ có khi sổ lệnh đổi trong phút (không điền tiếp), nên mã ít giao dịch có ít thanh. "
+               "Dữ liệu bị mất được ghi ở cột Ghi chú và ở bảng khoảng đứt kết nối.")
     show("coverage_board")
     st.markdown("**Khoảng đứt kết nối**")
     show("gaps")
@@ -123,7 +124,8 @@ def page_validation() -> None:
         st.caption(f"{len(low)} mã có độ phủ dưới {under:g}% ngày {day}.")
         show("coverage_symbol", low.head(300))
     st.subheader("2. Chất lượng dữ liệu")
-    st.caption("Số snapshot theo cờ chất lượng của book_snapshot (thiếu một phía, sổ chéo, sai thứ tự giá...), snapshot trùng, bản ghi trade trùng hệt hoặc có giá hoặc KL <= 0. "
+    st.caption("Số snapshot theo cờ chất lượng của book_snapshot (thiếu một phía, sổ chéo, sai thứ tự giá...), snapshot dư trùng hệt mọi mức giá, bản ghi trade trùng hệt hoặc có giá hoặc KL <= 0. "
+               "Nhiều snapshot cùng mã và cùng thời điểm là bình thường (timestamp của sàn theo giây, nội dung sổ khác nhau); chỉ snapshot trùng hệt mọi mức giá là bản ghi dư, và không đổi con số nào vì thanh phút lấy snapshot cuối của phút. "
                "Snapshot có CROSSED, BID_ORDER, ASK_ORDER, OUT_OF_BAND hoặc BAD_QTY bị loại khỏi thanh phút.")
     show("quality")
     st.subheader("3. Đối chiếu khối lượng với securitiesSummary")
