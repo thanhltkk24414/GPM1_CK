@@ -113,7 +113,9 @@ def test_the_launcher_command_line(monkeypatch):
     seen = {}
     monkeypatch.setattr(serve, "_run_streamlit", lambda argv: seen.setdefault("argv", argv) or 0)
     monkeypatch.setattr(serve, "start_in_background", lambda path: seen.setdefault("warm", path))
+    monkeypatch.setattr(config, "DB_PATH", config.DB_PATH)
     serve.main(["--db", "x.db", "--port", "8800"])
+    assert config.DB_PATH == Path("x.db")                                                  # the dashboard process reads the database given to the launcher
     assert seen["warm"] == "x.db"
     assert seen["argv"][:2] == ["streamlit", "run"] and seen["argv"][2].endswith("dashboard.py") and "--server.port" in seen["argv"] and "8800" in seen["argv"]
 

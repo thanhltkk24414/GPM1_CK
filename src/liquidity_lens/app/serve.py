@@ -30,7 +30,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--db", default=str(config.DB_PATH))
     ap.add_argument("--port", type=int, default=8501)
     args = ap.parse_args(argv)
-    os.environ["LL_DB_PATH"] = args.db                      # the dashboard reads the same path as its default
+    os.environ["LL_DB_PATH"] = args.db                      # the dashboard reads the same path as its default ...
+    config.DB_PATH = Path(args.db)                          # ... config was imported before the variable was set, so set the loaded value too
     start_in_background(args.db)
     return _run_streamlit(["streamlit", "run", str(DASHBOARD), "--server.headless", "true", "--server.port", str(args.port), "--browser.gatherUsageStats", "false"])
 

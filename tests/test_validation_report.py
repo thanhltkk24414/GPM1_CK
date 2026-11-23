@@ -152,6 +152,7 @@ def test_load_report_reads_the_files_back(report):
     assert meta["database"] == "sample.db" and meta["tests_collected"] == 1
     assert {"coverage_board", "quality", "reconcile_symbol", "zscore", "tests"} <= set(frames)
     assert "Ngày" in frames["quality"].columns and "alerts" in set(frames["zscore"]["measure"])
+    assert "None" not in frames["coverage_board"].astype(str).to_numpy().ravel().tolist() and (frames["coverage_board"]["Ghi chú"] == "").all()   # an empty note is an empty string
     assert vr.load_report(out / "nothing") == ({}, {})
 
 

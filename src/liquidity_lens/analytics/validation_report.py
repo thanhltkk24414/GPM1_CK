@@ -218,10 +218,19 @@ def run_all(conn: sqlite3.Connection, out_dir: Path, root: Path = ROOT, run_test
     return written
 
 
+def _display(df: pd.DataFrame) -> pd.DataFrame:
+    """For the page: floats to two decimals, an empty text cell shows as an empty string (not None)."""
+    df = df.round(2)
+    for c in df.columns:
+        if df[c].dtype == object or df[c].isna().all():
+            df[c] = df[c].astype(object).where(df[c].notna(), "")
+    return df
+
+
 def load_report(out_dir: Path = REPORT_DIR) -> tuple[dict[str, pd.DataFrame], dict]:
     """The tables written by run_all (display-ready, Vietnamese headers) and validation_meta.json; ({}, {}) when the directory has no report."""
     out_dir = Path(out_dir)
-    frames = {name: pd.read_csv(out_dir / fn, encoding="utf-8-sig") for name, fn in FILES.items() if (out_dir / fn).is_file()}
+    frames = {name: _display(pd.read_csv(out_dir / fn, encoding="utf-8-sig")) for name, fn in FILES.items() if (out_dir / fn).is_file()}
     meta_path = out_dir / "validation_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
     return frames, meta
