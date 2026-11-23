@@ -40,6 +40,22 @@ def style_fig(fig: go.Figure, title: str | None = None, height: int = 360) -> go
     return fig
 
 
+def top_figure(table, sort_label: str, n: int = 20, height: int = 420) -> go.Figure:
+    """Horizontal bars of the first `n` symbols of an already sorted and filtered table, with the measure it was sorted by on the axis. Symbols with no
+    number for that measure are left out. Bars use the board colours; the first symbol is at the top."""
+    import plotly.express as px
+
+    from liquidity_lens.app import view_logic as v
+
+    column, _, axis = v.SORT_SPEC.get(sort_label, v.SORT_SPEC[v.SORT_OPTIONS[0]])
+    top = table[table[column].notna()].head(n)
+    fig = px.bar(top.iloc[::-1], x=column, y="symbol", color="board", orientation="h", color_discrete_sequence=COLORWAY,
+                 labels={column: axis, "symbol": "Mã", "board": "Sàn"})
+    soft_bars(fig)
+    fig.update_layout(hovermode="closest")
+    return style_fig(fig, f"{len(top)} mã đầu bảng theo {sort_label.replace(' (mặc định)', '')}", height=height)
+
+
 def soft_bars(fig: go.Figure) -> go.Figure:
     """Colour the traces of a bar or histogram figure in order with FILLS and EDGES."""
     for i, trace in enumerate(fig.data):

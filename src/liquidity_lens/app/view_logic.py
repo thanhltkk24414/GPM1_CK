@@ -268,8 +268,9 @@ def apply_preset(ranking: pd.DataFrame, preset: str, volume_alert_symbols: "set[
         return ranking
     if preset == "tight":
         return ranking[ranking["spread_bps_median"] < TIGHT_SPREAD_BPS]
-    if preset == "deep":
-        depth = ranking["depth_bid3_median"].fillna(0) + ranking["depth_ask3_median"].fillna(0)
+    if preset == "deep":     # value in VND when the table has it (shares of different prices do not compare), else shares
+        depth = (ranking["depth_vnd3_median"].fillna(0) if "depth_vnd3_median" in ranking
+                 else ranking["depth_bid3_median"].fillna(0) + ranking["depth_ask3_median"].fillna(0))
         return ranking[depth >= depth.quantile(DEEP_QUANTILE)]
     if preset == "volup":
         return ranking[ranking["symbol"].isin(volume_alert_symbols)]
@@ -477,19 +478,38 @@ def money_label(q: int) -> str:
     return f"{q:,}".replace(",", ".")
 
 
-SORT_OPTIONS = ("Spread (mặc định)", "GTGD", "Slippage mua")
+SORT_OPTIONS = ("Slippage mua 100tr (mặc định)", "Spread (bps)", "Spread (số bước giá)", "GTGD")
+# label -> (column, ascending, name of the measure on the chart axis)
+SORT_SPEC = {
+    SORT_OPTIONS[0]: ("slippage_buy_bps", True, "Slippage mua 100tr (bps)"),
+    SORT_OPTIONS[1]: ("spread_bps_median", True, "Spread trung vị (bps)"),
+    SORT_OPTIONS[2]: ("spread_ticks_median", True, "Spread trung vị (số bước giá)"),
+    SORT_OPTIONS[3]: ("trade_value", False, "GTGD (đồng)"),
+}
+DEFAULT_MIN_TRADE_VALUE_TY = 1.0     # minimum traded value (billion VND) of the whole day; the sample database of the tests turns it off (tests/conftest.py)
 ROW_OPTIONS = ("20", "50", "100", "Tất cả")
 ALL_ROWS_CAP = 200          # "Tất cả" shows at most this many rows of the HTML table (see docs/ui_font_and_html.md for the measurement)
 
 
 def sort_table(table: pd.DataFrame, label: str) -> pd.DataFrame:
-    """Display order of the main table. The default keeps the ranking order (spread ascending, then depth); the other choices only reorder the
-    rows (traded value, biggest first; buy slippage, smallest first; missing numbers last). The rank column is never recomputed."""
-    if label == SORT_OPTIONS[1]:
-        return table.sort_values("trade_value", ascending=False, na_position="last", kind="stable").reset_index(drop=True)
-    if label == SORT_OPTIONS[2]:
-        return table.sort_values("slippage_buy_bps", ascending=True, na_position="last", kind="stable").reset_index(drop=True)
-    return table
+    """Display order of the main table by the chosen measure (SORT_SPEC): buy slippage, spread in bps, spread in price steps (smallest first) or traded
+    value (biggest first). Missing numbers go last; equal values keep the earlier order (stable). An unknown label gives the default (slippage)."""
+    column, ascending, _ = SORT_SPEC.get(label, SORT_SPEC[SORT_OPTIONS[0]])
+    return table.sort_values(column, ascending=ascending, na_position="last", kind="stable").reset_index(drop=True)
+
+
+def with_display_rank(table: pd.DataFrame) -> pd.DataFrame:
+    """Copy whose `rank` column is the position in the displayed order, 1..n (the table is shown in the order of the chosen sort)."""
+    out = table.copy()
+    out["rank"] = range(1, len(out) + 1)
+    return out
+
+
+def filter_min_trade_value(table: pd.DataFrame, min_ty: float) -> pd.DataFrame:
+    """Keep symbols whose traded value of the day is at least `min_ty` billion VND (equal stays; no traded value = out). 0 or less: no filter."""
+    if table is None or table.empty or min_ty is None or min_ty <= 0:
+        return table
+    return table[table["trade_value"] >= min_ty * 1e9].reset_index(drop=True)
 
 
 def row_limit(label: str, total: int, cap: int = ALL_ROWS_CAP) -> tuple[int, bool]:

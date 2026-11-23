@@ -201,16 +201,17 @@ def rank_table_html(rows: pd.DataFrame, animate: bool = True, slippage_title: st
     """The ranking as an HTML table: rank badge, symbol and board, last price, volume, traded value, spread, depth, buy slippage, spread trend."""
     if rows is None or rows.empty:
         return '<div class="ll-empty">Không có mã nào khớp bộ lọc.</div>'
-    head = (f"<thead><tr><th>Mã · Sàn</th><th class=\"r\">Giá cuối</th><th class=\"r\">KL khớp (nghìn cp)</th><th class=\"r\">GTGD (tỷ)</th><th class=\"r\">Spread</th>"
-            f"<th class=\"r\">Độ sâu 3 mức (nghìn cp)</th><th class=\"r\">{_e(slippage_title)}</th><th>Xu hướng spread (30 phút)</th></tr></thead>")
+    head = (f"<thead><tr><th>Mã · Sàn</th><th class=\"r\">Giá cuối</th><th class=\"r\">KL khớp (nghìn cp)</th><th class=\"r\">GTGD (tỷ)</th><th class=\"r\">Spread</th><th class=\"r\">Spread (số bước giá)</th>"
+            f"<th class=\"r\">Độ sâu 3 mức (tỷ đồng)</th><th class=\"r\">{_e(slippage_title)}</th><th>Xu hướng spread (30 phút)</th></tr></thead>")
     body = []
     for r in rows.itertuples():
-        depth = (0 if not _ok(r.depth_bid3_median) else float(r.depth_bid3_median)) + (0 if not _ok(r.depth_ask3_median) else float(r.depth_ask3_median))
+        depth = getattr(r, "depth_vnd3_median", None)
+        ticks = getattr(r, "spread_ticks_median", None)
         board = _e(r.board)
         body.append(
             f'<tr><td><span class="ll-rank ll-rank-{board}">#{_e(r.rank)}</span><span class="ll-sym-cell"><b>{_e(r.symbol)}</b><small>{board}</small></span></td>'
             f'<td class="r">{price(r.last_price)}</td><td class="r">{kshares(r.volume_total)}</td><td class="r">{ty(r.trade_value)}</td>'
-            f'<td class="r"><b>{vi(r.spread_bps_median, 1)}</b><small> bps</small></td><td class="r">{kshares(depth) if depth else MISSING}</td>'
+            f'<td class="r"><b>{vi(r.spread_bps_median, 1)}</b><small> bps</small></td><td class="r">{vi(ticks, 1) if _ok(ticks) else MISSING}</td><td class="r">{vi(float(depth) / 1e9, 2) if _ok(depth) else MISSING}</td>'
             f'<td class="r"{_snap_title(getattr(r, "slippage_snapshot", None), getattr(r, "slippage_reason", ""))}>{_slip_cell(r.slippage_buy_bps, getattr(r, "slippage_reason", ""))}</td><td>{sparkline_img(r.spread_trend, ACCENT, w=110, h=30)}</td></tr>')
     return f'<div class="ll-table-wrap"{" data-enter" if animate else ""}><table class="ll-table">{head}<tbody>{"".join(body)}</tbody></table></div>'
 

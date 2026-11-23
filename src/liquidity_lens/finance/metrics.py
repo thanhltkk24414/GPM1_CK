@@ -31,6 +31,31 @@ def spread_bps(b: BookSnapshot) -> float | None:
     return spread / mid * 10000
 
 
+def tick_size(price: float | None, exchange: str | None, symbol: str | None = None) -> int | None:
+    """Price step (VND) of a stock quote at `price` on `exchange`, or None when the board is not HOSE, HNX or UPCOM or the price is not positive.
+
+    Table (verified by the project owner from HDBS "Hướng dẫn GD CKCS" 11/2025 and DNSE "Cập nhật quy định giao dịch sau KRX"; to be re-checked
+    against the regulation in force when it changes):
+      HOSE, shares and closed-end funds: price < 10,000 -> 10; 10,000 <= price < 50,000 -> 50 (the last quote of the band is 49,950); price >= 50,000 -> 100.
+      HOSE, ETF and covered warrants: 10 at every price. A symbol that is not three characters long is treated as one of them
+      (Vietnamese stock codes have exactly three characters; docs/design.md, section on limits).
+      HNX and UPCOM, continuous matching of shares: 100.
+    Evaluated at the mid price, so a quote that straddles a band edge can give a spread that is not a whole number of ticks.
+    """
+    if price is None or not price > 0 or exchange not in ("HOSE", "HNX", "UPCOM"):
+        return None
+    if exchange != "HOSE":
+        return 100
+    if symbol is not None and len(symbol) != 3:
+        return 10
+    return 10 if price < 10_000 else 50 if price < 50_000 else 100
+
+
+def depth_vnd_3(b: BookSnapshot) -> int:
+    """Value in VND of the best three levels of both sides: sum(price x quantity) over 3 bid levels plus 3 ask levels."""
+    return depth_value(b, "bid", 3) + depth_value(b, "ask", 3)
+
+
 def spread_ticks(b: BookSnapshot, tick: int) -> float | None:
     spread = spread_abs(b)
     if spread is None or tick <= 0:

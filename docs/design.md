@@ -49,7 +49,7 @@ Quy ước: **[Xác nhận]** = có trong tài liệu SSI đã đọc; **[Giả 
    - Khung giờ dự phòng khi snapshot chưa có `session_flag` nay **theo từng sàn** (`config.CONTINUOUS_WINDOWS_BY_BOARD`, `config.AUCTION_WINDOWS_BY_BOARD`); xem mục 1.1. `config.CONTINUOUS_WINDOWS` vẫn là khung của HOSE (09:15-11:30, 13:00-14:30) và không đổi.
    - **[Giả định, theo quan sát 2026-11-17]** Server không gửi `market.<mã>` nên không có `market_ref`/board theo mã. Collector/Pipeline (không đổi) coi mọi mã là `config.DEFAULT_BOARD = "HOSE"` khi gắn cờ nên cột `book_snapshot.session_flag` sai với HNX/UPCOM; lớp phân tích tự xác định board từ `symbol_board` (mục 1.1). Kiểm tra `OUT_OF_BAND` chỉ chạy khi có `market_ref`; số snapshot không có tham chiếu được báo trong `data_quality_report` (`snapshots_without_ref`). Cờ phiên chỉ được gửi khi đổi trạng thái nên được nạp lại từ SQLite khi collector khởi động lại.
 7. Chiều heartbeat: `docs/ssi/04` ghi server gửi `PING`, client trả `PONG` có `time`; SDK lại tự gửi `{"method":"PING_PONG","channel":"HEARTBEAT"}` từ client. Chưa biết cái nào đúng; ghi mọi frame `HEARTBEAT` thật vào `collector_events`. Smoke test 2026-11-16 17:34 (đã đóng cửa): 60 giây không có PING nào từ server.
-8. Bước giá (tick size) theo mức giá và sàn: lấy từ quy định sàn, không hardcode khi chưa xác minh.
+8. Bước giá (tick size) theo mức giá và sàn: **đã xác minh 23/11/2026** từ hai nguồn (mục 16), cài ở `finance.metrics.tick_size`.
 9. **Quy tắc phiên**: chỉ collector giữ token và kết nối WebSocket; dashboard Streamlit không bao giờ gọi `auth`; không chạy smoke test hay xin token thủ công khi collector đang chạy.
 10. Đơn vị giá thông điệp `quote`/`market`, số mức giá, snapshot hay delta, múi giờ của `t`: chỉ xác minh được bằng frame thật (không thay đổi so với trước).
 
@@ -100,7 +100,7 @@ Hạn chế đã biết: một ngày có 1517 mã sẽ cho hàng triệu snapsho
 
 ## 2. Công thức (đơn vị nội bộ: VND, số nguyên)
 
-- `mid = (ask1 + bid1)/2`; `spread = ask1 − bid1`; `spread_bps = spread/mid × 10000`; `spread_ticks = spread/tick`.
+- `mid = (ask1 + bid1)/2`; `spread = ask1 − bid1`; `spread_bps = spread/mid × 10000`; `spread_ticks = spread/tick_size(mid, sàn)` (bước giá theo mục 16).
 - `OBI_k = (ΣV_bid − ΣV_ask)/(ΣV_bid + ΣV_ask)` trên k mức tốt nhất, k = 1 và 3. Thuộc [−1, 1].
 - `depth_qty(side,k) = ΣV`; `depth_value(side,k) = ΣP×V` (VND).
 - Trượt giá mua khối lượng Q: duyệt các mức bán, `avg = Σ(P×Q_i)/Q`, `slippage_bps = (avg−mid)/mid × 10000`; nếu Q lớn hơn độ sâu k mức: không khớp hết, **không ngoại suy**.
@@ -215,7 +215,7 @@ Mục này mô tả cách chạy cho một phiên giao dịch. Các điểm đá
 ## 9. Việc còn lại
 
 - **z của volume: ĐÃ làm (N = 8, mục 13).** Còn lại: z của log(1 + volume) là hướng phát triển [Kiểm tra].
-- **Sàn theo tick cho spread** khi bảng bước giá được xác minh [Kiểm tra] (mục 2.2).
+- **Sàn theo tick cho spread**: bảng bước giá đã xác minh (mục 16); chưa dùng làm sàn σ.
 - **Ngưỡng cuối** sau 4 phiên (18, 19, 23, 24/11), đánh giá ngoài mẫu trên 25-27/11 (mục 2.1, mục 12).
 - **Hợp nhất `collector-watchdog` vào `main`** sau khi được duyệt, và chạy lại `materialize` 20/11 trên DB chính với quy tắc cờ BREAK kẹt sau khi được duyệt (mục 12).
 
@@ -325,3 +325,26 @@ Chỉ số mô tả chi phí ước lượng khi đi qua sổ nhìn thấy, **kh
 ## 15. Giao diện dashboard: Dark Terminal (22-23/11/2026)
 
 Dashboard dùng chủ đề tối (`.streamlit/config.toml`: nền `#0B0A12`, thẻ `#151324`, chữ `#F8FAFC`, nhãn `#94A3B8`, màu chính tím `#A855F7`), CSS cục bộ ở `app/static/style.css`, biểu đồ Plotly dùng `plotly_dark` nền trong suốt. Logic truy vấn và công thức không đổi; chỉ thêm tham số `window` (mặc định None = cả ngày) cho `liquidity_ranking` và `slippage_ranking`, và truy vấn mới `symbol_window_stats`, `day_bars`. Bố cục: thanh đầu một dòng (tên, câu mô tả, huy hiệu trạng thái kết nối và mốc cập nhật gần nhất); phần "Mục tiêu, Đối tượng" nằm trong expander "Phương pháp tính và giới hạn" ở cuối trang; bốn thẻ KPI có đường xu hướng (số mã, spread trung vị, khối lượng tích lũy, cảnh báo tích lũy); trang xếp hạng chia hai cột [2,3 : 1], cột phải là thẻ "Cảnh báo nổi bật mới nhất" (8 đợt mới nhất, theo phút đang phát lại khi bật phát lại) kèm nút sang trang Cảnh báo. Ba bộ lọc thêm: hướng OBI3 (trung vị OBI3 của mã trong khung giờ, ngưỡng ±0,3 [Giả định]), slippage mua 100 triệu (< 10 hoặc < 25 bps; mã không đủ độ sâu 3 mức bị loại), khung giờ (phiên sáng 09:00-11:29, phiên chiều 13:00-14:59, cuối phiên 14:00-14:29); khung giờ tính lại thứ hạng, OBI3 và slippage trong khung đó (slippage lấy snapshot cuối cùng trong khung). Phát lại phiên và thẻ phát lại vẫn theo cả ngày, không theo bộ lọc OBI3/slippage. Lọc theo giá trị giao dịch hoặc rổ chỉ số (VN30, HNX30) chưa làm: `symbol_board` không có thông tin rổ chỉ số [Kiểm tra].
+
+## 16. Bước giá, spread theo bước giá, độ sâu theo VND, cách xếp hạng (Task 2, 23/11/2026)
+
+**Bảng bước giá của cổ phiếu (đã xác minh từ nguồn chính thức; cài ở `finance.metrics.tick_size(price, exchange, symbol)`).** Nguồn: (1) HDBS, "Hướng dẫn giao dịch chứng khoán cơ sở" (11/2025); (2) DNSE, "Cập nhật quy định giao dịch sau KRX". Cần đối chiếu lại khi quy chế đổi.
+
+| Sàn | Loại | Giá | Bước giá |
+|---|---|---|---|
+| HOSE | cổ phiếu, chứng chỉ quỹ đóng | < 10.000 | 10 đ |
+| HOSE | cổ phiếu, chứng chỉ quỹ đóng | 10.000 đến 49.950 | 50 đ |
+| HOSE | cổ phiếu, chứng chỉ quỹ đóng | ≥ 50.000 | 100 đ |
+| HOSE | ETF và chứng quyền | mọi mức giá | 10 đ |
+| HNX, UPCOM | cổ phiếu, khớp lệnh | mọi mức giá | 100 đ |
+
+`spread_ticks = (ask1 − bid1) / tick_size(mid, sàn)`, tính theo từng thanh phút từ snapshot cuối của phút; `mid = (ask1 + bid1) / 2`. Khi board hoặc giá không xác định thì `spread_ticks` để trống, không đoán (9.538 trên 248.696 thanh chưa có số vì thiếu một phía của sổ). Độ sâu theo VND: `depth_vnd3 = Σ(giá × KL)` của 3 mức mua cộng 3 mức bán (`finance.metrics.depth_vnd_3`; bảng lưu `depth_val_bid3 + depth_val_ask3`); cột bảng xếp hạng là trung vị theo mã.
+
+**Phân loại chứng khoán và giới hạn.**
+- Mọi mã hiện có đều đúng 3 ký tự (1.517 mã trong `symbol_board`; các mã có thanh, tick và snapshot cũng vậy). Quy tắc "cổ phiếu VN có đúng 3 ký tự" chỉ để phòng ngừa: mã khác 3 ký tự trên HOSE dùng bước 10 đ nếu vẫn được giữ lại.
+- Mã 3 ký tự vẫn có thể là loại khác (ví dụ chứng chỉ quỹ); dữ liệu không có cột để phân biệt.
+- ETF và chứng quyền trên HOSE có bước giá 10 đ ở mọi mức giá. Nếu lẫn vào, `spread_ticks` sẽ sai, và kiểm tra tính nguyên dưới đây sẽ phát hiện.
+
+**Kiểm tra tính nguyên (`scripts/check_spread_ticks.py`, `analytics/tick_check.py`; chạy trên bản sao DB đã tính lại, `docs/validation/spread_ticks_quality.csv`).** Dung sai 1e-6. Trên 239.158 thanh có `spread_ticks` của 4 phiên (18, 19, 20 và 23/11): tỷ lệ không nguyên HNX 0%, UPCOM 0%, HOSE 0,049% (72 thanh, 8 mã); tỷ lệ `spread_ticks` < 1 là 0% ở mọi sàn và mọi phiên. Phân phối trên HOSE: 1 tick 59–64%, 2 tick 13–14%, 3 tick 5–7%, từ 4 tick trở lên 18–21%. Riêng HOSE ngày 19/11 là 0,101%, vượt 0,1% một chút ở mức từng phiên (theo sàn, gộp 4 phiên thì 0,049%, dưới ngưỡng). Các thanh không nguyên đều là quote có hai đầu nằm ở hai bên một mốc đổi bước giá (ví dụ ITD bid 9.920, ask 10.600; CLC bid 49.550, ask 52.900; MDG bid 48.550, ask 53.300), nên mid rơi vào dải giá khác với một trong hai đầu: đây là hệ quả của việc tính bước giá theo mid, không phải bảng sai. Mọi cột khác của `metrics_1m` và toàn bộ `alerts` giống hệt trước khi tính lại (đã so từng dòng).
+
+**Xếp hạng trên dashboard.** Bảng và biểu đồ top 20 dùng cùng bộ lọc và cùng thứ tự. Mặc định xếp theo slippage mua 100 triệu tăng dần (mã không có số xếp cuối); các cách khác: spread bps, spread theo bước giá, GTGD. Bộ lọc "GTGD tối thiểu" mặc định 1 tỷ đồng (giá trị khớp cả ngày, gồm ATO/ATC). Lý do: các mã đứng đầu theo spread bps chỉ có spread bằng 1 bước giá, và bps nhỏ một cách cơ học khi giá nằm sát dưới mốc đổi bước giá; độ sâu tính bằng cổ phiếu không so sánh được giữa các mã khác giá. So sánh 23/11 (`docs/validation/top20_2026-11-23_cu_vs_moi.csv`): 9 trong 20 mã trùng nhau; cách cũ có 1 mã dưới 1 tỷ (VIP, 0,18 tỷ), cách mới còn 249 trong 1.291 mã sau bộ lọc. Cách xếp mới vẫn không phải thước đo thanh khoản duy nhất: slippage chỉ nhìn 3 mức tại một snapshot, mô tả chứ không dự báo.

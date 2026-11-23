@@ -273,9 +273,11 @@ def page_ranking(path: str, day: date) -> None:
             obi_label = f1.selectbox("Hướng OBI3", v.OBI_FILTERS, key="obi_filter")
             slip_label = f2.selectbox(f"Slippage mua {v.money_label(config.SLIPPAGE_NOTIONALS_VND[0])}", v.SLIPPAGE_FILTERS, key="slip_filter")
             window_label = f3.selectbox("Khung giờ", tuple(v.WINDOWS), key="window_filter")
-            g1, g2, _ = st.columns(3)
+            g1, g2, g3 = st.columns(3)
             sort_label = g1.selectbox("Sắp xếp bảng", v.SORT_OPTIONS, key="sort_table")
             rows_label = g2.selectbox("Số dòng hiển thị", v.ROW_OPTIONS, key="row_count")
+            min_ty = g3.number_input("GTGD tối thiểu (tỷ đồng)", min_value=0.0, value=float(v.DEFAULT_MIN_TRADE_VALUE_TY), step=0.5, key="min_gtgd",
+                                     help="Chỉ giữ các mã có giá trị khớp cả ngày (gồm ATO/ATC) từ mức này trở lên, để thanh khoản mỏng không chi phối bảng.")
         board = v.board_arg(board_label)
         window = v.window_bounds(window_label)
         ranking = v.filter_board(_ranking_all(path, day, window), board, rerank=True)
@@ -334,33 +336,30 @@ def page_ranking(path: str, day: date) -> None:
                  .merge(stats[["symbol", "obi3_median"]], on="symbol", how="left").merge(trades[["symbol", "last_price", "trade_value"]], on="symbol", how="left"))
         vol_alert_symbols = set(alerts.loc[alerts["metric"] == "volume", "symbol"]) if not alerts.empty else set()
         shown = v.apply_slippage_filter(v.apply_obi_filter(v.apply_preset(table, preset, vol_alert_symbols), obi_label), slip_label).reset_index(drop=True)
+        shown = v.filter_min_trade_value(shown, min_ty)
         if shown.empty:
-            st.info("Không có mã nào khớp bộ lọc nhanh hoặc bộ lọc đã chọn. Chọn 'Tất cả' hoặc đổi sàn, khung giờ.")
+            st.info("Không có mã nào khớp bộ lọc nhanh hoặc bộ lọc đã chọn. Chọn 'Tất cả', hạ GTGD tối thiểu hoặc đổi sàn, khung giờ.")
             return
 
         n_rows, capped = v.row_limit(rows_label, len(shown))
-        listed = v.sort_table(shown, sort_label).head(n_rows)
-        top = shown.head(TOP_N)                                  # the charts always use the 20 tightest symbols
+        ordered = v.with_display_rank(v.sort_table(shown, sort_label))
+        listed = ordered.head(n_rows)
         slip_title = v.slippage_title(listed["slippage_snapshot"])
         st.html(f'<div class="ll-rail-head" style="margin:6px 4px 8px"><h3>Xếp hạng thanh khoản</h3></div>' + html_ui.rank_table_html(listed, slippage_title=slip_title))
         st.caption(v.rows_caption(len(listed), len(shown), capped))
         st.caption(v.SLIPPAGE_DASH_NOTE)
-        st.caption(f"Thứ hạng (#) và thứ tự mặc định theo spread trung vị tăng dần rồi độ sâu giảm dần; ô Sắp xếp chỉ đổi thứ tự hiển thị. Giá cuối và GTGD lấy từ trade_tick "
+        st.caption(f"# là thứ tự trong bảng theo cách sắp xếp đang chọn (mặc định: slippage mua 100 triệu tăng dần, mã không có số xếp cuối), sau các bộ lọc kể cả GTGD tối thiểu. Giá cuối và GTGD lấy từ trade_tick "
                    "(giá cuối là lần khớp cuối cùng trong ngày, gồm khớp định kỳ ATO/ATC; GTGD là tổng giá x khối lượng của mọi lần khớp, gồm ATO/ATC). "
                    f"Cột slippage mua: {v.SLIPPAGE_LABEL} Lấy ở snapshot cuối cùng của khung giờ đang chọn.")
 
-        fig = px.bar(top.iloc[::-1], x="spread_bps_median", y="symbol", color="board", orientation="h", color_discrete_sequence=charts.COLORWAY,
-                     labels={"spread_bps_median": "Spread trung vị (bps)", "symbol": "Mã", "board": "Sàn"})
-        charts.soft_bars(fig)
-        fig.update_layout(hovermode="closest")
-        st.plotly_chart(charts.style_fig(fig, f"{len(top)} mã có spread trung vị thấp nhất", height=420), width="stretch")
+        st.plotly_chart(charts.top_figure(ordered, sort_label, TOP_N), width="stretch")        # the first 20 rows of the same table: same filters, same order
 
-        scatter = shown.assign(depth_total=shown["depth_bid3_median"].fillna(0) + shown["depth_ask3_median"].fillna(0))
+        scatter = shown.assign(depth_total=shown["depth_vnd3_median"] / 1e9)
         scatter = scatter[(scatter["depth_total"] > 0) & scatter["spread_bps_median"].notna()]
         if not scatter.empty:
             fig2 = px.scatter(scatter, x="spread_bps_median", y="depth_total", size="volume_total", color="board", hover_name="symbol",
                               log_x=True, log_y=True, size_max=30, color_discrete_sequence=charts.COLORWAY,
-                              labels={"spread_bps_median": "Spread trung vị (bps, log)", "depth_total": "Độ sâu 3 mức giá, bid + ask (log)",
+                              labels={"spread_bps_median": "Spread trung vị (bps, log)", "depth_total": "Độ sâu 3 mức giá, bid + ask (tỷ đồng, log)",
                                       "board": "Sàn", "volume_total": "Khối lượng"})
             fig2.update_layout(hovermode="closest")
             st.plotly_chart(charts.style_fig(fig2, "Spread và độ sâu 3 mức giá (kích thước = khối lượng khớp liên tục)", height=420), width="stretch")
@@ -371,7 +370,7 @@ def page_ranking(path: str, day: date) -> None:
             full["slippage_buy_bps"] = [v.slippage_text(b, r if isinstance(r, str) else "") for b, r in zip(shown["slippage_buy_bps"], shown["slippage_reason"])]
             event = st.dataframe(
                 full, hide_index=True, width="stretch", key="rank_table", on_select="rerun", selection_mode="single-row",
-                column_order=["rank", "symbol", "board", "spread_bps_median", "spread_trend", "depth_bid3_median", "depth_ask3_median",
+                column_order=["rank", "symbol", "board", "spread_bps_median", "spread_ticks_median", "spread_trend", "depth_vnd3_median", "depth_bid3_median", "depth_ask3_median",
                               "slippage_buy_bps", "volume_total", "volume_trend", "n_bars"],
                 column_config={
                     "rank": st.column_config.NumberColumn("Hạng", format="%d", width="small"),
@@ -380,9 +379,11 @@ def page_ranking(path: str, day: date) -> None:
                     "spread_bps_median": st.column_config.ProgressColumn(
                         "Spread trung vị (bps)", format="%.1f", min_value=0, max_value=v.scale_max(shown["spread_bps_median"], q=0.5),
                         help="Thanh dài = spread rộng hơn (kém thanh khoản hơn). Thang cắt ở trung vị của các mã đang hiển thị."),
+                    "spread_ticks_median": st.column_config.NumberColumn("Spread (số bước giá)", format="%.1f"),
                     "spread_trend": st.column_config.LineChartColumn("Xu hướng spread (30 phút)"),
-                    "depth_bid3_median": st.column_config.ProgressColumn("Độ sâu bid 3 mức", format="%d", min_value=0, max_value=depth_max),
-                    "depth_ask3_median": st.column_config.ProgressColumn("Độ sâu ask 3 mức", format="%d", min_value=0, max_value=depth_max),
+                    "depth_vnd3_median": st.column_config.NumberColumn("Độ sâu 3 mức (đồng)", format="%d"),
+                    "depth_bid3_median": st.column_config.ProgressColumn("Độ sâu bid 3 mức (cp)", format="%d", min_value=0, max_value=depth_max),
+                    "depth_ask3_median": st.column_config.ProgressColumn("Độ sâu ask 3 mức (cp)", format="%d", min_value=0, max_value=depth_max),
                     "slippage_buy_bps": st.column_config.TextColumn(
                         f"{slip_title} (bps)",
                         help=v.SLIPPAGE_LABEL + " Tính trên snapshot cuối cùng của khung giờ đang chọn; — là ba mức không đủ độ sâu."),

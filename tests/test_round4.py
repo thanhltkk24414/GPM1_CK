@@ -100,11 +100,11 @@ TABLE = pd.DataFrame({"rank": [1, 2, 3], "symbol": ["A", "B", "C"], "trade_value
 
 
 def test_sort_options_default_keeps_the_ranking_order():
-    assert v.SORT_OPTIONS == ("Spread (mặc định)", "GTGD", "Slippage mua")
-    assert list(v.sort_table(TABLE, "Spread (mặc định)")["symbol"]) == ["A", "B", "C"]                     # unchanged
+    # task 2: the default is buy slippage (smallest first); the new sort options are tested in tests/test_task2_ui.py
+    assert v.SORT_OPTIONS[0] == "Slippage mua 100tr (mặc định)" and "GTGD" in v.SORT_OPTIONS
     assert list(v.sort_table(TABLE, "GTGD")["symbol"]) == ["B", "A", "C"]                                    # biggest first, missing last
-    assert list(v.sort_table(TABLE, "Slippage mua")["symbol"]) == ["C", "A", "B"]                            # smallest cost first, missing last
-    assert list(v.sort_table(TABLE, "GTGD")["rank"]) == [2, 1, 3]                                            # the rank (by spread) is never recomputed
+    assert list(v.sort_table(TABLE, v.SORT_OPTIONS[0])["symbol"]) == ["C", "A", "B"]                         # smallest cost first, missing last
+    assert list(v.sort_table(TABLE, "GTGD")["rank"]) == [2, 1, 3]                                            # sort_table itself does not renumber (with_display_rank does)
 
 
 # ------------------------------------------------------------------------------------------ row-count selector
@@ -121,7 +121,7 @@ def test_row_options_limit_and_caption():
 def test_page_has_the_sort_and_row_selectors_and_the_caption(page):
     boxes = {s.label: s for s in page.selectbox}
     assert tuple(boxes["Sắp xếp bảng"].options) == v.SORT_OPTIONS and tuple(boxes["Số dòng hiển thị"].options) == v.ROW_OPTIONS
-    assert boxes["Sắp xếp bảng"].value == "Spread (mặc định)" and boxes["Số dòng hiển thị"].value == "20"
+    assert boxes["Sắp xếp bảng"].value == v.SORT_OPTIONS[0] and boxes["Số dòng hiển thị"].value == "20"
     texts = [c.value for c in page.caption]
     assert any(t.startswith("Hiển thị 3 / tổng 3 mã sau lọc") for t in texts), texts
     boxes["Sắp xếp bảng"].select("GTGD").run()

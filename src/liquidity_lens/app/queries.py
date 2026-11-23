@@ -38,8 +38,8 @@ RECENT_FRAME_SCAN_LIMIT = 300_000   # newest raw_message rows examined when coun
 _SPEC_DAYS = {"day": "date"}
 _SPEC_SYMBOLS = {"symbol": "str", "board": "str"}
 _SPEC_RANKING = {
-    "rank": "int", "symbol": "str", "board": "str", "spread_bps_median": "float",
-    "depth_bid3_median": "float", "depth_ask3_median": "float", "volume_total": "int", "n_bars": "int",
+    "rank": "int", "symbol": "str", "board": "str", "spread_bps_median": "float", "spread_ticks_median": "float",
+    "depth_bid3_median": "float", "depth_ask3_median": "float", "depth_vnd3_median": "float", "volume_total": "int", "n_bars": "int",
 }
 _SPEC_SERIES = {
     "minute": "ts", "spread_bps": "float", "obi1": "float", "obi3": "float", "depth_bid3": "Int", "depth_ask3": "Int",
@@ -204,7 +204,8 @@ def liquidity_ranking(conn: sqlite3.Connection, day: date, board: str | None = N
     """Liquidity ranking of one day, optionally one board. One row per symbol with minute bars.
 
     Columns: rank (1 = best), symbol, board, spread_bps_median (median of the minute bars' spread_bps),
-    depth_bid3_median / depth_ask3_median (median shares on the best 3 levels per side), volume_total (shares matched in
+    spread_ticks_median (median spread in price steps; NaN when the minute bars have none), depth_bid3_median / depth_ask3_median (median shares on the
+    best 3 levels per side), depth_vnd3_median (median of bid + ask value of the best 3 levels, VND), volume_total (shares matched in
     continuous trading, from the bars: opening auction match excluded, see design.md), n_bars.
     Order: spread_bps_median ascending (tighter = more liquid), then total 3-level depth descending, then symbol.
     The ranking describes quoted liquidity of the visible book; it is not a price forecast or a recommendation.
@@ -212,13 +213,13 @@ def liquidity_ranking(conn: sqlite3.Connection, day: date, board: str | None = N
     """
     rows = _rows(
         conn,
-        "SELECT symbol, spread_bps, depth_bid3, depth_ask3, volume FROM metrics_1m WHERE minute LIKE ?" + (" AND substr(minute, 12, 5) BETWEEN ? AND ?" if window else ""),
+        "SELECT symbol, spread_bps, spread_ticks, depth_bid3, depth_ask3, depth_val_bid3 + depth_val_ask3, volume FROM metrics_1m WHERE minute LIKE ?" + (" AND substr(minute, 12, 5) BETWEEN ? AND ?" if window else ""),
         (_day_prefix(day), *(window or ())),
     )
     if not rows:
         return _empty(_SPEC_RANKING)
     mapping = _board_map(conn)
-    df = pd.DataFrame([tuple(r) for r in rows], columns=["symbol", "spread_bps", "depth_bid3", "depth_ask3", "volume"])
+    df = pd.DataFrame([tuple(r) for r in rows], columns=["symbol", "spread_bps", "spread_ticks", "depth_bid3", "depth_ask3", "depth_vnd3", "volume"])
     df["board"] = [_board_of(mapping, s) for s in df["symbol"]]
     if board is not None:
         df = df[df["board"] == board]
@@ -228,8 +229,10 @@ def liquidity_ranking(conn: sqlite3.Connection, day: date, board: str | None = N
     out = pd.DataFrame({
         "board": g["board"].first(),
         "spread_bps_median": g["spread_bps"].median(),
+        "spread_ticks_median": g["spread_ticks"].median(),
         "depth_bid3_median": g["depth_bid3"].median(),
         "depth_ask3_median": g["depth_ask3"].median(),
+        "depth_vnd3_median": g["depth_vnd3"].median(),
         "volume_total": g["volume"].sum(),
         "n_bars": g["volume"].size(),
     }).reset_index()

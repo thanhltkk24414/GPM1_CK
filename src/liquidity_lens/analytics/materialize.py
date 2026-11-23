@@ -12,6 +12,7 @@ from liquidity_lens.analytics.bars import MinuteBar, to_minute_bars
 from liquidity_lens.analytics.sessions import BoardFlagTimeline, fallback_phase, stale_break_phase
 from liquidity_lens.data.normalize import MarketRef, TradeTick
 from liquidity_lens.data.symbol_board import load_symbol_board  # noqa: F401  (also exported from here)
+from liquidity_lens.finance.metrics import tick_size
 from liquidity_lens.finance.orderbook import BookSnapshot, Level
 
 
@@ -84,6 +85,8 @@ def materialize_metrics(
         sym_args = tuple(symbols)
 
     mapping = load_symbol_board(conn)  # empty: legacy database, every symbol is treated as HOSE
+    if tick_for is None and mapping:   # spread_ticks from the price-step table of the symbol's board (finance.metrics.tick_size); unknown board: None
+        tick_for = lambda symbol, price: tick_size(price, mapping.get(symbol), symbol)  # noqa: E731
     timeline = BoardFlagTimeline.load(conn, trading_date)  # flags of each board; book_snapshot.session_flag is NOT used
     books = [
         (b, effective_flag_at(timeline, board, r["ts"], b.ts))

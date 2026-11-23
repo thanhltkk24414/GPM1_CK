@@ -51,7 +51,8 @@ def to_minute_bars(
     def tick_of(book: BookSnapshot) -> int | None:
         first = (book.bids or book.asks or (None,))[0]
         if tick_for is not None and first is not None:
-            return tick_for(book.symbol, first.price)
+            price = metrics.mid_price(book) if book.bids and book.asks else first.price     # the band of the mid price decides the tick
+            return tick_for(book.symbol, price)
         return tick
 
     last: dict[tuple[str, datetime], tuple[BookSnapshot, int | None]] = {}

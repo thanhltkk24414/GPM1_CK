@@ -37,7 +37,7 @@ def test_volume_column_is_in_thousand_shares_and_says_so():
     h = html_ui.rank_table_html(ROWS)
     assert "KL khớp (nghìn cp)" in h and "15.300,0" in h and "482,1" in h
     assert " tr<" not in h and "15,3 tr" not in h and ">482,1 N<" not in h                 # no mixed "tr" and "N" any more
-    assert "Độ sâu 3 mức (nghìn cp)" in h and "1.000,9" in h
+    assert "Độ sâu 3 mức (tỷ đồng)" in h and "nghìn cp" not in h.split("KL khớp (nghìn cp)")[1].split("</tr>")[0].replace("GTGD", "")
 
 
 # ---- 6. slippage column
