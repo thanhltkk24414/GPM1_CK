@@ -51,3 +51,10 @@ Dựng HTML không phải chỗ chậm; cuộn với hơn 1.000 dòng (mỗi dò
 | Tính lại sau 35 giây không thao tác | 8,8 | 0,3 |
 
 **Trong trình duyệt (Edge, đến khi bảng hiện):** tải lần đầu sau khi khởi động server 20,7 giây trước, 9,0 giây sau (đĩa ấm) hoặc 17,1 giây (đĩa nguội); tải lần 2 và 3 khi cache đã có: 5,6 – 5,8 giây. Khoảng 5,6 giây là phần cố định của trình duyệt và Streamlit (nạp giao diện, vẽ HTML và biểu đồ), không phải truy vấn.
+
+## Style round: colour tokens and motion (ui-light)
+
+- Colours live only in the `:root` block of `app/static/style.css`; `app/tokens.py` reads them for Python (SVG sparklines, Plotly). `.streamlit/config.toml` repeats five of them; `tests/test_style_round.py` keeps both equal. The hex codes are estimates from the style reference: replace them in `:root` if final codes arrive. Text on aqua is always `--ink` (white on aqua is about 1.6:1). Derived tokens for small text: `--teal-text` (teal #0E8F7E is 4.0:1 on white), `--muted`, `--pos`.
+- All animation and transition are inside `@media (prefers-reduced-motion: no-preference)`; only opacity and transform change (hover glow and replay flash are `::after`/`::before` layers whose opacity changes).
+- `[Kiểm tra]` CSS animation inside an SVG `<img src="data:image/svg+xml;base64,...">` (stroke-dashoffset draw-in of the KPI sparkline, `<style>` inside the SVG wrapped in the same media query): measured in Edge (Chromium) through st.html. The pixels of the sparkline changed over the first ~0.75 s and then stayed identical, so the animation runs inside `<img>`. With `reduced_motion="reduce"` the final line is shown at once. Not checked in Firefox or Safari.
+- `[Kiểm tra]` `data-enter` attributes survive st.html (the entrance animation ran); entrance may replay when a filter change re-renders the block, replay re-renders pass `animate=False`.

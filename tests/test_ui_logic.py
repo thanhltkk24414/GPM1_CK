@@ -184,10 +184,10 @@ def test_stylesheet_is_local_and_safe():
     assert not re.search(r'\[class\*=', css)                                              # no broad class selectors
     assert not re.search(r"var\(--(primary-color|secondary-background-color|background-color|text-color|font)\)", css)
     for needle in ("tabular-nums", "prefers-reduced-motion", "@keyframes", "ll-kpi", "stDialog", "border-radius", "box-shadow",
-                   "translateY", "currentColor"):
+                   "translateY"):
         assert needle in css, needle
-    reduce = css.split("prefers-reduced-motion")[1]
-    assert "animation" in reduce and "transition" in reduce
+    motion = css.split("@media (prefers-reduced-motion: no-preference)")[1]                       # all motion is opt-in (see tests/test_style_round.py)
+    assert "animation" in motion and "transition" in motion
 
 
 # ------------------------------------------------------------------------------------------ gaps in the minute series

@@ -1,12 +1,12 @@
 # Liquidity Lens, Streamlit settings (read when `streamlit run` is started from the project root).
-# Light mint-and-teal theme taken from docs/ui-prototype. primaryColor #0E8F7E: contrast 4.0:1 on white (WCAG 1.4.11 asks 3:1 for UI components),
+# Light theme: beige page, white cards, ink text; the five colours repeat the tokens of app/static/style.css (a test keeps them equal). primaryColor #0E8F7E: contrast 4.0:1 on white (WCAG 1.4.11 asks 3:1 for UI components),
 # a white label on a primary button is 4.0:1, a little under 4.5:1 for small text, so labels stay bold.
 [theme]
 base = "light"
 primaryColor = "#0E8F7E"
-backgroundColor = "#F4F7F9"
+backgroundColor = "#F4EBDC"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#10222E"
+textColor = "#0B2B2F"
 font = "sans serif"
 baseFontSize = 17
 baseRadius = "large"

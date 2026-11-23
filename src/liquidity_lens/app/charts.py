@@ -9,13 +9,17 @@ from pathlib import Path
 
 import plotly.graph_objects as go
 
-COLORWAY = ("#0E8F7E", "#6C5BD6", "#B7791F", "#D6264F", "#0A6B72")   # teal, violet, amber, red, deep teal (the palette of the HTML pieces)
-BID_COLOR, ASK_COLOR = "#0E8F7E", "#6C5BD6"                          # teal and violet: distinguishable without red-green
+from liquidity_lens.app import tokens
+
+COLORWAY = (tokens.TEAL, tokens.ALERT_FG, tokens.WATCH_FG, tokens.INK, tokens.TEAL_DEEP)   # all from the CSS tokens; aqua stays for areas (1.6:1 on white is too pale for a line)
+BID_COLOR, ASK_COLOR = tokens.TEAL, tokens.ALERT_FG                  # bid: deep teal, solid; ask: alert colour, dashed (lines) or hatched (bars): not told apart by colour alone
+BID_LINE = {"color": BID_COLOR, "dash": "solid"}
+ASK_LINE = {"color": ASK_COLOR, "dash": "dash"}
 MARGIN = {"l": 8, "r": 24, "t": 60, "b": 8}
 FONT_FAMILY = "Plus Jakarta Sans, system-ui, -apple-system, Segoe UI, sans-serif"
 FONT_SIZE, TITLE_SIZE = 14, 18
-GRID = "rgba(16,34,46,0.08)"
-MUTED, INK = "#5A6C79", "#10222E"
+GRID = tokens.LINE
+MUTED, INK = tokens.MUTED, tokens.INK
 CSS_PATH = Path(__file__).parent / "static" / "style.css"
 
 

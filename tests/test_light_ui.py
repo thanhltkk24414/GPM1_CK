@@ -27,8 +27,8 @@ TZ = "Asia/Ho_Chi_Minh"
 def test_theme_is_light_mint_teal_and_static_files_are_served():
     cfg = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))
     t = cfg["theme"]
-    assert t["base"] == "light" and t["primaryColor"].upper() == "#0E8F7E" and t["backgroundColor"].upper() == "#F4F7F9"
-    assert t["textColor"].upper() == "#10222E" and cfg["server"]["enableStaticServing"] is True
+    assert t["base"] == "light" and t["primaryColor"].upper() == "#0E8F7E" and t["backgroundColor"].upper() == "#F4EBDC"
+    assert t["textColor"].upper() == "#0B2B2F" and cfg["server"]["enableStaticServing"] is True
 
 
 def test_font_files_are_local_with_their_licence():
@@ -43,7 +43,7 @@ def test_font_files_are_local_with_their_licence():
 
 
 def test_stylesheet_has_the_light_palette_the_local_font_and_stays_safe():
-    for needle in ("#F4F7F9", "#0E8F7E", "#0A6B72", "#6C5BD6", "#10222E", "#5A6C79", "#D6264F", "@font-face", "Plus Jakarta Sans",
+    for needle in ("#F4EBDC", "#40E4D2", "#0E8F7E", "#0B2B2F", "#E3E3E3", "#FFD6E3", "#B4234A", "#FFFBDD", "#7A5A00", "@font-face", "Plus Jakarta Sans",
                    "/app/static/fonts/PlusJakartaSans-vietnamese.woff2", "prefers-reduced-motion", "tabular-nums", "ll-kpi", "ll-table", "ll-rail"):
         assert needle in CSS, needle
     assert not re.search(r"https?://|@import|fonts\.googleapis", CSS)                         # nothing is fetched
@@ -61,8 +61,8 @@ def test_plotly_style_uses_the_same_font_size_margin_and_palette():
     fig = charts.style_fig(go.Figure(go.Scatter(x=[1, 2], y=[1, 2])), "T", height=300)
     assert fig.layout.font.family.startswith("Plus Jakarta Sans") and fig.layout.font.size == charts.FONT_SIZE == 14
     assert fig.layout.title.font.size == charts.TITLE_SIZE == 18
-    assert charts.COLORWAY[:4] == ("#0E8F7E", "#6C5BD6", "#B7791F", "#D6264F")
-    assert charts.BID_COLOR == "#0E8F7E" and charts.ASK_COLOR == "#6C5BD6"
+    assert charts.COLORWAY[:4] == ("#0E8F7E", "#B4234A", "#7A5A00", "#0B2B2F")
+    assert charts.BID_COLOR == "#0E8F7E" and charts.ASK_COLOR == "#B4234A"
     assert fig.layout.paper_bgcolor == "rgba(0,0,0,0)" and fig.layout.yaxis.gridcolor == charts.GRID
     assert fig.layout.margin.t == charts.MARGIN["t"]
     assert "plotly_dark" not in repr(fig.layout.template.layout.paper_bgcolor)
@@ -152,7 +152,7 @@ ROWS = pd.DataFrame({
 
 def test_ranking_table_is_html_with_units_dashes_and_a_sparkline_per_row():
     h = html_ui.rank_table_html(ROWS)
-    assert h.startswith('<div class="ll-table-wrap">') and "<table" in h and h.count("<tr") == 1 + 2
+    assert h.startswith('<div class="ll-table-wrap"') and "<table" in h and h.count("<tr") == 1 + 2
     for needle in ("FPT", "HOSE", "47.000", "15,3 tr", "721,8", "10,6", "bps", "7,5", "Giá cuối", "GTGD (tỷ)", "Spread", "Slippage mua"):
         assert needle in h, needle
     assert h.count("ll-spark") == 2

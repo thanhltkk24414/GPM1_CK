@@ -258,7 +258,7 @@ def kpi_cards_html(cards: Sequence[KpiCard], previous: Mapping[str, float | None
     """KPI cards as HTML for st.markdown(unsafe_allow_html=True). Every text is escaped. A card gets a flash class only when its
     value differs from `previous[key]`; `tick` alternates a second class so the animation restarts on consecutive changes.
     fade=False drops the fade-in (used while a replay re-renders the cards every second)."""
-    parts = ['<div class="ll-grid">']
+    parts = ['<div class="ll-grid"' + (" data-enter" if fade else "") + ">"]
     for c in cards:
         flash = flash_class(previous.get(c.key), c.value)
         cls = "ll-kpi" + ("" if fade else " ll-nofade") + (f" {flash}" + (" ll-alt" if tick % 2 else "") if flash else "")

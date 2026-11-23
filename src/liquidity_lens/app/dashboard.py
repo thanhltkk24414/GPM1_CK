@@ -75,11 +75,11 @@ def _times(df: pd.DataFrame, cols: tuple[str, ...], fmt: str = "%H:%M") -> pd.Da
     return out
 
 
-def _topbar(status_row: pd.DataFrame, sample: dict | None, day: date | None) -> str:
+def _topbar(status_row: pd.DataFrame, sample: dict | None, day: date | None, replay: bool = False) -> str:
     """Top bar (session and connection status, last update) and the sample banner. Returns the status caption for the methods expander."""
     cs = v.connection_status(status_row, datetime.now(config.TZ), sample=bool(sample))
     last = status_row.iloc[0]["last_received_at"]
-    st.html(html_ui.topbar_html(day, cs.level, cs.label, None if pd.isna(last) else last))
+    st.html(html_ui.topbar_html(day, cs.level, cs.label, None if pd.isna(last) else last, replay=replay))
     banner = v.sample_banner(sample)
     if banner:
         st.warning(banner)
@@ -117,7 +117,7 @@ def _book_figure(book: pd.DataFrame) -> go.Figure:
     fig.add_trace(go.Bar(y=book["bid_price"].astype("float"), x=book["bid_qty"].astype("float"), orientation="h", name="Bid",
                          marker_color=charts.BID_COLOR))
     fig.add_trace(go.Bar(y=book["ask_price"].astype("float"), x=book["ask_qty"].astype("float"), orientation="h", name="Ask",
-                         marker_color=charts.ASK_COLOR))
+                         marker={"color": charts.ASK_COLOR, "pattern": {"shape": "/", "fgcolor": charts.ASK_COLOR, "bgcolor": charts.tokens.CARD, "size": 6}}))   # bars cannot be dashed: hatched
     fig.update_yaxes(type="category", title="Giá (VND)")
     fig.update_xaxes(title="Khối lượng")
     fig.update_layout(barmode="group", hovermode="closest")
@@ -302,7 +302,7 @@ def page_ranking(path: str, day: date) -> None:
             st.session_state["replay_prev"] = {c.key: c.value for c in cards}
             minute = timeline["minute"].iloc[min(idx, n - 1)]
             _replay_table(table_slot, bars, alerts, minute)
-            feed_slot.html(html_ui.alert_card_html(episodes, minute))
+            feed_slot.html(html_ui.alert_card_html(episodes, minute, animate=False))
             st.progress(idx / max(n - 1, 1), text=f"Phát lại {cards[0].text if cards else ''} / {timeline['minute'].iloc[-1]:%H:%M}")
             if v.replay_finished(idx, n):
                 st.caption("Đã phát lại hết ngày. Tắt rồi bật lại để xem lại từ đầu.")
@@ -487,7 +487,7 @@ def main() -> None:
         day_options = sorted(days["day"], reverse=True)
         with select_slot:
             day = st.selectbox("Ngày", day_options, format_func=lambda d: d.strftime("%d/%m/%Y"))
-        status_caption = _topbar(status_row, sample, day)
+        status_caption = _topbar(status_row, sample, day, replay=page == PAGES[0] and bool(st.session_state.get("replay_on")))
         board = None
         if page != PAGES[0]:                                   # the ranking page has its own board filter inside the filter card
             board = v.board_arg(st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter"))

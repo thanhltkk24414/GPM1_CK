@@ -14,9 +14,10 @@ from datetime import date
 import pandas as pd
 
 from liquidity_lens import config
+from liquidity_lens.app import tokens
 
 MISSING = "—"
-ACCENT, VIOLET, AMBER, RED = "#0E8F7E", "#6C5BD6", "#B7791F", "#D6264F"
+ACCENT, ALERT, WATCH, INK = tokens.TEAL, tokens.ALERT_FG, tokens.WATCH_FG, tokens.INK          # sparkline colours of the KPI cards and the table
 
 
 # ------------------------------------------------------------------------------------------------ number formats (Vietnamese: dot = thousands, comma = decimals)
@@ -56,8 +57,13 @@ def _e(x) -> str:
 
 
 # ------------------------------------------------------------------------------------------------ sparklines as data-URI SVG images
-def sparkline_uri(values, color: str, w: int = 120, h: int = 36, bars: bool = False) -> str:
-    """Trend line (gradient area under it, dot on the last point) or mini bars as a data URI; "" when fewer than 2 numbers can be drawn."""
+DRAW_IN_STYLE = ("<style>@media (prefers-reduced-motion: no-preference){.ln{stroke-dasharray:1;stroke-dashoffset:1;animation:dr 1.1s ease-out .2s forwards}"
+                 ".ar,.dt{opacity:0;animation:fi .6s ease-out .8s forwards}@keyframes dr{to{stroke-dashoffset:0}}@keyframes fi{to{opacity:1}}}</style>")
+
+
+def sparkline_uri(values, color: str, w: int = 120, h: int = 36, bars: bool = False, draw: bool = False) -> str:
+    """Trend line (gradient area under it, dot on the last point) or mini bars as a data URI; "" when fewer than 2 numbers can be drawn.
+    draw=True: the line draws itself once (CSS inside the SVG, only under prefers-reduced-motion: no-preference); not used for bars."""
     pts = [(i, float(v)) for i, v in enumerate(values) if _ok(v)]
     if len(pts) < 2:
         return ""
@@ -80,17 +86,19 @@ def sparkline_uri(values, color: str, w: int = 120, h: int = 36, bars: bool = Fa
         svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" preserveAspectRatio="none">{rects}</svg>'
     else:
         line = "".join(f'{"L" if k else "M"}{x(i):.1f} {y(v):.1f}' for k, (i, v) in enumerate(pts))
+        path_len = ' pathLength="1"' if draw else ""
         area = f"{line}L{x(pts[-1][0]):.1f} {h}L{x(pts[0][0]):.1f} {h}Z"
         svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" preserveAspectRatio="none"><defs>'
                f'<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="{color}" stop-opacity="0.32"/>'
-               f'<stop offset="100%" stop-color="{color}" stop-opacity="0"/></linearGradient></defs><path d="{area}" fill="url(#g)"/>'
-               f'<path d="{line}" fill="none" stroke="{color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
-               f'<circle cx="{x(pts[-1][0]):.1f}" cy="{y(pts[-1][1]):.1f}" r="2.2" fill="{color}"/></svg>')
+               f'<stop offset="100%" stop-color="{color}" stop-opacity="0"/></linearGradient></defs>{DRAW_IN_STYLE if draw else ""}'
+               f'<path class="ar" d="{area}" fill="url(#g)"/>'
+               f'<path class="ln" d="{line}" fill="none" stroke="{color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"{path_len}/>'
+               f'<circle class="dt" cx="{x(pts[-1][0]):.1f}" cy="{y(pts[-1][1]):.1f}" r="2.2" fill="{color}"/></svg>')
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
 
 
-def sparkline_img(values, color: str, cls: str = "", bars: bool = False, w: int = 120, h: int = 36) -> str:
-    uri = sparkline_uri(values, color, w, h, bars)
+def sparkline_img(values, color: str, cls: str = "", bars: bool = False, w: int = 120, h: int = 36, draw: bool = False) -> str:
+    uri = sparkline_uri(values, color, w, h, bars, draw)
     c = f"ll-spark {cls}".strip()
     return f'<img class="{_e(c)}" src="{uri}" alt="" aria-hidden="true">' if uri else f'<span class="{_e(c)} ll-spark-empty"></span>'
 
@@ -101,11 +109,13 @@ def logo_html() -> str:
             '<div class="ll-logo-sub">Giám sát thanh khoản</div></div></div>')
 
 
-def topbar_html(day: date | None, level: str, label: str, last) -> str:
-    """One row: the session pill with the connection status and the pill with the time of the latest frame."""
+def topbar_html(day: date | None, level: str, label: str, last, replay: bool = False) -> str:
+    """The aqua band: the session chip with the connection status and the chip with the time of the latest frame.
+    A collected (historical) day gets no live dot. Only while the replay plays does the chip carry the pulsing dot and say so."""
     shown = "chưa có" if not _ok(last) else f"{last:%Y-%m-%d %H:%M:%S}"
     session = "Chưa có phiên" if day is None else f"Phiên {day:%d/%m/%Y}"
-    return (f'<div class="ll-topbar"><span class="ll-pill ll-pill-{_e(level)}"><span class="ll-dot"></span>{_e(session)} · {_e(label.split(" (")[0])}</span>'
+    lead = '<span class="ll-pulse"></span>Đang phát lại · ' if replay else ""
+    return (f'<div class="ll-topbar"><span class="ll-pill ll-pill-{_e(level)}">{lead}{_e(session)} · <span class="ll-st">{_e(label.split(" (")[0])}</span></span>'
             f'<span class="ll-pill ll-pill-time">Cập nhật gần nhất {_e(shown)}</span></div>')
 
 
@@ -127,15 +137,16 @@ class KpiSpec:
     progress: float | None = None
 
 
-def kpi_row_html(cards: list[KpiSpec]) -> str:
-    out = ['<div class="ll-kpi-row">']
+def kpi_row_html(cards: list[KpiSpec], animate: bool = True) -> str:
+    """animate: the cards rise in and the sparklines draw themselves once (CSS under prefers-reduced-motion: no-preference); False for replay re-renders."""
+    out = ['<div class="ll-kpi-row"' + (" data-enter" if animate else "") + ">"]
     for c in cards:
         chips = "".join(f'<span class="ll-chip">{_e(x)}</span>' for x in c.chips)
         progress = (f'<div class="ll-progress"><span style="width:{max(0.0, min(c.progress, 1.0)) * 100:.0f}%"></span></div>' if c.progress is not None else "")
         out.append(
             f'<div class="ll-kpi{" ll-kpi-hero" if c.hero else ""}"><div class="ll-k-label">{_e(c.label)}</div>'
             f'<div class="ll-k-value"><span>{_e(c.value)}</span><small>{_e(c.unit)}</small></div>'
-            f'<div class="ll-chips">{chips}</div>{progress}<div class="ll-k-spark">{sparkline_img(c.series, c.color, bars=c.bars, w=140, h=44)}</div></div>')
+            f'<div class="ll-chips">{chips}</div>{progress}<div class="ll-k-spark">{sparkline_img(c.series, c.color, bars=c.bars, w=140, h=44, draw=animate and not c.bars)}</div></div>')
     out.append("</div>")
     return "".join(out)
 
@@ -152,17 +163,17 @@ def ranking_kpi_specs(ranking: pd.DataFrame, timeline: pd.DataFrame, n_alerts: i
     cum_volume = timeline["volume"].cumsum().tolist() if not timeline.empty else []
     return [
         KpiSpec("GTGD khớp trong ngày (gồm ATO/ATC)", ty(trade_value), "tỷ", [f"{vi(n_traded)} mã có giao dịch"], ACCENT, cum_volume),
-        KpiSpec("Mã có cảnh báo thống kê", vi(n_alert_symbols), "mã", ["ngưỡng tạm thời", f"{vi(n_alert_level)} cảnh báo mức ALERT"], VIOLET,
+        KpiSpec("Mã có cảnh báo thống kê", vi(n_alert_symbols), "mã", ["ngưỡng tạm thời", f"{vi(n_alert_level)} cảnh báo mức ALERT"], ALERT,
                 timeline["n_alerts"].tolist() if not timeline.empty else [], bars=True),
-        KpiSpec("Khối lượng khớp liên tục", vi(total_volume / 1e6, 1), "triệu cp", vol_chips, "#FFFFFF",
+        KpiSpec("Khối lượng khớp liên tục", vi(total_volume / 1e6, 1), "triệu cp", vol_chips, INK,
                 timeline["volume"].tolist() if not timeline.empty else [], hero=True, progress=hose_share),
-        KpiSpec("Spread trung vị", vi(spread, 1), "bps", spread_chips, AMBER,
+        KpiSpec("Spread trung vị", vi(spread, 1), "bps", spread_chips, WATCH,
                 [float(x) for x in timeline["spread_median"].dropna()] if not timeline.empty else []),
     ]
 
 
 # ------------------------------------------------------------------------------------------------ ranking table
-def rank_table_html(rows: pd.DataFrame) -> str:
+def rank_table_html(rows: pd.DataFrame, animate: bool = True) -> str:
     """The ranking as an HTML table: rank badge, symbol and board, last price, volume, traded value, spread, depth, buy slippage, spread trend."""
     if rows is None or rows.empty:
         return '<div class="ll-empty">Không có mã nào khớp bộ lọc.</div>'
@@ -177,7 +188,7 @@ def rank_table_html(rows: pd.DataFrame) -> str:
             f'<td class="r">{price(r.last_price)}</td><td class="r">{shares(r.volume_total)}</td><td class="r">{ty(r.trade_value)}</td>'
             f'<td class="r"><b>{vi(r.spread_bps_median, 1)}</b><small> bps</small></td><td class="r">{shares(depth) if depth else MISSING}</td>'
             f'<td class="r">{vi(r.slippage_buy_bps, 1)}</td><td>{sparkline_img(r.spread_trend, ACCENT, w=110, h=30)}</td></tr>')
-    return f'<div class="ll-table-wrap"><table class="ll-table">{head}<tbody>{"".join(body)}</tbody></table></div>'
+    return f'<div class="ll-table-wrap"{" data-enter" if animate else ""}><table class="ll-table">{head}<tbody>{"".join(body)}</tbody></table></div>'
 
 
 # ------------------------------------------------------------------------------------------------ right rail
@@ -188,14 +199,15 @@ _METRIC_SENTENCE = {
 }
 
 
-def alert_card_html(episodes: pd.DataFrame, upto=None, limit: int = 8) -> str:
+def alert_card_html(episodes: pd.DataFrame, upto=None, limit: int = 8, animate: bool = True) -> str:
     """"Đợt cảnh báo nổi bật": the newest alert episodes, each with a level chip and a sentence."""
     from liquidity_lens.app import view_logic as v          # alert_feed_episodes lives with the other pure view logic
 
     rows = v.alert_feed_episodes(episodes, upto, limit)
+    enter = " data-enter" if animate else ""
     head = '<div class="ll-rail-head"><h3>Đợt cảnh báo nổi bật</h3><span class="ll-chip ll-chip-warn">ngưỡng tạm thời</span></div>'
     if rows is None or rows.empty:
-        return f'<div class="ll-rail-card ll-alerts">{head}<div class="ll-empty">Chưa có cảnh báo.</div></div>'
+        return f'<div class="ll-rail-card ll-alerts"{enter}>{head}<div class="ll-empty">Chưa có cảnh báo.</div></div>'
     items = []
     for r in rows.itertuples():
         pos, neg = _METRIC_SENTENCE.get(str(r.metric), (str(r.metric), str(r.metric)))
@@ -207,7 +219,7 @@ def alert_card_html(episodes: pd.DataFrame, upto=None, limit: int = 8) -> str:
             f'<div class="ll-alert-item"><div class="ll-alert-top"><b>{_e(r.symbol)}</b><span class="ll-alert-board">{_e(r.board)}</span>'
             f'<span class="ll-chip ll-chip-{sev}">{_e(r.peak_severity)}</span></div>'
             f'<p>{_e(pos if r.peak_z >= 0 else neg)}: z = {z}, {when} ({_e(r.n_alerts)} cảnh báo)</p></div>')
-    return f'<div class="ll-rail-card ll-alerts">{head}{"".join(items)}</div>'
+    return f'<div class="ll-rail-card ll-alerts"{enter}>{head}{"".join(items)}</div>'
 
 
 def board_value_rows(summary: pd.DataFrame) -> list[tuple[str, int, float]]:
