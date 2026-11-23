@@ -22,7 +22,7 @@ from liquidity_lens.app import charts, dbcache, html_ui
 from liquidity_lens.app import queries as q
 from liquidity_lens.app import view_logic as v
 
-PAGES = ("Xếp hạng thanh khoản", "Chi tiết mã", "Cảnh báo")
+PAGES = ("Xếp hạng thanh khoản", "Chi tiết mã", "Cảnh báo", "Phương pháp & giới hạn")
 ALL_SYMBOLS = "(tất cả)"
 TOP_N = 20
 REPLAY_STEPS = {"1 phút / giây": 1, "3 phút / giây": 3, "10 phút / giây": 10}
@@ -80,19 +80,31 @@ def _topbar(status_row: pd.DataFrame, sample: dict | None, day: date | None, rep
     cs = v.connection_status(status_row, datetime.now(config.TZ), sample=bool(sample))
     last = status_row.iloc[0]["last_received_at"]
     st.html(html_ui.topbar_html(day, cs.level, cs.label, None if pd.isna(last) else last, replay=replay))
+    st.html(html_ui.app_header_html(v.PRODUCT_GOAL, v.PRODUCT_AUDIENCE))
     banner = v.sample_banner(sample)
     if banner:
         st.warning(banner)
     return cs.caption
 
 
-def _footer(status_caption: str | None = None) -> None:
-    with st.expander("Phương pháp tính và giới hạn"):
-        st.markdown(f"**Mục tiêu.** {v.PRODUCT_GOAL}")
-        st.markdown(f"**Đối tượng.** {v.PRODUCT_AUDIENCE}")
-        if status_caption:
-            st.caption(status_caption + " Múi giờ Asia/Ho_Chi_Minh.")
-        st.markdown(v.METHODS_MARKDOWN)
+def _goto_methods() -> None:
+    st.session_state["page"] = PAGES[3]
+
+
+def _footer() -> None:
+    """One short line on every page; the full text is on the methods page."""
+    c1, c2 = st.columns([1, 4], vertical_alignment="center")
+    c1.button("Phương pháp & giới hạn →", on_click=_goto_methods, key=f"goto_methods_{st.session_state.get('page')}")
+    c2.caption("Công thức, giới hạn dữ liệu và cách đọc cảnh báo nằm ở trang này. Chỉ báo mô tả, không dự báo giá, không khuyến nghị mua hoặc bán.")
+
+
+def page_methods(status_caption: str | None = None) -> None:
+    st.html(html_ui.page_title_html("Phương pháp & giới hạn", "Cách tính các chỉ số, cách đọc cảnh báo và những giới hạn đã biết của dữ liệu."))
+    st.markdown(f"**Mục tiêu.** {v.PRODUCT_GOAL}")
+    st.markdown(f"**Đối tượng.** {v.PRODUCT_AUDIENCE}")
+    if status_caption:
+        st.caption(status_caption + " Múi giờ Asia/Ho_Chi_Minh.")
+    st.markdown(v.METHODS_MARKDOWN)
     st.caption(v.DISCLAIMER)
 
 
@@ -317,7 +329,7 @@ def page_ranking(path: str, day: date) -> None:
         trends = _call(path, "liquidity_trends", (day,))                  # all symbols; the merge keeps the ranking's symbols
         slip = _call(path, "slippage_ranking", (day,), (("window", window),))
         stats = _call(path, "symbol_window_stats", (day,), (("window", window),))
-        table = (ranking.merge(trends, on="symbol", how="left").merge(slip[["symbol", "slippage_buy_bps"]], on="symbol", how="left")
+        table = (ranking.merge(trends, on="symbol", how="left").merge(slip[["symbol", "slippage_buy_bps", "snapshot_ts"]].rename(columns={"snapshot_ts": "slippage_snapshot"}), on="symbol", how="left")
                  .merge(stats[["symbol", "obi3_median"]], on="symbol", how="left").merge(trades[["symbol", "last_price", "trade_value"]], on="symbol", how="left"))
         vol_alert_symbols = set(alerts.loc[alerts["metric"] == "volume", "symbol"]) if not alerts.empty else set()
         shown = v.apply_slippage_filter(v.apply_obi_filter(v.apply_preset(table, preset, vol_alert_symbols), obi_label), slip_label).reset_index(drop=True)
@@ -328,8 +340,10 @@ def page_ranking(path: str, day: date) -> None:
         n_rows, capped = v.row_limit(rows_label, len(shown))
         listed = v.sort_table(shown, sort_label).head(n_rows)
         top = shown.head(TOP_N)                                  # the charts always use the 20 tightest symbols
-        st.html(f'<div class="ll-rail-head" style="margin:6px 4px 8px"><h3>Xếp hạng thanh khoản</h3></div>' + html_ui.rank_table_html(listed))
+        slip_title = v.slippage_title(listed["slippage_snapshot"])
+        st.html(f'<div class="ll-rail-head" style="margin:6px 4px 8px"><h3>Xếp hạng thanh khoản</h3></div>' + html_ui.rank_table_html(listed, slippage_title=slip_title))
         st.caption(v.rows_caption(len(listed), len(shown), capped))
+        st.caption(v.SLIPPAGE_DASH_NOTE)
         st.caption(f"Thứ hạng (#) và thứ tự mặc định theo spread trung vị tăng dần rồi độ sâu giảm dần; ô Sắp xếp chỉ đổi thứ tự hiển thị. Giá cuối và GTGD lấy từ trade_tick "
                    "(giá cuối là lần khớp cuối cùng trong ngày, gồm khớp định kỳ ATO/ATC; GTGD là tổng giá x khối lượng của mọi lần khớp, gồm ATO/ATC). "
                    f"Cột slippage mua: {v.SLIPPAGE_LABEL} Lấy ở snapshot cuối cùng của khung giờ đang chọn.")
@@ -368,9 +382,9 @@ def page_ranking(path: str, day: date) -> None:
                     "depth_bid3_median": st.column_config.ProgressColumn("Độ sâu bid 3 mức", format="%d", min_value=0, max_value=depth_max),
                     "depth_ask3_median": st.column_config.ProgressColumn("Độ sâu ask 3 mức", format="%d", min_value=0, max_value=depth_max),
                     "slippage_buy_bps": st.column_config.TextColumn(
-                        f"Slippage mua {v.money_label(config.SLIPPAGE_NOTIONALS_VND[0])} (bps)",
+                        f"{slip_title} (bps)",
                         help=v.SLIPPAGE_LABEL + " Tính trên snapshot cuối cùng của khung giờ đang chọn; — là ba mức không đủ độ sâu."),
-                    "volume_total": st.column_config.NumberColumn("Khối lượng", format="%d"),
+                    "volume_total": st.column_config.NumberColumn("KL khớp (cp)", format="%d"),
                     "volume_trend": st.column_config.BarChartColumn("KL theo khung 30 phút"),
                     "n_bars": st.column_config.NumberColumn("Số bar", format="%d", width="small"),
                 })
@@ -384,11 +398,12 @@ def page_ranking(path: str, day: date) -> None:
 
 
 # ------------------------------------------------------------------------------------------ page 2
-def page_symbol(path: str, day: date, symbol: str | None) -> None:
+def page_symbol(path: str, day: date, symbols: list[str]) -> None:
     st.header("Chi tiết mã")
-    if symbol is None:
+    if not symbols:
         st.info("Không có mã nào có dữ liệu cho ngày/sàn đã chọn.")
         return
+    symbol = st.selectbox("Chọn mã (gõ để tìm)", symbols, key="symbol_Chi tiết mã")      # a selectbox filters its list as you type
     _symbol_detail(path, day, symbol, key="page")
 
 
@@ -485,7 +500,7 @@ def main() -> None:
                         "`python scripts/materialize.py --date YYYY-MM-DD` rồi bấm 'Làm mới dữ liệu'.")
             else:
                 st.info("Cơ sở dữ liệu chưa có dữ liệu. Chạy collector để thu dữ liệu, rồi chạy scripts/materialize.py.")
-            _footer(status_caption)
+            _footer()
             return
 
         day_options = sorted(days["day"], reverse=True)
@@ -502,7 +517,7 @@ def main() -> None:
         symbols = v.filter_board(all_ranking, board, rerank=True)["symbol"].tolist()        # liquidity-rank order: the default symbol is a liquid one
         options = ([ALL_SYMBOLS] if page == PAGES[2] else []) + symbols
         with select_slot:
-            chosen = st.selectbox("Mã", options, key=f"symbol_{page}") if options else None
+            chosen = st.selectbox("Mã", options, key=f"symbol_{page}") if options and page == PAGES[2] else None
 
         # deep link ?ma=FPT opens the symbol dialog once when the page is loaded
         every_symbol = all_ranking["symbol"].tolist()
@@ -514,13 +529,16 @@ def main() -> None:
         if page == PAGES[0]:
             page_ranking(path, day)
         elif page == PAGES[1]:
-            page_symbol(path, day, chosen)
+            page_symbol(path, day, symbols)
         else:
             page_alerts(path, day, board, None if chosen in (None, ALL_SYMBOLS) else chosen)
     except q.DatabaseUnavailable as exc:
         st.error(f"Lỗi khi đọc cơ sở dữ liệu: {exc}. Không có số liệu nào được hiển thị.")
         return
-    _footer(status_caption)
+    if page == PAGES[3]:
+        page_methods(status_caption)
+    else:
+        _footer()
 
 
 main()

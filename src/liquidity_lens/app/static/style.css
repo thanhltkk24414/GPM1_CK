@@ -91,6 +91,12 @@ h2, h3 { color: var(--ink); font-weight: 700; letter-spacing: -0.2px; }
 .ll-h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.8px; margin: 0; padding: 0; color: var(--ink); line-height: 1.1; }
 .ll-lead { margin: 6px 0 0; color: var(--muted); font-size: 0.98rem; }
 
+/* ---- common header of every page ---- */
+.ll-appheader { margin: 0 0 14px; font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+.ll-appname { font-size: 1.05rem; font-weight: 800; color: var(--teal-text); letter-spacing: 0.2px; }
+.ll-appheader p { margin: 2px 0 0; font-size: 0.86rem; color: var(--muted); line-height: 1.4; }
+.ll-appheader b { color: var(--ink); }
+
 /* ---- cards: white, grey border ---- */
 .ll-kpi, .ll-rail-card, .ll-table-wrap, .st-key-filters { background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
 [data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [data-testid="stExpander"] {

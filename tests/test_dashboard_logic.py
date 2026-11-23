@@ -48,11 +48,11 @@ def test_alert_episodes_merge_same_symbol_and_metric_within_five_minutes(tmp_pat
     assert len(e) == 4
     first = e[(e.symbol == "AAA") & (e.metric == "obi3")].iloc[0]
     assert first.start == pd.Timestamp(f"{DAY} 10:00", tz=TZ) and first.end == pd.Timestamp(f"{DAY} 10:08", tz=TZ)
-    assert first.n_alerts == 3 and first.duration_minutes == 8
+    assert first.n_alerts == 3 and first.duration_minutes == 9
     assert first.peak_z == -4.5 and first.peak_severity == "ALERT"      # signed z of the largest |z|; worst severity
     assert first.board == "HOSE"
     second = e[(e.symbol == "AAA") & (e.metric == "obi3")].iloc[1]
-    assert second.n_alerts == 1 and second.duration_minutes == 0 and second.peak_severity == "WATCH"
+    assert second.n_alerts == 1 and second.duration_minutes == 1 and second.peak_severity == "WATCH"
 
 
 def test_alert_episodes_agree_with_count_episodes(tmp_path):

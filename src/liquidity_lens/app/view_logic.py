@@ -137,12 +137,12 @@ DISCLAIMER = (
 
 PRODUCT_NAME = "Liquidity Lens"
 PRODUCT_GOAL = (
-    "Giám sát thanh khoản và mất cân bằng sổ lệnh của cổ phiếu trên HOSE, HNX và UPCOM theo từng phút, dựa trên dữ liệu "
-    "sổ lệnh 3 mức và khớp lệnh thu từ SSI FastConnect Data (WebSocket)."
+    "Giám sát thanh khoản và mất cân bằng sổ lệnh của cổ phiếu HOSE, HNX và UPCOM theo từng phút, từ sổ lệnh 3 mức giá và khớp lệnh "
+    "thu từ SSI FastConnect Data."
 )
 PRODUCT_AUDIENCE = (
-    "Sinh viên, nhà nghiên cứu và nhà phân tích tài chính cần so sánh thanh khoản giữa các mã và sàn, và tìm các phút "
-    "có hoạt động bất thường để xem xét thêm. Không dành cho ra quyết định giao dịch tự động."
+    "Nhà đầu tư cá nhân, chuyên viên phân tích, sinh viên và nhà nghiên cứu cần so sánh thanh khoản giữa các mã và sàn, hoặc tìm các phút "
+    "có hoạt động bất thường để xem xét thêm. Công cụ mô tả, không đưa ra khuyến nghị giao dịch."
 )
 
 METHODS_MARKDOWN = """
@@ -364,6 +364,16 @@ def alert_kpis(summary: dict) -> list[KpiCard]:
         KpiCard("severe", "Cảnh báo mức ALERT", float(summary["n_alert_severity"]), _vi_int(summary["n_alert_severity"]), "|z| đạt p99"),
         KpiCard("symbols", "Số mã có cảnh báo", float(summary["n_symbols"]), _vi_int(summary["n_symbols"]), "mã"),
     ]
+
+
+SLIPPAGE_DASH_NOTE = ("Dấu — ở cột slippage nghĩa là ba mức giá tốt nhất của sổ lệnh không đủ độ sâu để khớp hết 100 triệu đồng "
+                      "(hoặc snapshot đó bị cờ chất lượng nên không dùng); không có số để so sánh.")
+
+
+def slippage_title(snapshots: "pd.Series") -> str:
+    """Title of the slippage column: the latest snapshot time among the rows shown (each symbol uses its own last snapshot of the window)."""
+    ts = pd.to_datetime(snapshots, errors="coerce").dropna()
+    return "Slippage mua 100tr" + ("" if ts.empty else f" (snapshot {ts.max():%H:%M})")
 
 
 SLIPPAGE_LABEL = "Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo."

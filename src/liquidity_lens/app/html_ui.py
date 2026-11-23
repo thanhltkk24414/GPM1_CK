@@ -40,6 +40,11 @@ def price(x) -> str:
     return MISSING if not _ok(x) else vi(round(float(x)), 0)
 
 
+def kshares(x) -> str:
+    """Shares in thousands (nghìn cp), one decimal, one unit for the whole column: 15.300.000 -> '15.300,0'."""
+    return MISSING if not _ok(x) else vi(float(x) / 1e3, 1)
+
+
 def shares(x) -> str:
     """15.300.000 -> '15,3 tr', 482.100 -> '482,1 N' (nghìn), below a thousand as it is."""
     if not _ok(x):
@@ -119,6 +124,12 @@ def topbar_html(day: date | None, level: str, label: str, last, replay: bool = F
             f'<span class="ll-pill ll-pill-time">Cập nhật gần nhất {_e(shown)}</span></div>')
 
 
+def app_header_html(goal: str, audience: str) -> str:
+    """Header of every page: the product name, one line of purpose and one line of audience."""
+    return (f'<div class="ll-appheader"><div class="ll-appname">Liquidity Lens</div>'
+            f'<p><b>Mục tiêu.</b> {_e(goal)}</p><p><b>Đối tượng.</b> {_e(audience)}</p></div>')
+
+
 def page_title_html(title: str, sub: str = "") -> str:
     return f'<div class="ll-pagehead"><h1 class="ll-h1">{_e(title)}</h1><p class="ll-lead">{_e(sub)}</p></div>'
 
@@ -173,21 +184,25 @@ def ranking_kpi_specs(ranking: pd.DataFrame, timeline: pd.DataFrame, n_alerts: i
 
 
 # ------------------------------------------------------------------------------------------------ ranking table
-def rank_table_html(rows: pd.DataFrame, animate: bool = True) -> str:
+def _snap_title(ts) -> str:
+    return f' title="snapshot {ts:%H:%M:%S}"' if _ok(ts) else ""
+
+
+def rank_table_html(rows: pd.DataFrame, animate: bool = True, slippage_title: str = "Slippage mua 100tr") -> str:
     """The ranking as an HTML table: rank badge, symbol and board, last price, volume, traded value, spread, depth, buy slippage, spread trend."""
     if rows is None or rows.empty:
         return '<div class="ll-empty">Không có mã nào khớp bộ lọc.</div>'
-    head = ("<thead><tr><th>Mã · Sàn</th><th class=\"r\">Giá cuối</th><th class=\"r\">KL khớp</th><th class=\"r\">GTGD (tỷ)</th><th class=\"r\">Spread</th>"
-            "<th class=\"r\">Độ sâu 3 mức</th><th class=\"r\">Slippage mua 100 tr</th><th>Xu hướng spread (30 phút)</th></tr></thead>")
+    head = (f"<thead><tr><th>Mã · Sàn</th><th class=\"r\">Giá cuối</th><th class=\"r\">KL khớp (nghìn cp)</th><th class=\"r\">GTGD (tỷ)</th><th class=\"r\">Spread</th>"
+            f"<th class=\"r\">Độ sâu 3 mức (nghìn cp)</th><th class=\"r\">{_e(slippage_title)}</th><th>Xu hướng spread (30 phút)</th></tr></thead>")
     body = []
     for r in rows.itertuples():
         depth = (0 if not _ok(r.depth_bid3_median) else float(r.depth_bid3_median)) + (0 if not _ok(r.depth_ask3_median) else float(r.depth_ask3_median))
         board = _e(r.board)
         body.append(
             f'<tr><td><span class="ll-rank ll-rank-{board}">#{_e(r.rank)}</span><span class="ll-sym-cell"><b>{_e(r.symbol)}</b><small>{board}</small></span></td>'
-            f'<td class="r">{price(r.last_price)}</td><td class="r">{shares(r.volume_total)}</td><td class="r">{ty(r.trade_value)}</td>'
-            f'<td class="r"><b>{vi(r.spread_bps_median, 1)}</b><small> bps</small></td><td class="r">{shares(depth) if depth else MISSING}</td>'
-            f'<td class="r">{vi(r.slippage_buy_bps, 1)}</td><td>{sparkline_img(r.spread_trend, ACCENT, w=110, h=30)}</td></tr>')
+            f'<td class="r">{price(r.last_price)}</td><td class="r">{kshares(r.volume_total)}</td><td class="r">{ty(r.trade_value)}</td>'
+            f'<td class="r"><b>{vi(r.spread_bps_median, 1)}</b><small> bps</small></td><td class="r">{kshares(depth) if depth else MISSING}</td>'
+            f'<td class="r"{_snap_title(getattr(r, "slippage_snapshot", None))}>{vi(r.slippage_buy_bps, 1)}</td><td>{sparkline_img(r.spread_trend, ACCENT, w=110, h=30)}</td></tr>')
     return f'<div class="ll-table-wrap"{" data-enter" if animate else ""}><table class="ll-table">{head}<tbody>{"".join(body)}</tbody></table></div>'
 
 

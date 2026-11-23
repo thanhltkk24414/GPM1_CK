@@ -347,7 +347,7 @@ def alert_episodes(
     """Alerts merged into episodes: alerts of the same symbol and metric at most `gap_minutes` apart are one episode
     (same rule as analytics.calibration.count_episodes). The alerts table is not changed.
 
-    Columns: symbol, board, metric, start, end, n_alerts, duration_minutes (end - start), peak_z (signed z of the
+    Columns: symbol, board, metric, start, end, n_alerts, duration_minutes (end - start + 1: a one-minute episode lasts 1 minute), peak_z (signed z of the
     alert with the largest |z|), peak_severity (ALERT if any alert of the episode is ALERT, else WATCH).
     Order: start, symbol, metric. A volume episode means volume rose unusually (volume z-scores are never very negative).
     """
@@ -363,7 +363,7 @@ def alert_episodes(
         start, end = g["minute"].min(), g["minute"].max()
         rows.append({
             "symbol": g["symbol"].iloc[0], "board": g["board"].iloc[0], "metric": g["metric"].iloc[0],
-            "start": start, "end": end, "n_alerts": len(g), "duration_minutes": int((end - start).total_seconds() // 60),
+            "start": start, "end": end, "n_alerts": len(g), "duration_minutes": int((end - start).total_seconds() // 60) + 1,
             "peak_z": float(peak["z"]), "peak_severity": "ALERT" if (g["severity"] == "ALERT").any() else "WATCH",
         })
     out = pd.DataFrame(rows).sort_values(["start", "symbol", "metric"]).reset_index(drop=True)

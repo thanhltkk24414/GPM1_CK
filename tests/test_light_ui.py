@@ -153,7 +153,7 @@ ROWS = pd.DataFrame({
 def test_ranking_table_is_html_with_units_dashes_and_a_sparkline_per_row():
     h = html_ui.rank_table_html(ROWS)
     assert h.startswith('<div class="ll-table-wrap"') and "<table" in h and h.count("<tr") == 1 + 2
-    for needle in ("FPT", "HOSE", "47.000", "15,3 tr", "721,8", "10,6", "bps", "7,5", "Giá cuối", "GTGD (tỷ)", "Spread", "Slippage mua"):
+    for needle in ("FPT", "HOSE", "47.000", "15.300,0", "721,8", "10,6", "bps", "7,5", "Giá cuối", "GTGD (tỷ)", "Spread", "Slippage mua"):
         assert needle in h, needle
     assert h.count("ll-spark") == 2
     acv = h[h.index("ACV"):]
