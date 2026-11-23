@@ -168,7 +168,7 @@ của chính sàn đó). Không lấy trung bình, không điền tiếp: phút 
 
 **Z-score và cảnh báo.** `z = (x − trung bình) / σ`, với trung bình và σ (mẫu) của tối đa 30 thanh (phút có thanh) trước đó, tối thiểu 15 quan sát, của cùng mã, cùng ngày,
 cùng buổi sáng hoặc chiều (bề rộng thực tế của 30 thanh: trung vị 31 phút, p90 67 phút, p99 119 phút). Mẫu số có sàn để cửa sổ phẳng không cho z cực lớn: spread_bps không nhỏ
-hơn 10% của |trung bình| và không nhỏ hơn {SPREAD_FLOOR} bps; OBI3 không nhỏ hơn {OBI3_FLOOR} (p10 của σ trượt trên phiên 18/11); volume không nhỏ hơn 10% của |trung bình| và không
+hơn 10% của |trung bình| và không nhỏ hơn {SPREAD_FLOOR} bước giá của chính phút đó (quy ra bps theo giá giữa; z gần bằng số bước giá spread nới rộng); OBI3 không nhỏ hơn {OBI3_FLOOR} (p10 của σ trượt trên phiên 18/11); volume không nhỏ hơn 10% của |trung bình| và không
 nhỏ hơn {VOLUME_FLOOR} cổ phiếu (10 lô chẵn). Z vững (trung vị và MAD) là một tùy chọn trong cấu hình, không dùng mặc định vì MAD gần 0 trên chuỗi thưa làm z nổ. Cảnh báo WATCH khi
 |z| đạt p95 và ALERT khi đạt p99 của phân phối |z| của từng chỉ số; ALERT cần |z| ở mức p99 trong ít nhất 2 phút liên tiếp của cùng mã và chỉ số, một phút đơn lẻ chỉ là WATCH; mã
 chưa khớp tổng cộng 0,5 tỷ đồng trong ngày (tính đến hết phút đó) thì không có cảnh báo nào. Cảnh báo liên tiếp của cùng mã và chỉ số cách nhau tối đa 5 phút được gộp
@@ -195,7 +195,7 @@ def _vi_floor(x: float, digits: int) -> str:
 def methods_markdown(volume_check: str = NO_RECONCILE_DATA, late_alerts: str = NO_ALERT_RATE_DATA) -> str:
     """The methods text with the two evidence sentences filled in (computed from the database by volume_sentence and late_alert_sentence)."""
     text = _METHODS_TEMPLATE.replace("{VOLUME_CHECK}", volume_check).replace("{LATE_ALERTS}", late_alerts)
-    for token, value in (("{SPREAD_FLOOR}", _vi_floor(config.SPREAD_SIGMA_FLOOR_ABS_BPS, 3)), ("{OBI3_FLOOR}", _vi_floor(config.OBI3_SIGMA_FLOOR_ABS, 3)),
+    for token, value in (("{SPREAD_FLOOR}", _vi_floor(config.SPREAD_SIGMA_FLOOR_TICKS, 0)), ("{OBI3_FLOOR}", _vi_floor(config.OBI3_SIGMA_FLOOR_ABS, 3)),
                          ("{VOLUME_FLOOR}", f"{config.VOLUME_SIGMA_FLOOR_ABS:,.0f}".replace(",", "."))):
         text = text.replace(token, value)
     return text

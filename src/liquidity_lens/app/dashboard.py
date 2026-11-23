@@ -18,12 +18,13 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 from liquidity_lens import config
+from liquidity_lens.analytics import validation_report as vr
 from liquidity_lens.app import charts, html_ui
 from liquidity_lens.app import data_access as da
 from liquidity_lens.app import queries as q
 from liquidity_lens.app import view_logic as v
 
-PAGES = ("Xếp hạng thanh khoản", "Chi tiết mã", "Cảnh báo", "Phương pháp & giới hạn")
+PAGES = ("Xếp hạng thanh khoản", "Chi tiết mã", "Cảnh báo", "Kiểm chứng dữ liệu", "Phương pháp & giới hạn")
 ALL_SYMBOLS = "(tất cả)"
 TOP_N = 20
 REPLAY_STEPS = {"1 phút / giây": 1, "3 phút / giây": 3, "10 phút / giây": 10}
@@ -79,7 +80,7 @@ def _topbar(status_row: pd.DataFrame, sample: dict | None, day: date | None, rep
 
 
 def _goto_methods() -> None:
-    st.session_state["page"] = PAGES[3]
+    st.session_state["page"] = PAGES[4]
 
 
 def _footer() -> None:
@@ -87,6 +88,62 @@ def _footer() -> None:
     c1, c2 = st.columns([1, 4], vertical_alignment="center")
     c1.button("Phương pháp & giới hạn →", on_click=_goto_methods, key=f"goto_methods_{st.session_state.get('page')}")
     c2.caption("Công thức, giới hạn dữ liệu và cách đọc cảnh báo nằm ở trang này. Chỉ báo mô tả, không dự báo giá, không khuyến nghị mua hoặc bán.")
+
+
+def page_validation() -> None:
+    """Evidence tables of the data (coverage, quality, reconciliation, spread_ticks, z-score variants, tests). They are READ from docs/validation/, written by
+    scripts/run_validation.py: opening the page does no heavy work."""
+    st.html(html_ui.page_title_html("Kiểm chứng dữ liệu", "Bằng chứng kiểm thử của dữ liệu thu được: độ phủ, chất lượng, đối chiếu khối lượng, tính nguyên của spread_ticks, so sánh z-score, kiểm thử."))
+    frames, meta = vr.load_report(vr.REPORT_DIR)
+    if not frames:
+        st.info("Chưa có báo cáo kiểm chứng. Chạy `python scripts/run_validation.py` (sau 15:00, ngoài giờ thu; mất vài phút) để tạo các bảng trong docs/validation/.")
+        return
+    st.caption(f"Báo cáo tạo lúc {meta.get('generated_at', '?')} từ {meta.get('database', '?')}; các ngày: {', '.join(meta.get('days', []))}. "
+               "Đọc từ docs/validation/, tạo bằng scripts/run_validation.py; trang này không tính lại.")
+
+    def show(key: str, frame: pd.DataFrame | None = None) -> None:
+        df = frames.get(key) if frame is None else frame
+        if df is None or df.empty:
+            st.caption("(không có dữ liệu)")
+        else:
+            st.dataframe(df, hide_index=True, width="stretch")
+
+    st.subheader("1. Độ phủ theo phút theo phiên và sàn")
+    st.caption("Độ phủ = số thanh phút có snapshot dùng được / số phút khớp liên tục của sàn (HOSE 225, HNX 240, UPCOM 270 phút), chỉ tính mã có ít nhất một thanh. "
+               "Ngày có dữ liệu bị mất được ghi ở cột Ghi chú.")
+    show("coverage_board")
+    st.markdown("**Khoảng đứt kết nối**")
+    show("gaps")
+    symbols = frames.get("coverage_symbol")
+    if symbols is not None and not symbols.empty:
+        c1, c2 = st.columns(2)
+        day = c1.selectbox("Ngày (độ phủ theo mã)", sorted(symbols["Ngày"].unique(), reverse=True), key="validation_day")
+        under = c2.number_input("Chỉ hiện mã có độ phủ dưới (%)", min_value=1.0, max_value=100.0, value=50.0, step=5.0, key="validation_cov")
+        low = symbols[(symbols["Ngày"] == day) & (symbols["Độ phủ (%)"] < under)].sort_values("Độ phủ (%)")
+        st.caption(f"{len(low)} mã có độ phủ dưới {under:g}% ngày {day}.")
+        show("coverage_symbol", low.head(300))
+    st.subheader("2. Chất lượng dữ liệu")
+    st.caption("Số snapshot theo cờ chất lượng của book_snapshot (thiếu một phía, sổ chéo, sai thứ tự giá...), snapshot trùng, bản ghi trade trùng hệt hoặc có giá hoặc KL <= 0. "
+               "Snapshot có CROSSED, BID_ORDER, ASK_ORDER, OUT_OF_BAND hoặc BAD_QTY bị loại khỏi thanh phút.")
+    show("quality")
+    st.subheader("3. Đối chiếu khối lượng với securitiesSummary")
+    st.caption("Giới hạn: chỉ 15 mã mỗi ngày (5 mã có giá trị khớp cao nhất mỗi sàn) được đối chiếu, nên kết quả không nói gì về các mã còn lại. "
+               "Ngày 20/11 không khớp vì mất dữ liệu 13:00–14:18.")
+    show("reconcile_days")
+    show("reconcile_symbol")
+    st.subheader("4. Tính nguyên của spread_ticks")
+    st.caption("spread_ticks đếm trên lưới bước giá phải là số nguyên; tỷ lệ không nguyên được tính lại từ bid1 và ask1 gốc của book_snapshot, không suy ngược từ spread.")
+    show("ticks")
+    show("ticks_raw")
+    st.subheader("5. So sánh 3 phương án z-score")
+    st.caption("(0) trước Task 3; (a) z chuẩn không sàn mới; (b) z vững (trung vị/MAD); (c) z chuẩn có sàn mới (phương án đã chọn, trước khi đổi sàn spread sang bước giá). "
+               "Số cảnh báo, số đợt, số ALERT, số mã, |z| lớn nhất và số bar |z| > 50 theo chỉ số.")
+    show("zscore")
+    st.subheader("6. Kiểm thử")
+    st.caption(f"Số test thu thập được: {meta.get('tests_collected', 0)}; kết quả lần chạy gần nhất: {meta.get('tests_result') or '(chưa chạy trong lần xuất này)'}.")
+    show("tests")
+    st.markdown("**Hàm tính toán công khai và test nhắc tới chúng**")
+    show("functions")
 
 
 def page_methods(path: str, status_caption: str | None = None) -> None:
@@ -537,7 +594,7 @@ def main() -> None:
             day = st.selectbox("Ngày", day_options, format_func=lambda d: d.strftime("%d/%m/%Y"))
         status_caption = _topbar(status_row, sample, day, replay=page == PAGES[0] and bool(st.session_state.get("replay_on")))
         board = None
-        if page != PAGES[0]:                                   # the ranking page has its own board filter inside the filter card
+        if page in (PAGES[1], PAGES[2]):                       # the ranking page has its own board filter inside the filter card; the last two pages need none
             board = v.board_arg(st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter"))
         notice = v.gap_notice(_call(path, "data_gaps", (day,)), day)
         if notice:
@@ -559,12 +616,14 @@ def main() -> None:
             page_ranking(path, day)
         elif page == PAGES[1]:
             page_symbol(path, day, symbols)
-        else:
+        elif page == PAGES[2]:
             page_alerts(path, day, board, None if chosen in (None, ALL_SYMBOLS) else chosen)
+        elif page == PAGES[3]:
+            page_validation()
     except q.DatabaseUnavailable as exc:
         st.error(f"Lỗi khi đọc cơ sở dữ liệu: {exc}. Không có số liệu nào được hiển thị.")
         return
-    if page == PAGES[3]:
+    if page == PAGES[4]:
         page_methods(path, status_caption)
     else:
         _footer()
