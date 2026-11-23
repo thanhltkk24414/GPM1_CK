@@ -23,18 +23,21 @@ def score_bars(
     volume_min_nonzero: int = 0,
     method: str = "standard",
     sigma_floor_abs: Mapping[str, float] | None = None,
+    sigma_floor_abs_seq: Mapping[str, Sequence[float | None]] | None = None,
 ) -> list[dict[str, float | None]]:
     """Rolling z-score per metric over the last `window` BARS (not minutes: a minute with no bar is skipped).
     Groups: (symbol, date, AM/PM), so history never crosses lunch or days. `sigma_floor_rel` maps a metric to its relative
     sigma floor (see finance.zscore.rolling_zscore); metrics not named keep the original rule. `volume_min_nonzero` (default 0 = off) gives the
     volume z only when the window holds that many bars with volume > 0; obi3 and spread_bps are never affected.
-    `method` is "standard" or "robust" (finance.zscore.rolling_zscore); `sigma_floor_abs` maps a metric to an absolute floor of the divisor."""
+    `method` is "standard" or "robust" (finance.zscore.rolling_zscore); `sigma_floor_abs` maps a metric to an absolute floor of the divisor and
+    `sigma_floor_abs_seq` maps a metric to a floor per bar (aligned with `bars`)."""
     floors = sigma_floor_rel or {}
     floors_abs = sigma_floor_abs or {}
+    floors_seq = sigma_floor_abs_seq or {}
     groups = [(b.symbol, b.minute.date(), "AM" if b.minute.hour < 12 else "PM") for b in bars]
     per_metric = {
         m: rolling_zscore([getattr(b, m) for b in bars], window, min_periods, groups, floors.get(m, 0.0),
-                          volume_min_nonzero if m == "volume" else 0, method, floors_abs.get(m, 0.0))
+                          volume_min_nonzero if m == "volume" else 0, method, floors_abs.get(m, 0.0), floors_seq.get(m))
         for m in METRICS
     }
     return [{m: per_metric[m][i] for m in METRICS} for i in range(len(bars))]

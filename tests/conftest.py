@@ -25,5 +25,6 @@ def _legacy_zscore_and_alert_rules(monkeypatch):
     monkeypatch.setattr(config, "VOLUME_SIGMA_FLOOR_ABS", 0.0)
     monkeypatch.setattr(config, "OBI3_SIGMA_FLOOR_ABS", 0.0)
     monkeypatch.setattr(config, "SPREAD_SIGMA_FLOOR_ABS_BPS", 0.0)
+    monkeypatch.setattr(config, "SPREAD_SIGMA_FLOOR_TICKS", 0.0)
     monkeypatch.setattr(config, "ALERT_MIN_CONSECUTIVE_MINUTES", 1)
     monkeypatch.setattr(config, "ALERT_MIN_CUM_TRADE_VALUE_VND", 0)

@@ -17,6 +17,7 @@ def rolling_zscore(
     min_nonzero: int = 0,
     method: str = "standard",
     sigma_floor_abs: float = 0.0,
+    sigma_floor_abs_seq: Sequence[float | None] | None = None,
 ) -> list[float | None]:
     """Z-score of values[i] against up to `window` non-None values that precede i in the same group.
 
@@ -30,6 +31,8 @@ def rolling_zscore(
     The divisor is floored: sigma_eff = max(sigma, sigma_floor_rel x |centre|, sigma_floor_abs), where the centre is the mean ("standard") or the median ("robust")
     and sigma is the std or 1.4826 x MAD. Both floors default to 0 (= off, the original rule); with the floors on, a flat or nearly flat window still gives a
     bounded z. `sigma_floor_abs` is in the unit of the series (shares for volume).
+    `sigma_floor_abs_seq` is a floor PER BAR (aligned with `values`, None = no floor for that bar): the divisor of values[i] is also at least sigma_floor_abs_seq[i].
+    It is used for spread_bps, whose natural step is the tick of the bar's own price expressed in bps (k x tick_bps).
 
     `min_nonzero` (default 0 = off) makes z None unless at least that many of the values in the window are > 0 (for a sparse series such as volume, where
     a window of almost only zeros has a tiny spread). It only withholds a z.
@@ -42,10 +45,13 @@ def rolling_zscore(
         raise ValueError("min_nonzero must be >= 0")
     if groups is not None and len(groups) != len(values):
         raise ValueError("groups must have the same length as values")
+    if sigma_floor_abs_seq is not None and len(sigma_floor_abs_seq) != len(values):
+        raise ValueError("sigma_floor_abs_seq must have the same length as values")
     history: dict[Hashable, deque[float]] = defaultdict(lambda: deque(maxlen=window))
     out: list[float | None] = []
     for i, x in enumerate(values):
         hist = history[None if groups is None else groups[i]]
+        floor_i = (sigma_floor_abs_seq[i] or 0.0) if sigma_floor_abs_seq is not None else 0.0
         z: float | None = None
         if x is not None and len(hist) >= max(min_periods, 2) and (not min_nonzero or sum(1 for v in hist if v > 0) >= min_nonzero):
             if method == "robust":
@@ -54,8 +60,8 @@ def rolling_zscore(
             else:
                 centre = statistics.fmean(hist)
                 sd = statistics.stdev(hist)
-            if sigma_floor_rel or sigma_floor_abs:
-                sd = max(sd, sigma_floor_rel * abs(centre), sigma_floor_abs)
+            if sigma_floor_rel or sigma_floor_abs or floor_i:
+                sd = max(sd, sigma_floor_rel * abs(centre), sigma_floor_abs, floor_i)
             if sd > 0 and math.isfinite(sd):
                 z = (x - centre) / sd
         out.append(z)

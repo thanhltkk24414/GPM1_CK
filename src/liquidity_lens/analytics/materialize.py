@@ -83,6 +83,7 @@ def materialize_metrics(
     volume_sigma_floor_abs: float | None = None,
     obi3_sigma_floor_abs: float | None = None,
     spread_sigma_floor_abs: float | None = None,
+    spread_floor_ticks: float | None = None,
     alert_rules: AlertRules | None = None,
 ) -> tuple[int, int]:
     """Rebuild metrics_1m and alerts for one trading day from the raw tables.
@@ -107,6 +108,7 @@ def materialize_metrics(
     volume_sigma_floor_abs = config.VOLUME_SIGMA_FLOOR_ABS if volume_sigma_floor_abs is None else volume_sigma_floor_abs
     obi3_sigma_floor_abs = config.OBI3_SIGMA_FLOOR_ABS if obi3_sigma_floor_abs is None else obi3_sigma_floor_abs
     spread_sigma_floor_abs = config.SPREAD_SIGMA_FLOOR_ABS_BPS if spread_sigma_floor_abs is None else spread_sigma_floor_abs
+    spread_floor_ticks = config.SPREAD_SIGMA_FLOOR_TICKS if spread_floor_ticks is None else spread_floor_ticks
     ensure_metrics_columns(conn)
     day = trading_date.isoformat()
     sym_clause, sym_args = "", ()
@@ -143,7 +145,8 @@ def materialize_metrics(
     )
     scores = score_bars(bars, window=window, min_periods=min_periods, sigma_floor_rel={"spread_bps": spread_sigma_floor_rel, "volume": volume_sigma_floor_rel},
                         volume_min_nonzero=volume_min_nonzero, method=zscore_method, sigma_floor_abs={"volume": volume_sigma_floor_abs, "obi3": obi3_sigma_floor_abs,
-                                                                              "spread_bps": spread_sigma_floor_abs})   # volume z only when the window has enough traded bars; obi3/spread unchanged
+                                                                              "spread_bps": spread_sigma_floor_abs},
+                        sigma_floor_abs_seq={"spread_bps": [spread_floor_ticks * b.tick_bps if b.tick_bps else None for b in bars]})   # volume z only when the window has enough traded bars; obi3/spread unchanged
 
     thresholds = None
     if calibration_dates is not None:

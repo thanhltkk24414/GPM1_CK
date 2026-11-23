@@ -31,6 +31,7 @@ class MinuteBar:
     slip_sell_100m: float | None = None     # None when the three levels are too thin for the amount (analytics/slippage.py), nothing is filled in
     slip_buy_1b: float | None = None
     slip_sell_1b: float | None = None
+    tick_bps: float | None = None            # the price step of the bar's mid price in bps of the mid (tick_size(mid) / mid x 10^4); None without a tick table
 
 
 def _ticks(b: BookSnapshot, b_tick: int | None, ticks_for) -> float | None:
@@ -42,6 +43,11 @@ def _ticks(b: BookSnapshot, b_tick: int | None, ticks_for) -> float | None:
 def _slip(b: BookSnapshot, side: str, q: int) -> float | None:
     res = sl.slippage(side, q, b.bids, b.asks)
     return res.slippage_bps if res.ok else None
+
+
+def _tick_bps(b: BookSnapshot, b_tick: int | None) -> float | None:
+    mid = metrics.mid_price(b)
+    return b_tick / mid * 10_000 if b_tick and mid else None
 
 
 def _minute(ts: datetime) -> datetime:
@@ -109,6 +115,7 @@ def to_minute_bars(
                 volume=volume.get((symbol, minute), 0),
                 slip_buy_100m=_slip(b, sl.BUY, SLIPPAGE_NOTIONALS_VND[0]), slip_sell_100m=_slip(b, sl.SELL, SLIPPAGE_NOTIONALS_VND[0]),
                 slip_buy_1b=_slip(b, sl.BUY, SLIPPAGE_NOTIONALS_VND[1]), slip_sell_1b=_slip(b, sl.SELL, SLIPPAGE_NOTIONALS_VND[1]),
+                tick_bps=_tick_bps(b, b_tick),
             )
         )
     return bars

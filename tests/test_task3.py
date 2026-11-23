@@ -27,7 +27,8 @@ def real_rules(monkeypatch):
     monkeypatch.setattr(config, "VOLUME_SIGMA_FLOOR_REL", 0.10)
     monkeypatch.setattr(config, "VOLUME_SIGMA_FLOOR_ABS", 1000.0)
     monkeypatch.setattr(config, "OBI3_SIGMA_FLOOR_ABS", 0.05829)
-    monkeypatch.setattr(config, "SPREAD_SIGMA_FLOOR_ABS_BPS", 0.01508)
+    monkeypatch.setattr(config, "SPREAD_SIGMA_FLOOR_ABS_BPS", 0.0)
+    monkeypatch.setattr(config, "SPREAD_SIGMA_FLOOR_TICKS", 1.0)
     monkeypatch.setattr(config, "ALERT_MIN_CONSECUTIVE_MINUTES", 2)
     monkeypatch.setattr(config, "ALERT_MIN_CUM_TRADE_VALUE_VND", 500_000_000)
 
@@ -48,7 +49,7 @@ def test_the_real_defaults_of_the_config(real_rules):
 def test_the_source_file_of_the_config_has_the_decided_values():
     text = open(config.__file__, encoding="utf-8").read()
     assert 'ZSCORE_METHOD = "standard"' in text and "ALERT_MIN_CONSECUTIVE_MINUTES = 2" in text and "ALERT_MIN_CUM_TRADE_VALUE_VND = 500_000_000" in text
-    assert "OBI3_SIGMA_FLOOR_ABS = 0.05829" in text and "SPREAD_SIGMA_FLOOR_ABS_BPS = 0.01508" in text
+    assert "OBI3_SIGMA_FLOOR_ABS = 0.05829" in text and "SPREAD_SIGMA_FLOOR_ABS_BPS = 0.0" in text and "SPREAD_SIGMA_FLOOR_TICKS = 1.0" in text
     assert "VOLUME_SIGMA_FLOOR_ABS = 1000.0" in text and "10 round lots" in text and "[Giả định] 1,000" not in text
 
 
@@ -310,5 +311,5 @@ def test_the_obi3_floor_bounds_the_z_of_a_flat_window():
 def test_materialize_standard_with_floors_matches_a_direct_computation(conn, real_rules):
     mat.materialize_metrics(conn, S.DAY, window=10, min_periods=5, alert_rules=AlertRules(1, 0))
     rows = conn.execute("SELECT spread_bps, z_spread_bps FROM metrics_1m WHERE symbol = 'AAA' ORDER BY minute").fetchall()
-    expected = rolling_zscore([r["spread_bps"] for r in rows], 10, 5, sigma_floor_rel=config.SPREAD_SIGMA_FLOOR_REL, sigma_floor_abs=0.01508)
+    expected = rolling_zscore([r["spread_bps"] for r in rows], 10, 5, sigma_floor_rel=config.SPREAD_SIGMA_FLOOR_REL)
     assert [r["z_spread_bps"] for r in rows] == pytest.approx(expected, nan_ok=True)

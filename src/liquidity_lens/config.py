@@ -125,10 +125,14 @@ VOLUME_SIGMA_FLOOR_ABS = 1000.0
 # Absolute floors of the divisor for OBI3 and spread_bps: the 10th percentile of the ROLLING sigma (sample std of the 30-bar window, at least 15 observations,
 # same groups as the z-score) of the calibration session. Computed by scripts/compute_sigma_floors.py on 2026-11-23 from the session 2026-11-18
 # (46,145 windows per metric). The spread floor is applied with the relative one: sigma_eff = max(sigma, SPREAD_SIGMA_FLOOR_REL x |mean|, this value).
-# For spread_bps (in bps) it is far under the relative floor (about 3 bps at a 30 bps spread), so it only matters for a spread close to 0.
 SIGMA_FLOOR_SOURCE = {"computed_on": "2026-11-23", "session": "2026-11-18", "percentile": 0.10, "window": 30, "min_periods": 15}
 OBI3_SIGMA_FLOOR_ABS = 0.05829
-SPREAD_SIGMA_FLOOR_ABS_BPS = 0.01508
+# Spread_bps: the p10 floor (0.01508 bps) was far under the relative floor (3 bps at a 30 bps spread) and 8.5% of the windows had sigma = 0, so p10 meant nothing.
+# It is replaced (decision of the project owner, 23/11/2026) by a floor in price steps: sigma_eff = max(sigma, SPREAD_SIGMA_FLOOR_REL x |mean|, k x tick_bps) with
+# tick_bps = tick_size(mid, board) / mid x 10^4 of the bar itself and k = SPREAD_SIGMA_FLOOR_TICKS. The spread moves in whole ticks, so z is about the number of ticks
+# the spread widened against its usual level. docs/design.md section 2.3.
+SPREAD_SIGMA_FLOOR_ABS_BPS = 0.0
+SPREAD_SIGMA_FLOOR_TICKS = 1.0
 
 # An ALERT needs |z| at or above the ALERT threshold in this many consecutive minutes of the same symbol and metric; a single minute is only a WATCH.
 ALERT_MIN_CONSECUTIVE_MINUTES = 2
