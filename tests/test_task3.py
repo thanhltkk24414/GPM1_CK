@@ -21,25 +21,39 @@ TZ = config.TZ
 
 @pytest.fixture()
 def real_rules(monkeypatch):
-    """Switch the real defaults of Task 3 back on (tests/conftest.py turns them off for the older tests)."""
-    monkeypatch.setattr(config, "ZSCORE_METHOD", "robust")
+    """Switch the real defaults of Task 3 back on (tests/conftest.py turns them off for the older tests): standard z-score, the floors of the divisor,
+    ALERT in 2 consecutive minutes, 0.5 billion VND of cumulative traded value."""
+    monkeypatch.setattr(config, "ZSCORE_METHOD", "standard")
     monkeypatch.setattr(config, "VOLUME_SIGMA_FLOOR_REL", 0.10)
     monkeypatch.setattr(config, "VOLUME_SIGMA_FLOOR_ABS", 1000.0)
+    monkeypatch.setattr(config, "OBI3_SIGMA_FLOOR_ABS", 0.05829)
+    monkeypatch.setattr(config, "SPREAD_SIGMA_FLOOR_ABS_BPS", 0.01508)
     monkeypatch.setattr(config, "ALERT_MIN_CONSECUTIVE_MINUTES", 2)
     monkeypatch.setattr(config, "ALERT_MIN_CUM_TRADE_VALUE_VND", 500_000_000)
 
 
+@pytest.fixture()
+def robust_rules(real_rules, monkeypatch):
+    """The same, with the robust z-score (the option kept in the config)."""
+    monkeypatch.setattr(config, "ZSCORE_METHOD", "robust")
+
+
 # ------------------------------------------------------------------------------------------ the real defaults
 def test_the_real_defaults_of_the_config(real_rules):
-    assert (config.ZSCORE_METHOD, config.ALERT_MIN_CONSECUTIVE_MINUTES, config.ALERT_MIN_CUM_TRADE_VALUE_VND) == ("robust", 2, 500_000_000)
+    assert (config.ZSCORE_METHOD, config.ALERT_MIN_CONSECUTIVE_MINUTES, config.ALERT_MIN_CUM_TRADE_VALUE_VND) == ("standard", 2, 500_000_000)
     assert config.VOLUME_SIGMA_FLOOR_REL == 0.10 and config.VOLUME_SIGMA_FLOOR_ABS == 1000.0
-    rules = AlertRules.from_config()
-    assert rules == AlertRules(2, 500_000_000)
+    assert AlertRules.from_config() == AlertRules(2, 500_000_000)
 
 
-def test_the_source_file_of_the_config_says_robust_and_two_minutes():
-    text = (config.__file__ and open(config.__file__, encoding="utf-8").read())
-    assert 'ZSCORE_METHOD = "robust"' in text and "ALERT_MIN_CONSECUTIVE_MINUTES = 2" in text and "ALERT_MIN_CUM_TRADE_VALUE_VND = 500_000_000" in text
+def test_the_source_file_of_the_config_has_the_decided_values():
+    text = open(config.__file__, encoding="utf-8").read()
+    assert 'ZSCORE_METHOD = "standard"' in text and "ALERT_MIN_CONSECUTIVE_MINUTES = 2" in text and "ALERT_MIN_CUM_TRADE_VALUE_VND = 500_000_000" in text
+    assert "OBI3_SIGMA_FLOOR_ABS = 0.05829" in text and "SPREAD_SIGMA_FLOOR_ABS_BPS = 0.01508" in text
+    assert "VOLUME_SIGMA_FLOOR_ABS = 1000.0" in text and "10 round lots" in text and "[Giả định] 1,000" not in text
+
+
+def test_the_floor_source_names_the_date_and_the_session():
+    assert config.SIGMA_FLOOR_SOURCE == {"computed_on": "2026-11-23", "session": "2026-11-18", "percentile": 0.10, "window": 30, "min_periods": 15}
 
 
 # ------------------------------------------------------------------------------------------ robust z-score
@@ -169,12 +183,12 @@ def conn(tmp_path):
     con.close()
 
 
-def test_materialize_uses_the_robust_z_with_the_config_defaults(conn, real_rules):
+def test_materialize_uses_the_robust_z_when_the_config_says_robust(conn, robust_rules):
     mat.materialize_metrics(conn, S.DAY, window=10, min_periods=5, alert_rules=AlertRules(1, 0))
     rows = conn.execute("SELECT obi3, z_obi3 FROM metrics_1m WHERE symbol = 'AAA' ORDER BY minute").fetchall()
-    expected = rolling_zscore([r["obi3"] for r in rows], 10, 5, method="robust")
+    expected = rolling_zscore([r["obi3"] for r in rows], 10, 5, method="robust", sigma_floor_abs=config.OBI3_SIGMA_FLOOR_ABS)
     assert [r["z_obi3"] for r in rows] == pytest.approx([e if e is not None else None for e in expected], nan_ok=True)
-    standard = rolling_zscore([r["obi3"] for r in rows], 10, 5)
+    standard = rolling_zscore([r["obi3"] for r in rows], 10, 5, sigma_floor_abs=config.OBI3_SIGMA_FLOOR_ABS)
     assert expected != standard
 
 
@@ -244,3 +258,57 @@ def test_chart_without_alerts_is_unchanged():
     fig = dashboard._series_figure(_series(), "ABC")
     assert len(fig.data) == 3 and fig.layout.showlegend is False
     assert len(dashboard._series_figure(_series(), "ABC", pd.DataFrame(columns=["minute", "metric", "severity"])).data) == 3
+
+
+# ------------------------------------------------------------------------------------------ floors of OBI3 and spread_bps from the sigma distribution
+def test_rolling_sigma_is_the_std_of_the_preceding_window():
+    from liquidity_lens.finance.zscore import rolling_sigma
+
+    values = [float(i % 7) for i in range(25)]
+    out = rolling_sigma(values, 10, 5)
+    assert out[:5] == [None] * 5
+    assert out[10] == pytest.approx(statistics.stdev(values[0:10])) and out[24] == pytest.approx(statistics.stdev(values[14:24]))
+    groups = ["A"] * 12 + ["B"] * 13
+    out = rolling_sigma(values, 10, 5, groups)
+    assert out[12 + 4] is None and out[12 + 5] == pytest.approx(statistics.stdev(values[12:17]))             # a new group starts empty
+    with pytest.raises(ValueError):
+        rolling_sigma(values, 10, 5, ["A"])
+
+
+def test_sigma_floor_is_the_percentile_of_the_rolling_sigma_of_the_session(tmp_path):
+    import sqlite3
+
+    c = sqlite3.connect(tmp_path / "f.db")
+    c.row_factory = sqlite3.Row
+    c.execute("CREATE TABLE metrics_1m (symbol TEXT, minute TEXT, obi3 REAL, spread_bps REAL)")
+    obi = [0.1 * ((i * 7) % 5) for i in range(40)]                                       # a deterministic wobbly series
+    spread = [10.0 + (i % 3) for i in range(40)]
+    rows = [("AAA", f"2026-11-18T09:{15 + i // 1:02d}:00+07:00" if i < 40 else "", obi[i], spread[i]) for i in range(40)]
+    rows = [(s_, m, o, sp) for (s_, m, o, sp) in rows]
+    c.executemany("INSERT INTO metrics_1m VALUES (?, ?, ?, ?)", rows)
+    from liquidity_lens.finance.zscore import rolling_sigma
+    from liquidity_lens.analytics.alerts import calibrate_threshold
+
+    floors = cal.sigma_floors(c, "2026-11-18", 0.10)
+    groups = [("AAA", "2026-11-18", "AM")] * 40
+    for metric, series in (("obi3", obi), ("spread_bps", spread)):
+        sig = [x for x in rolling_sigma(series, 30, 15, groups) if x is not None]
+        assert floors[metric] == pytest.approx(calibrate_threshold(sig, 0.10)) and floors[metric] > 0
+    assert cal.sigma_floors(c, "2026-12-01") == {"obi3": 0.0, "spread_bps": 0.0}                # no bars that day: no floor
+
+
+def test_the_obi3_floor_bounds_the_z_of_a_flat_window():
+    def bar(i, obi3):
+        return MinuteBar("AAA", datetime(2026, 11, 23, 9, 15, tzinfo=TZ) + timedelta(minutes=i), 100, 50.0, 1.0, 0.1, obi3, 10, 10, 1, 1, 100)
+
+    bars = [bar(i, 0.10) for i in range(20)] + [bar(20, 0.30)]
+    assert score_bars(bars, window=30, min_periods=15)[-1]["obi3"] is None                                  # sigma 0: no z (before)
+    z = score_bars(bars, window=30, min_periods=15, sigma_floor_abs={"obi3": 0.05829})[-1]["obi3"]
+    assert z == pytest.approx(0.20 / 0.05829)
+
+
+def test_materialize_standard_with_floors_matches_a_direct_computation(conn, real_rules):
+    mat.materialize_metrics(conn, S.DAY, window=10, min_periods=5, alert_rules=AlertRules(1, 0))
+    rows = conn.execute("SELECT spread_bps, z_spread_bps FROM metrics_1m WHERE symbol = 'AAA' ORDER BY minute").fetchall()
+    expected = rolling_zscore([r["spread_bps"] for r in rows], 10, 5, sigma_floor_rel=config.SPREAD_SIGMA_FLOOR_REL, sigma_floor_abs=0.01508)
+    assert [r["z_spread_bps"] for r in rows] == pytest.approx(expected, nan_ok=True)

@@ -81,6 +81,8 @@ def materialize_metrics(
     zscore_method: str | None = None,
     volume_sigma_floor_rel: float | None = None,
     volume_sigma_floor_abs: float | None = None,
+    obi3_sigma_floor_abs: float | None = None,
+    spread_sigma_floor_abs: float | None = None,
     alert_rules: AlertRules | None = None,
 ) -> tuple[int, int]:
     """Rebuild metrics_1m and alerts for one trading day from the raw tables.
@@ -103,6 +105,8 @@ def materialize_metrics(
     zscore_method = zscore_method or config.ZSCORE_METHOD
     volume_sigma_floor_rel = config.VOLUME_SIGMA_FLOOR_REL if volume_sigma_floor_rel is None else volume_sigma_floor_rel
     volume_sigma_floor_abs = config.VOLUME_SIGMA_FLOOR_ABS if volume_sigma_floor_abs is None else volume_sigma_floor_abs
+    obi3_sigma_floor_abs = config.OBI3_SIGMA_FLOOR_ABS if obi3_sigma_floor_abs is None else obi3_sigma_floor_abs
+    spread_sigma_floor_abs = config.SPREAD_SIGMA_FLOOR_ABS_BPS if spread_sigma_floor_abs is None else spread_sigma_floor_abs
     ensure_metrics_columns(conn)
     day = trading_date.isoformat()
     sym_clause, sym_args = "", ()
@@ -138,7 +142,8 @@ def materialize_metrics(
         books, trades, refs=refs, tick_for=tick_for, symbol_board=mapping or None, ticks_for=ticks_for
     )
     scores = score_bars(bars, window=window, min_periods=min_periods, sigma_floor_rel={"spread_bps": spread_sigma_floor_rel, "volume": volume_sigma_floor_rel},
-                        volume_min_nonzero=volume_min_nonzero, method=zscore_method, sigma_floor_abs={"volume": volume_sigma_floor_abs})   # volume z only when the window has enough traded bars; obi3/spread unchanged
+                        volume_min_nonzero=volume_min_nonzero, method=zscore_method, sigma_floor_abs={"volume": volume_sigma_floor_abs, "obi3": obi3_sigma_floor_abs,
+                                                                              "spread_bps": spread_sigma_floor_abs})   # volume z only when the window has enough traded bars; obi3/spread unchanged
 
     thresholds = None
     if calibration_dates is not None:

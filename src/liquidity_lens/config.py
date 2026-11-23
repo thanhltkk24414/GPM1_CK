@@ -110,16 +110,25 @@ SLIPPAGE_MIN_DEPTH_SHARE_PCT = 50.0
 
 
 # ---------------------------------------------------------------------------------------------------- z-score method and alert rules (Task 3)
-# Method of the rolling z-score of materialize: "robust" = (x - median) / (1.4826 x MAD) over the same 30-bar window and 15-observation minimum;
-# "standard" = (x - mean) / std, the earlier rule, kept as an option. See docs/design.md section 2.
-ZSCORE_METHOD = "robust"
+# Method of the rolling z-score of materialize: "standard" = (x - mean) / std (decision of the project owner, 23/11/2026, after comparing the three variants of
+# docs/validation/zscore_methods_comparison.csv); "robust" = (x - median) / (1.4826 x MAD) over the same 30-bar window and 15-observation minimum is kept as an
+# option: on a sparse series the MAD is almost 0 and robust z explodes (docs/design.md section 2.3). The name is ZSCORE_METHOD.
+ZSCORE_METHOD = "standard"
 
 # Floor of the divisor for volume, like SPREAD_SIGMA_FLOOR_REL for spread: sigma_eff = max(sigma, VOLUME_SIGMA_FLOOR_REL x |median|, VOLUME_SIGMA_FLOOR_ABS).
 # A thin symbol trades a few hundred shares a minute with almost no spread around that, so a sigma of a few shares makes any trade look enormous.
 # The relative floor scales with the symbol; the absolute floor (shares) is the size under which a change is within the lot granularity (100 shares)
-# and the noise of a thin symbol: 1,000 shares = 10 lots. [Giả định] 1,000, chosen from the sensitivity table of docs/design.md section 2.2.
+# and the noise of a thin symbol: 1,000 shares = 10 round lots (a lot is 100 shares), the table of docs/design.md section 2.3 shows its effect.
 VOLUME_SIGMA_FLOOR_REL = 0.10
 VOLUME_SIGMA_FLOOR_ABS = 1000.0
+
+# Absolute floors of the divisor for OBI3 and spread_bps: the 10th percentile of the ROLLING sigma (sample std of the 30-bar window, at least 15 observations,
+# same groups as the z-score) of the calibration session. Computed by scripts/compute_sigma_floors.py on 2026-11-23 from the session 2026-11-18
+# (46,145 windows per metric). The spread floor is applied with the relative one: sigma_eff = max(sigma, SPREAD_SIGMA_FLOOR_REL x |mean|, this value).
+# For spread_bps (in bps) it is far under the relative floor (about 3 bps at a 30 bps spread), so it only matters for a spread close to 0.
+SIGMA_FLOOR_SOURCE = {"computed_on": "2026-11-23", "session": "2026-11-18", "percentile": 0.10, "window": 30, "min_periods": 15}
+OBI3_SIGMA_FLOOR_ABS = 0.05829
+SPREAD_SIGMA_FLOOR_ABS_BPS = 0.01508
 
 # An ALERT needs |z| at or above the ALERT threshold in this many consecutive minutes of the same symbol and metric; a single minute is only a WATCH.
 ALERT_MIN_CONSECUTIVE_MINUTES = 2

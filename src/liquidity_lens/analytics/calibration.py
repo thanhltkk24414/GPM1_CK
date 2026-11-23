@@ -125,6 +125,20 @@ def _expected_alerts(conn: sqlite3.Connection, trading_date: date, thresholds: T
     return finalize_alerts(found, rules, _cum_values(conn, day, symbols) if rules.min_cum_value_vnd > 0 else None)
 
 
+def sigma_floors(conn: sqlite3.Connection, day: str, percentile: float = 0.10, window: int = 30, min_periods: int = 15) -> dict[str, float]:
+    """Absolute floor of the z-score divisor for obi3 and spread_bps: the `percentile` of the rolling sigma (finance.zscore.rolling_sigma, the groups of the
+    z-score: symbol, day, morning or afternoon) over all the minute bars of `day` in metrics_1m. Read-only. Windows with sigma = 0 count (they are the low end)."""
+    from liquidity_lens.finance.zscore import rolling_sigma
+
+    rows = conn.execute("SELECT symbol, minute, obi3, spread_bps FROM metrics_1m WHERE minute LIKE ? ORDER BY symbol, minute", (day + "%",)).fetchall()
+    groups = [(r["symbol"], r["minute"][:10], "AM" if int(r["minute"][11:13]) < 12 else "PM") for r in rows]
+    out = {}
+    for metric in ("obi3", "spread_bps"):
+        sig = [s for s in rolling_sigma([r[metric] for r in rows], window, min_periods, groups) if s is not None]
+        out[metric] = calibrate_threshold(sig, percentile) if sig else 0.0
+    return out
+
+
 def rebuild_alerts(
     conn: sqlite3.Connection, trading_date: date, thresholds: Thresholds, symbols: Sequence[str] | None = None,
     rules: AlertRules | None = None,

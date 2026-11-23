@@ -62,3 +62,23 @@ def rolling_zscore(
         if x is not None:
             hist.append(x)
     return out
+
+
+def rolling_sigma(
+    values: Sequence[float | None],
+    window: int,
+    min_periods: int,
+    groups: Sequence[Hashable] | None = None,
+) -> list[float | None]:
+    """Sample standard deviation (ddof = 1) of the up to `window` non-None values that precede values[i] in the same group: the divisor of the "standard"
+    z-score before any floor. None when fewer than `min_periods` prior values exist. Used to take a floor from the distribution of sigma."""
+    if groups is not None and len(groups) != len(values):
+        raise ValueError("groups must have the same length as values")
+    history: dict[Hashable, deque[float]] = defaultdict(lambda: deque(maxlen=window))
+    out: list[float | None] = []
+    for i, x in enumerate(values):
+        hist = history[None if groups is None else groups[i]]
+        out.append(statistics.stdev(hist) if len(hist) >= max(min_periods, 2) else None)
+        if x is not None:
+            hist.append(x)
+    return out
