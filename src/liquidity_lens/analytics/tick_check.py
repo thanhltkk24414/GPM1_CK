@@ -61,3 +61,50 @@ def non_integer_examples(conn: sqlite3.Connection, limit: int = 20) -> pd.DataFr
     df["tick_used"] = df["spread_abs"] / df["spread_ticks"]
     df = df.sort_values(["dev", "board", "symbol", "minute"], ascending=[False, True, True, True]).head(limit)
     return df[cols].reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------------------------- check against the raw bid1 and ask1
+def verify_from_snapshots(conn: sqlite3.Connection, days: list[str] | None = None) -> pd.DataFrame:
+    """Recompute the spread in ticks of every stored minute bar from the ORIGINAL bid1 and ask1 of `book_snapshot` (not from the stored spread).
+
+    The snapshot of a bar is the last one of the symbol in that minute whose ask1 - bid1 equals the bar's spread_abs. Columns: symbol, minute, board,
+    bid1, ask1, ticks_raw (finance.metrics.ticks_between), stored (metrics_1m.spread_ticks), stored_ok (stored equals ticks_raw within 1e-6).
+    Bars whose snapshot is not found are left out; their number is in `result.attrs["n_unmatched"]`."""
+    from liquidity_lens.finance.metrics import ticks_between
+
+    all_days = [r[0] for r in conn.execute("SELECT DISTINCT substr(minute, 1, 10) FROM metrics_1m ORDER BY 1")]
+    boards = dict(conn.execute("SELECT symbol, board FROM symbol_board").fetchall())
+    parts, unmatched = [], 0
+    for day in (days or all_days):
+        m = pd.read_sql_query("SELECT symbol, minute, spread_abs, spread_ticks AS stored FROM metrics_1m WHERE minute LIKE ? AND spread_ticks IS NOT NULL",
+                              conn, params=(day + "%",))
+        s = pd.read_sql_query("SELECT symbol, ts, bid_p1 AS bid1, ask_p1 AS ask1 FROM book_snapshot WHERE ts >= ? AND ts < ? AND bid_p1 IS NOT NULL AND ask_p1 IS NOT NULL",
+                              conn, params=(day, day + "T99"))
+        m["m16"], s["m16"] = m["minute"].str[:16], s["ts"].str[:16]
+        j = m.merge(s, on=["symbol", "m16"], how="inner")
+        j = j[(j["ask1"] - j["bid1"]) == j["spread_abs"]].sort_values("ts").drop_duplicates(["symbol", "minute"], keep="last")
+        unmatched += len(m) - len(j)
+        parts.append(j)
+    out = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=["symbol", "minute", "bid1", "ask1", "stored"])
+    out["board"] = out["symbol"].map(boards)
+    out["ticks_raw"] = [ticks_between(b, a, bd, sy) for b, a, bd, sy in zip(out["bid1"], out["ask1"], out["board"], out["symbol"])]
+    out["stored_ok"] = ((out["stored"] - out["ticks_raw"]).abs() <= TOL)
+    out = out[["symbol", "minute", "board", "bid1", "ask1", "ticks_raw", "stored", "stored_ok"]].reset_index(drop=True)
+    out.attrs["n_unmatched"] = unmatched
+    return out
+
+
+def raw_summary(out: pd.DataFrame) -> dict:
+    """Counts of a verify_from_snapshots result: n (bars with a snapshot found), n_unmatched, n_stored_differs, n_non_integer_raw and its share in %."""
+    x = out["ticks_raw"].astype(float)
+    non_int = int(((x - x.round()).abs() > TOL).sum())
+    return {"n": len(out), "n_unmatched": int(out.attrs.get("n_unmatched", 0)), "n_stored_differs": int((~out["stored_ok"]).sum()),
+            "n_non_integer_raw": non_int, "non_integer_raw_pct": 100.0 * non_int / len(out) if len(out) else 0.0}
+
+
+def non_integer_raw_examples(out: pd.DataFrame, limit: int = 20) -> pd.DataFrame:
+    """Bars whose ticks counted from the raw bid1 and ask1 are not a whole number (a price off the step grid), biggest deviation first."""
+    x = out["ticks_raw"].astype(float)
+    bad = out[(x - x.round()).abs() > TOL].copy()
+    bad["dev"] = (bad["ticks_raw"] - bad["ticks_raw"].round()).abs()
+    return bad.sort_values(["dev", "symbol", "minute"], ascending=[False, True, True]).head(limit).drop(columns="dev").reset_index(drop=True)

@@ -12,7 +12,7 @@ from liquidity_lens.analytics.bars import MinuteBar, to_minute_bars
 from liquidity_lens.analytics.sessions import BoardFlagTimeline, fallback_phase, stale_break_phase
 from liquidity_lens.data.normalize import MarketRef, TradeTick
 from liquidity_lens.data.symbol_board import load_symbol_board  # noqa: F401  (also exported from here)
-from liquidity_lens.finance.metrics import tick_size
+from liquidity_lens.finance.metrics import tick_size, ticks_between
 from liquidity_lens.finance.orderbook import BookSnapshot, Level
 
 
@@ -87,6 +87,7 @@ def materialize_metrics(
     mapping = load_symbol_board(conn)  # empty: legacy database, every symbol is treated as HOSE
     if tick_for is None and mapping:   # spread_ticks from the price-step table of the symbol's board (finance.metrics.tick_size); unknown board: None
         tick_for = lambda symbol, price: tick_size(price, mapping.get(symbol), symbol)  # noqa: E731
+    ticks_for = (lambda symbol, bid, ask: ticks_between(bid, ask, mapping.get(symbol), symbol)) if mapping else None  # steps counted on the price grid
     timeline = BoardFlagTimeline.load(conn, trading_date)  # flags of each board; book_snapshot.session_flag is NOT used
     books = [
         (b, effective_flag_at(timeline, board, r["ts"], b.ts))
@@ -108,7 +109,7 @@ def materialize_metrics(
     }
 
     bars: list[MinuteBar] = to_minute_bars(
-        books, trades, refs=refs, tick_for=tick_for, symbol_board=mapping or None
+        books, trades, refs=refs, tick_for=tick_for, symbol_board=mapping or None, ticks_for=ticks_for
     )
     scores = score_bars(bars, window=window, min_periods=min_periods, sigma_floor_rel={"spread_bps": spread_sigma_floor_rel},
                         volume_min_nonzero=volume_min_nonzero)   # volume z only when the window has enough traded bars; obi3/spread unchanged

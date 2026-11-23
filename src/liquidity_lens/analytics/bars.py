@@ -28,6 +28,12 @@ class MinuteBar:
     volume: int
 
 
+def _ticks(b: BookSnapshot, b_tick: int | None, ticks_for) -> float | None:
+    if ticks_for is not None:
+        return ticks_for(b.symbol, b.bids[0].price, b.asks[0].price) if b.bids and b.asks else None
+    return metrics.spread_ticks(b, b_tick) if b_tick else None
+
+
 def _minute(ts: datetime) -> datetime:
     return ts.replace(second=0, microsecond=0)
 
@@ -41,12 +47,15 @@ def to_minute_bars(
     tick_for: Callable[[str, int], int] | None = None,
     opening_window: tuple[time, time] | None = OPENING_MATCH_WINDOW,
     symbol_board: Mapping[str, str] | None = None,
+    ticks_for: Callable[[str, int, int], float | None] | None = None,
 ) -> list[MinuteBar]:
     """Last usable continuous-session snapshot per (symbol, minute); no forward fill.
 
     Trades inside `opening_window` (the opening auction match) do not add to `volume`; pass None to count them.
     With `symbol_board` given, that exclusion applies to HOSE symbols only (HNX and UPCOM have no opening auction);
     without it every symbol is treated as HOSE, as before.
+    With `ticks_for(symbol, bid1, ask1)` the spread in price steps is counted on the price grid (finance.metrics.ticks_between); without it the old
+    rule (spread / tick of `tick` or `tick_for`) is used.
     """
     def tick_of(book: BookSnapshot) -> int | None:
         first = (book.bids or book.asks or (None,))[0]
@@ -80,7 +89,7 @@ def to_minute_bars(
                 minute=minute,
                 spread_abs=metrics.spread_abs(b),
                 spread_bps=metrics.spread_bps(b),
-                spread_ticks=metrics.spread_ticks(b, b_tick) if b_tick else None,
+                spread_ticks=_ticks(b, b_tick, ticks_for),
                 obi1=metrics.obi(b, 1),
                 obi3=metrics.obi(b, 3),
                 depth_bid3=metrics.depth_qty(b, "bid", 3),

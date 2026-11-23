@@ -111,3 +111,72 @@ def test_the_stop_rule_and_the_examples(conn):
     e = ex[ex["spread_ticks"] == 1.2].iloc[0]
     assert (e["mid"], e["bid1"], e["ask1"], e["tick_used"]) == (20_000.0, 19_970.0, 20_030.0, 50.0)            # derived from spread_abs, spread_bps, spread_ticks
     assert len(tc.non_integer_examples(conn, limit=1)) == 1
+
+
+# ---------------------------------------------------------------------------------------- A. ticks counted on the price grid
+@pytest.mark.parametrize("bid, ask, exchange, symbol, expected", [
+    (49_550, 52_900, "HOSE", "CLC", 38),            # 450 / 50 + 2,900 / 100 = 9 + 29
+    (9_920, 10_600, "HOSE", "ITD", 20),             # 80 / 10 + 600 / 50 = 8 + 12
+    (9_880, 9_890, "HOSE", "DIG", 1),               # one band: as before
+    (20_850, 20_950, "HOSE", "AAA", 2),
+    (96_000, 96_100, "HOSE", "VPL", 1),
+    (9_990, 10_050, "HOSE", "TCO", 2),              # 1 step of 10 to the edge, 1 step of 50 after it
+    (12_300, 12_600, "HNX", "HHH", 3),
+    (5_000, 5_100, "UPCOM", "UUU", 1),
+    (25_000, 25_030, "HOSE", "E1VFVN30", 3),        # a code of another length on HOSE: 10 at every price
+])
+def test_ticks_between_counts_steps_of_each_price_band(bid, ask, exchange, symbol, expected):
+    assert metrics.ticks_between(bid, ask, exchange, symbol) == expected
+
+
+def test_ticks_between_keeps_the_old_value_inside_one_band_and_rejects_bad_input():
+    for bid, ask in ((20_850, 20_950), (96_000, 96_300), (9_000, 9_050), (10_000, 10_250)):
+        assert metrics.ticks_between(bid, ask, "HOSE", "AAA") == metrics.spread_ticks(_book(bid, ask), metrics.tick_size((bid + ask) / 2, "HOSE", "AAA"))
+    assert metrics.ticks_between(10_000, 10_000, "HOSE") is None and metrics.ticks_between(10_100, 10_000, "HOSE") is None
+    assert metrics.ticks_between(None, 10_000, "HOSE") is None and metrics.ticks_between(10_000, 10_050, "DER") is None
+    assert metrics.ticks_between(9_925, 10_000, "HOSE") == pytest.approx(7.5)     # an off-grid price shows as a fraction: the check will see it
+
+
+def test_minute_bar_counts_ticks_on_the_grid_when_given_the_function():
+    f = lambda symbol, bid, ask: metrics.ticks_between(bid, ask, {"AAA": "HOSE"}.get(symbol), symbol)  # noqa: E731
+    assert to_minute_bars([(_book(49_550, 52_900), "LO")], [], ticks_for=f)[0].spread_ticks == 38
+    assert to_minute_bars([(_book(9_990, 10_050), "LO")], [], ticks_for=f)[0].spread_ticks == 2
+
+
+def test_the_sample_database_ticks_come_from_the_grid():
+    conn = sqlite3.connect(S.build_sample_db(__import__("tempfile").mkdtemp() + "/s.db"))
+    assert set(r[0] for r in conn.execute("SELECT DISTINCT spread_ticks FROM metrics_1m WHERE symbol = 'AAA'")) == {2.0}
+    conn.close()
+
+
+# ---------------------------------------------------------------------------------------- A. check against the raw bid1 and ask1
+@pytest.fixture()
+def raw(tmp_path):
+    c = sqlite3.connect(tmp_path / "r.db")
+    c.row_factory = sqlite3.Row
+    c.execute("CREATE TABLE symbol_board (symbol TEXT PRIMARY KEY, board TEXT NOT NULL)")
+    c.execute("CREATE TABLE metrics_1m (symbol TEXT, minute TEXT, spread_abs INTEGER, spread_bps REAL, spread_ticks REAL)")
+    c.execute("CREATE TABLE book_snapshot (symbol TEXT, ts TEXT, bid_p1 INTEGER, ask_p1 INTEGER)")
+    c.executemany("INSERT INTO symbol_board VALUES (?, ?)", [("CLC", "HOSE"), ("ITD", "HOSE"), ("HHH", "HNX"), ("BAD", "HOSE")])
+    snaps = [("CLC", "2026-11-23T10:12:05.100+07:00", 49_550, 52_900), ("CLC", "2026-11-23T10:12:40.000+07:00", 49_600, 52_900),   # the last one is the bar's
+             ("ITD", "2026-11-19T09:39:10.000+07:00", 9_920, 10_600), ("HHH", "2026-11-23T09:30:30.000+07:00", 12_300, 12_400),
+             ("BAD", "2026-11-23T09:31:30.000+07:00", 9_925, 10_000)]
+    c.executemany("INSERT INTO book_snapshot VALUES (?, ?, ?, ?)", snaps)
+    c.executemany("INSERT INTO metrics_1m VALUES (?, ?, ?, ?, ?)", [
+        ("CLC", "2026-11-23T10:12:00+07:00", 3_300, 6.4, 37.5),          # stored by the old mid-based rule: wrong on purpose
+        ("ITD", "2026-11-19T09:39:00+07:00", 680, 6.6, 13.6),
+        ("HHH", "2026-11-23T09:30:00+07:00", 100, 8.1, 1.0),
+        ("BAD", "2026-11-23T09:31:00+07:00", 75, 75.0, 7.5)])
+    yield c
+    c.close()
+
+
+def test_raw_check_recomputes_ticks_from_the_original_bid_and_ask(raw):
+    out = tc.verify_from_snapshots(raw)
+    by = out.set_index("symbol")
+    assert by.loc["CLC", "bid1"] == 49_600 and by.loc["CLC", "ask1"] == 52_900 and by.loc["CLC", "ticks_raw"] == 9 * 0 + (400 / 50 + 2_900 / 100)
+    assert by.loc["ITD", "ticks_raw"] == 20 and by.loc["HHH", "ticks_raw"] == 1
+    assert by.loc["CLC", "stored_ok"] == False and by.loc["ITD", "stored_ok"] == False and by.loc["HHH", "stored_ok"] == True  # noqa: E712
+    summary = tc.raw_summary(out)
+    assert summary["n"] == 4 and summary["n_stored_differs"] == 2 and summary["n_non_integer_raw"] == 1            # BAD: 9,925 is not on the 10-step grid
+    assert list(tc.non_integer_raw_examples(out, 20)["symbol"]) == ["BAD"]

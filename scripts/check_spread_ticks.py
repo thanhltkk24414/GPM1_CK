@@ -36,6 +36,21 @@ def main(argv=None) -> int:
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     table.round(4).to_csv(args.out, index=False, encoding="utf-8-sig")
     print(table.round(3).to_string(index=False))
+    # second check: recompute the ticks from the ORIGINAL bid1 and ask1 of book_snapshot (not from the stored spread)
+    conn = sqlite3.connect(f"file:{Path(args.db).as_posix()}?mode=ro", uri=True)
+    try:
+        raw = tick_check.verify_from_snapshots(conn)
+    finally:
+        conn.close()
+    s = tick_check.raw_summary(raw)
+    print(f"\nFrom the raw bid1 and ask1: {s['n']} bars matched to a snapshot, {s['n_unmatched']} without one; stored value differs from the recomputed "
+          f"one in {s['n_stored_differs']}; not a whole number: {s['n_non_integer_raw']} ({s['non_integer_raw_pct']:.4f}%)")
+    by = raw.assign(bad=(raw["ticks_raw"] - raw["ticks_raw"].round()).abs() > tick_check.TOL).groupby("board")["bad"].agg(["sum", "size"])
+    print("By board:", {b: f"{int(r['sum'])}/{int(r['size'])}" for b, r in by.iterrows()})
+    if s["n_non_integer_raw"] or s["n_stored_differs"]:
+        print("\nExamples (original bid1 and ask1 from book_snapshot):")
+        print(tick_check.non_integer_raw_examples(raw, 20).to_string(index=False))
+        return 4
     over = tick_check.boards_over_limit(table, args.limit_pct)
     total = table.assign(bad=table["n"] * table["non_integer_pct"] / 100).groupby("board")[["bad", "n"]].sum()
     print("\nNon-integer share by board (all days):", {b: round(100 * r.bad / r.n, 4) for b, r in total.iterrows()})
