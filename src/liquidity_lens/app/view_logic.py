@@ -157,10 +157,13 @@ của chính sàn đó). Không lấy trung bình, không điền tiếp: phút 
 - `volume` = tổng khối lượng khớp trong phút, cộng từ các bản tin trade (mỗi bản tin là một lần khớp, không phải một lệnh đặt). Khớp mở cửa
   HOSE (ATO) không nằm trong chỉ số theo phút, và khớp định kỳ ATO/ATC chưa nằm trong chỉ số nào. {VOLUME_CHECK}
 
-**Z-score và cảnh báo.** `z = (x − μ) / σ` với μ, σ của tối đa 30 thanh (phút có thanh) trước đó (tối thiểu 15 quan sát) của cùng mã, cùng
-ngày, cùng buổi sáng hoặc chiều (bề rộng thực tế của 30 thanh: trung vị 31 phút, p90 67 phút, p99 119 phút). Riêng
-spread_bps, σ được đặt sàn ở 10% của |μ| để cửa sổ phẳng không cho z cực lớn; với OBI3 và volume σ = 0 thì không tính. Cảnh báo WATCH khi |z| đạt p95 và ALERT khi đạt p99 của phân phối |z|
-của từng chỉ số. Cảnh báo liên tiếp của cùng mã và chỉ số cách nhau tối đa 5 phút được gộp thành một đợt khi hiển thị.
+**Z-score và cảnh báo.** Z vững (mặc định): `z = (x − trung vị) / (1,4826 × MAD)`, với trung vị và MAD (độ lệch tuyệt đối trung vị) của tối đa 30 thanh (phút có
+thanh) trước đó, tối thiểu 15 quan sát, của cùng mã, cùng ngày, cùng buổi sáng hoặc chiều (bề rộng thực tế của 30 thanh: trung vị 31 phút, p90 67 phút, p99 119 phút).
+Cách cũ `z = (x − trung bình) / σ` (σ mẫu) vẫn là một tuỳ chọn trong cấu hình. Mẫu số có sàn để cửa sổ phẳng không cho z cực lớn: spread_bps không nhỏ hơn 10% của
+|trung vị|; volume không nhỏ hơn 10% của |trung vị| và không nhỏ hơn 1.000 cổ phiếu; OBI3 không có sàn, MAD = 0 thì không tính. Cảnh báo WATCH khi |z| đạt p95 và
+ALERT khi đạt p99 của phân phối |z| của từng chỉ số; ALERT cần |z| ở mức p99 trong ít nhất 2 phút liên tiếp của cùng mã và chỉ số, một phút đơn lẻ chỉ là WATCH; mã
+chưa khớp tổng cộng 0,5 tỷ đồng trong ngày (tính đến hết phút đó) thì không có cảnh báo nào. Cảnh báo liên tiếp của cùng mã và chỉ số cách nhau tối đa 5 phút được gộp
+thành một đợt khi hiển thị.
 
 **Giới hạn đã biết.**
 - Ngưỡng hiện là tạm thời, hiệu chỉnh và đánh giá trên cùng dữ liệu (xem nhãn ở trang Cảnh báo); chưa có kiểm định ngoài mẫu.

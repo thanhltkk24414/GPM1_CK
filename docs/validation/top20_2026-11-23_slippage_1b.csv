@@ -1,0 +1,41 @@
+﻿rank,symbol,board,last_price,spread_bps_median,spread_ticks_median,slip_buy_1b_median,depth_ok_1b_pct,slip_buy_100m_median,depth_ok_100m_pct,depth_ty,gtgd_ty,bang,slippage_buy_bps
+1.0,FPT,HOSE,46850,10.947,1.0,5.697,96.889,5.504,100.0,10.652,778.256,moi: trung vi slippage mua 1 ty,
+2.0,VIC,HOSE,245700,12.308,3.0,8.275,79.556,6.207,100.0,6.153,324.261,moi: trung vi slippage mua 1 ty,
+3.0,CTG,HOSE,30350,16.764,1.0,8.425,98.222,8.396,100.0,10.421,137.54,moi: trung vi slippage mua 1 ty,
+4.0,MWG,HOSE,70900,14.174,1.0,9.271,99.556,7.107,100.0,11.627,172.735,moi: trung vi slippage mua 1 ty,
+5.0,VCB,HOSE,50300,19.782,1.0,9.93,99.111,9.891,100.0,9.25,188.023,moi: trung vi slippage mua 1 ty,
+6.0,NVL,HOSE,9890,10.199,1.0,11.248,59.111,5.105,99.556,3.19,93.198,moi: trung vi slippage mua 1 ty,
+7.0,REE,HOSE,46500,10.828,1.0,11.39,68.0,5.417,98.667,2.634,48.622,moi: trung vi slippage mua 1 ty,
+8.0,GMD,HOSE,51900,19.512,1.0,11.966,77.333,9.756,100.0,4.179,120.277,moi: trung vi slippage mua 1 ty,
+9.0,TCB,HOSE,20750,24.125,1.0,12.121,100.0,12.092,100.0,20.148,225.994,moi: trung vi slippage mua 1 ty,
+10.0,HPG,HOSE,20400,24.54,1.0,12.3,100.0,12.27,100.0,28.376,244.413,moi: trung vi slippage mua 1 ty,
+11.0,HDB,HOSE,21800,23.447,1.0,12.607,98.222,11.723,100.0,14.915,385.448,moi: trung vi slippage mua 1 ty,
+12.0,SSI,HOSE,19750,25.349,1.0,12.674,100.0,12.674,100.0,27.692,301.858,moi: trung vi slippage mua 1 ty,
+13.0,VNM,HOSE,52300,19.361,1.0,13.12,93.778,9.681,100.0,7.157,110.317,moi: trung vi slippage mua 1 ty,
+14.0,ACV,UPCOM,37000,27.435,1.0,13.717,66.929,13.717,100.0,4.511,35.703,moi: trung vi slippage mua 1 ty,
+15.0,MBB,HOSE,18100,27.663,1.0,13.87,100.0,13.831,100.0,36.899,222.281,moi: trung vi slippage mua 1 ty,
+16.0,VPL,HOSE,96000,10.422,1.0,15.838,62.162,10.417,99.55,2.32,50.56,moi: trung vi slippage mua 1 ty,
+17.0,BID,HOSE,30100,16.736,1.0,16.199,87.556,8.368,100.0,5.107,99.736,moi: trung vi slippage mua 1 ty,
+18.0,VPB,HOSE,20450,24.54,1.0,16.247,98.222,12.3,100.0,13.76,243.003,moi: trung vi slippage mua 1 ty,
+19.0,VHM,HOSE,61500,16.598,1.0,16.287,95.556,8.313,100.0,10.246,245.378,moi: trung vi slippage mua 1 ty,
+20.0,VPI,HOSE,58100,17.256,1.0,17.241,72.727,8.628,100.0,6.143,79.943,moi: trung vi slippage mua 1 ty,
+,VIC,HOSE,245700,12.308,3.0,,,,,6.153,324.261,hien tai: snapshot cuoi 100tr,2.045
+,DIG,HOSE,9880,10.096,1.0,,,,,0.823,30.024,hien tai: snapshot cuoi 100tr,5.043
+,NVL,HOSE,9890,10.199,1.0,,,,,3.19,93.198,hien tai: snapshot cuoi 100tr,5.099
+,NAF,HOSE,48250,10.411,1.0,,,,,3.839,16.554,hien tai: snapshot cuoi 100tr,5.179
+,VPL,HOSE,96000,10.422,1.0,,,,,2.32,50.56,hien tai: snapshot cuoi 100tr,5.184
+,FPT,HOSE,46850,10.947,1.0,,,,,10.652,778.256,hien tai: snapshot cuoi 100tr,5.345
+,HHV,HOSE,9210,10.923,1.0,,,,,0.737,21.027,hien tai: snapshot cuoi 100tr,5.414
+,PPC,HOSE,8100,36.878,3.0,,,,,0.176,1.452,hien tai: snapshot cuoi 100tr,6.177
+,SCS,HOSE,39000,25.608,2.0,,,,,0.362,3.31,hien tai: snapshot cuoi 100tr,6.406
+,MSN,HOSE,69100,14.461,1.0,,,,,5.719,131.985,hien tai: snapshot cuoi 100tr,7.21
+,MCP,HOSE,31300,16.0,1.0,,,,,0.661,1.353,hien tai: snapshot cuoi 100tr,7.981
+,DGC,HOSE,30550,16.353,1.0,,,,,2.202,8.652,hien tai: snapshot cuoi 100tr,8.15
+,VHM,HOSE,61500,16.598,1.0,,,,,10.246,245.378,hien tai: snapshot cuoi 100tr,8.163
+,CTG,HOSE,30350,16.764,1.0,,,,,10.421,137.54,hien tai: snapshot cuoi 100tr,8.258
+,BID,HOSE,30100,16.736,1.0,,,,,5.107,99.736,hien tai: snapshot cuoi 100tr,8.285
+,VPI,HOSE,58100,17.256,1.0,,,,,6.143,79.943,hien tai: snapshot cuoi 100tr,8.613
+,TCX,HOSE,27800,18.034,1.0,,,,,2.8,49.506,hien tai: snapshot cuoi 100tr,8.937
+,GVR,HOSE,27850,18.034,1.0,,,,,1.712,18.125,hien tai: snapshot cuoi 100tr,9.001
+,MWG,HOSE,70900,14.174,1.0,,,,,11.627,172.735,hien tai: snapshot cuoi 100tr,9.04
+,VCK,HOSE,26500,18.957,1.0,,,,,4.122,61.25,hien tai: snapshot cuoi 100tr,9.39

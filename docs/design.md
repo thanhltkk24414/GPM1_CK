@@ -104,7 +104,7 @@ Hạn chế đã biết: một ngày có 1517 mã sẽ cho hàng triệu snapsho
 - `OBI_k = (ΣV_bid − ΣV_ask)/(ΣV_bid + ΣV_ask)` trên k mức tốt nhất, k = 1 và 3. Thuộc [−1, 1].
 - `depth_qty(side,k) = ΣV`; `depth_value(side,k) = ΣP×V` (VND).
 - Trượt giá mua khối lượng Q: duyệt các mức bán, `avg = Σ(P×Q_i)/Q`, `slippage_bps = (avg−mid)/mid × 10000`; nếu Q lớn hơn độ sâu k mức: không khớp hết, **không ngoại suy**.
-- Rolling Z-score: `z_t = (x_t − μ)/σ` với μ, σ (sample, ddof=1) tính trên tối đa `w` quan sát **trước** t, cùng nhóm (mã, ngày, AM/PM). Không đủ `min_periods` hoặc σ = 0 → không tính. Mặc định `w=30`, `min_periods=15` [Giả định, hiệu chỉnh theo dữ liệu]. **Cửa sổ là 30 thanh (bar), không phải 30 phút**: phút không có thanh (sổ không đổi, không có snapshot mới) bị bỏ qua nên cửa sổ thực tế rộng hơn (mục 2.2). Riêng `spread_bps` có **sàn σ tương đối**: `σ_eff = max(σ, 0,10 × |μ|)` (`config.SPREAD_SIGMA_FLOOR_REL`); OBI3 và volume giữ quy tắc cũ.
+- Rolling Z-score: `z_t = (x_t − μ)/σ` với μ, σ (sample, ddof=1) tính trên tối đa `w` quan sát **trước** t, cùng nhóm (mã, ngày, AM/PM). Không đủ `min_periods` hoặc σ = 0 → không tính. Mặc định `w=30`, `min_periods=15` [Giả định, hiệu chỉnh theo dữ liệu]. **Từ 23/11/2026 mặc định là z vững** `z = (x − trung vị)/(1,4826 × MAD)` cùng cửa sổ, cùng điều kiện nhóm; z cũ là tuỳ chọn `config.ZSCORE_METHOD = "standard"`; sàn mẫu số của volume, điều kiện ALERT ≥ 2 phút liên tiếp và điều kiện GTGD lũy kế ở mục 2.3. **Cửa sổ là 30 thanh (bar), không phải 30 phút**: phút không có thanh (sổ không đổi, không có snapshot mới) bị bỏ qua nên cửa sổ thực tế rộng hơn (mục 2.2). Riêng `spread_bps` có **sàn σ tương đối**: `σ_eff = max(σ, 0,10 × |μ|)` (`config.SPREAD_SIGMA_FLOOR_REL`); OBI3 và volume giữ quy tắc cũ.
 - Ngưỡng cảnh báo hiệu chỉnh bằng phân vị phân phối |z| thực tế, không đặt tùy ý: **WATCH = p95, ALERT = p99, tính riêng cho từng chỉ số** (`obi3`, `spread_bps`, `volume`), gộp ba sàn. Tham số nằm ở `config.py` (`CALIBRATION_DATES`, `ALERT_WATCH_PERCENTILE`, `ALERT_ALERT_PERCENTILE`, `THRESHOLD_FINAL_MIN_SESSIONS`); chi tiết ở mục 2.1.
 - Mọi chỉ số chỉ trên phần sổ lệnh nhìn thấy (k mức), không phải toàn bộ sổ lệnh.
 
@@ -151,6 +151,47 @@ Tổng cảnh báo cả ba chỉ số: 6.916 (trước sàn: 6.720); bar có ít
 **Bề rộng cửa sổ thực tế:** vì cửa sổ là 30 thanh chứ không phải 30 phút, bề rộng theo thời gian của 30 thanh có trung vị 31 phút, p90 67 phút, p99 119 phút trên các cửa sổ có z (42.109) và 118 phút trên mọi cửa sổ spread có đủ lịch sử (46.034, `scripts/export_report_tables.py`, bảng 7); mã thưa thanh có cửa sổ rất rộng.
 
 **Giới hạn còn lại:** sàn σ tương đối không giải quyết hết tính rời rạc của spread theo bước giá (spread chỉ nhảy theo bội của một tick; thay đổi một tick của spread hẹp luôn lớn so với μ). Hướng tốt hơn là sàn theo tick (σ_eff >= một tick quy ra bps) khi bảng bước giá được xác minh **[Kiểm tra]**. Ước lượng thử bước giá từ sổ lệnh đã thu (khoảng cách dương nhỏ nhất giữa các mức; 1.176/1.299 mã có) cho p95/p99 = 1,45 / 2,48 và chỉ giữ 31% cảnh báo cũ, nên chưa dùng.
+
+### 2.3 Z vững, sàn mẫu số của volume, ALERT bền vững và điều kiện thanh khoản (Task 3, 23/11/2026)
+
+**Vì sao.** Phiên 23/11 (trước thay đổi) có 6.047 cảnh báo, 3.516 đợt, 1.186 ALERT trên 406 mã. ACV lúc 14:59 có volume z = +69,4 và spread z = +39,6 vì σ của mã ít giao dịch rất nhỏ: spread đứng yên ở 27,4 bps cả buổi chiều rồi nhảy một phút lên 136 bps, và volume vài trăm cổ phiếu mỗi phút rồi một phút 150.000.
+
+**Cài đặt (`finance/zscore.py`, `analytics/alerts.py`, `analytics/materialize.py`; tham số trong `config.py`).**
+1. `ZSCORE_METHOD` = `"robust"` (mặc định) hoặc `"standard"`. Robust: `z = (x − median)/(1,4826 × MAD)` trên cùng cửa sổ 30 thanh, tối thiểu 15 quan sát, cùng nhóm (mã, ngày, buổi). Cách cũ không bị xóa.
+2. Sàn mẫu số: `σ_eff = max(σ, rel × |tâm|, abs)`, tâm là trung vị (robust) hoặc trung bình (standard). spread_bps: rel = 10% (`SPREAD_SIGMA_FLOOR_REL`), không có abs. volume: rel = 10% (`VOLUME_SIGMA_FLOOR_REL`) và abs = 1.000 cổ phiếu (`VOLUME_SIGMA_FLOOR_ABS`, 10 lô). OBI3: không sàn, MAD = 0 thì không tính z. Lý do của sàn abs: volume thưa, trung vị của mã ít giao dịch chỉ vài trăm cổ phiếu và MAD gần 0, nên sàn tương đối 10% của trung vị gần như bằng 0; 1.000 cổ phiếu là cỡ thay đổi mà dưới đó lô 100 cổ phiếu và nhiễu của mã mỏng chiếm ưu thế. **[Giả định]** 1.000, chọn từ bảng dưới; đổi trong `config.py`.
+3. ALERT bền vững (`ALERT_MIN_CONSECUTIVE_MINUTES = 2`): chỉ những phút nằm trong một chuỗi từ 2 phút liên tiếp trở lên (cùng mã, cùng chỉ số) có |z| ≥ ngưỡng p99 mới là ALERT; một phút đơn lẻ vượt p99 là WATCH (|z| và giá trị không đổi). Phút không có thanh ngắt chuỗi. Phút cuối của buổi không thể là ALERT một mình.
+4. Điều kiện thanh khoản (`ALERT_MIN_CUM_TRADE_VALUE_VND` = 0,5 tỷ): không phát cảnh báo nào (cả WATCH lẫn ALERT) khi GTGD lũy kế của mã trong ngày, tính đến hết phút cảnh báo (mọi tick, gồm ATO/ATC), chưa đạt mức này. Điều kiện này áp dụng trước điều kiện bền vững.
+5. Ngưỡng p95/p99 vẫn hiệu chỉnh trên toàn bộ |z| của các phiên hiệu chỉnh (không lọc theo GTGD), nay trên z vững; vẫn là ngưỡng tạm thời, hiệu chỉnh trong mẫu trên 18/11; hiệu chỉnh chính thức sau phiên 24/11. `verify_alerts` kiểm tra bảng `alerts` đã ghi với cùng các điều kiện.
+
+**Ngưỡng sau khi hiệu chỉnh lại trên 18/11 (p95 / p99 của |z|).**
+
+| Chỉ số | Cũ (z chuẩn) | Mới (z vững) |
+|---|---|---|
+| obi3 | 2,62 / 4,27 | 5,58 / 13,13 |
+| spread_bps | 2,17 / 5,29 | 10,01 / 20,09 |
+| volume | 2,68 / 8,52 | 9,45 / 30,02 |
+
+**Bảng nhạy của sàn abs của volume (18 và 23/11 gộp, z vững, sàn rel 10%, N = 8).**
+
+| Bộ quy tắc | số z | p95 | p99 | max | số bar \|z\| > 50 | ACV 14:59 |
+|---|---|---|---|---|---|---|
+| chuẩn, không sàn (cũ) | 76.221 | 2,64 | 8,31 | 360,4 | 21 | 69,4 |
+| vững, chỉ sàn rel 10% | 60.316 | 20,23 | 88,36 | 16.187,8 | 1.201 | 143,7 |
+| vững, rel 10% + abs 100 | 76.221 | 26,98 | 111,74 | 16.187,8 | 2.012 | 143,7 |
+| vững, rel 10% + abs 500 | 76.221 | 12,39 | 42,77 | 4.800,0 | 601 | 143,7 |
+| **vững, rel 10% + abs 1.000** | 76.221 | 9,12 | 29,29 | 2.400,0 | 303 | 143,7 |
+| vững, rel 10% + abs 2.000 | 76.221 | 6,18 | 19,90 | 1.200,0 | 148 | 74,5 |
+
+**Kết quả trên bản sao DB (4 phiên, ngưỡng hiệu chỉnh trên 18/11).**
+
+| Phiên | Cảnh báo (trước / sau) | Đợt | ALERT | WATCH | Mã có cảnh báo |
+|---|---|---|---|---|---|
+| 18/11 | 6.549 / 5.408 | 3.717 / 2.168 | 1.311 / 593 | 5.238 / 4.815 | 445 / 272 |
+| 19/11 | 6.417 / 5.444 | 3.654 / 2.075 | 1.222 / 722 | 5.195 / 4.722 | 436 / 258 |
+| 20/11 | 3.810 / 2.799 | 2.223 / 1.164 | 732 / 323 | 3.078 / 2.476 | 416 / 223 |
+| 23/11 | 6.047 / 4.933 | 3.516 / 1.948 | 1.186 / 662 | 4.861 / 4.271 | 406 / 251 |
+
+**Phát hiện cần ghi rõ (23/11).** Z vững KHÔNG làm các |z| cực lớn nhỏ đi: số bar có |z| > 50 tăng từ 1 lên 38 (obi3), 0 lên 31 (spread_bps), 14 lên 140 (volume), và |z| lớn nhất của volume từ 251 lên 2.400, vì trung vị và MAD của chuỗi thưa nhỏ hơn nhiều so với trung bình và độ lệch chuẩn bị kéo lên bởi các đột biến cũ. Số cảnh báo và đợt giảm là do ngưỡng được hiệu chỉnh lại theo phân vị của z mới, điều kiện bền vững và điều kiện thanh khoản, không phải do z nhỏ đi. Trường hợp ACV: 14:59 trước là hai ALERT (volume z = 69,4; spread z = 39,6), sau là hai WATCH (volume z = 143,7; spread z = 39,6): z không đổi nhiều (spread không đổi vì MAD = 0 và sàn 10% giữ nguyên mẫu số), nhưng đó là phút cuối của buổi nên không thể có phút liền sau để thành ALERT. ACV còn có 5 phút ALERT liên tiếp của obi3 lúc 09:16–09:20 (z từ 137 xuống 52) do MAD của OBI3 gần 0 lúc mở cửa; OBI3 chưa có sàn mẫu số, nên đây là một lựa chọn để chủ dự án quyết định (xem báo cáo).
 
 ## 3. Quy tắc nghiệp vụ
 
@@ -348,3 +389,5 @@ Dashboard dùng chủ đề tối (`.streamlit/config.toml`: nền `#0B0A12`, th
 **Kiểm tra tính nguyên (`scripts/check_spread_ticks.py`, `analytics/tick_check.py`; chạy trên bản sao DB đã tính lại, `docs/validation/spread_ticks_quality.csv`).** Dung sai 1e-6. Hai phép kiểm tra: (a) trên giá trị đã lưu của 239.158 thanh có `spread_ticks` (4 phiên 18, 19, 20 và 23/11); (b) tính lại từ **bid1 và ask1 gốc trong `book_snapshot`** (snapshot cuối của phút có ask1 − bid1 bằng `spread_abs` của thanh, không suy ngược từ spread): cả 239.158 thanh đều tìm được snapshot, giá trị đã lưu trùng giá trị tính lại ở mọi thanh. Kết quả: tỷ lệ không nguyên 0% ở HNX (0/40.360), UPCOM (0/51.043) và HOSE (0/147.755), ở mọi phiên; tỷ lệ `spread_ticks` < 1 là 0%. Phân phối trên HOSE: 1 tick 59–64%, 2 tick 13–15%, 3 tick 5–7%, từ 4 tick trở lên 18–21%. Mọi cột khác của `metrics_1m` và toàn bộ `alerts` giống hệt trước khi tính lại (so từng dòng). Giới hạn: kiểm tra này chứng minh giá nằm trên lưới bước giá của bảng đã chọn, không chứng minh mã nào là cổ phiếu; ETF hay chứng quyền lẫn vào sẽ hiện dưới dạng bước giá sai (tỷ lệ không nguyên tăng).
 
 **Xếp hạng trên dashboard.** Bảng và biểu đồ top 20 dùng cùng bộ lọc và cùng thứ tự. Mặc định xếp theo slippage mua 100 triệu tăng dần (mã không có số xếp cuối); các cách khác: spread bps, spread theo bước giá, GTGD. Bộ lọc "GTGD tối thiểu" mặc định 1 tỷ đồng (giá trị khớp cả ngày, gồm ATO/ATC). Lý do: các mã đứng đầu theo spread bps chỉ có spread bằng 1 bước giá, và bps nhỏ một cách cơ học khi giá nằm sát dưới mốc đổi bước giá; độ sâu tính bằng cổ phiếu không so sánh được giữa các mã khác giá. So sánh 23/11 (`docs/validation/top20_2026-11-23_cu_vs_moi.csv`): 9 trong 20 mã trùng nhau; cách cũ có 1 mã dưới 1 tỷ (VIP, 0,18 tỷ), cách mới còn 249 trong 1.291 mã sau bộ lọc. Cách xếp mới vẫn không phải thước đo thanh khoản duy nhất: slippage chỉ nhìn 3 mức tại một snapshot, mô tả chứ không dự báo.
+
+**Xếp hạng theo slippage trung vị (Task 2, phần B, 23/11/2026).** Phần lớn các mã thanh khoản cao bị chặn ở spread đúng 1 bước giá (19 trong 20 mã đầu bảng 23/11), nên chi phí tính theo bps phụ thuộc vào mức giá của mã (bước giá 10, 50 hay 100 đồng chia cho giá) chứ không phải vào độ sâu. Vì vậy xếp hạng mặc định dùng slippage mua ở quy mô 1 tỷ đồng, thước đo phản ánh độ sâu của 3 mức giá. Cách tính: ở **mỗi thanh phút**, từ snapshot dùng cho thanh đó, tính slippage mua và bán cho 100 triệu và 1 tỷ qua 3 mức giá (`analytics/slippage.py`, không ngoại suy); lưu trong `metrics_1m` ở 4 cột `slip_buy_100m`, `slip_sell_100m`, `slip_buy_1b`, `slip_sell_1b` (bảng dẫn xuất, thêm cột bằng `ALTER TABLE` ở `materialize.ensure_metrics_columns`, tính lại được từ `book_snapshot`). Bảng xếp hạng lấy **trung vị theo mã trong khung giờ đang chọn, chỉ trên các phút có số** (đủ độ sâu 3 mức) và thêm "% phút đủ độ sâu" cho từng mức. Mã có dưới `SLIPPAGE_MIN_DEPTH_SHARE_PCT` = 50% số phút đủ độ sâu 1 tỷ xếp cuối và ghi "không đủ độ sâu" (vẫn hiện % phút): trung vị của vài phút may mắn đủ sâu sẽ làm sổ mỏng trông tốt, thiên lệch lạc quan. Trên 23/11 với GTGD ≥ 1 tỷ: 249 mã, trong đó 170 mã có dưới 50% số phút đủ độ sâu 1 tỷ. Các cách sắp xếp khác vẫn có: slippage mua 100tr (trung vị, cùng quy tắc 50% theo % phút đủ độ sâu 100tr), spread bps, spread bước giá, GTGD. Slippage là ước lượng từ sổ lệnh nhìn thấy, không phải giá khớp thực tế và không dự báo giá.
