@@ -106,7 +106,7 @@ def test_replay_shows_the_table_of_running_symbols(tmp_path, monkeypatch):
     assert not at.exception
     assert len(at.dataframe) == before + 1
     grid = [d.value for d in at.dataframe if "KL lũy kế" in d.value.columns]
-    assert len(grid) == 1 and {"Mã", "Sàn", "spread_bps", "OBI3", "KL phút", "KL lũy kế", "Cảnh báo lũy kế", "Cảnh báo 5 phút gần nhất", "Thanh cuối"} <= set(grid[0].columns)
+    assert len(grid) == 1 and {"Mã", "Sàn", "Spread (bps)", "Mất cân bằng (OBI3)", "KL phút", "KL lũy kế", "Cảnh báo lũy kế", "Cảnh báo 5 phút gần nhất", "Thanh cuối"} <= set(grid[0].columns)
     assert any("Các mã đang chạy lúc" in t for t in _titles(at))
     at.toggle[0].set_value(False).run()
     assert not [d for d in at.dataframe if "KL lũy kế" in d.value.columns]

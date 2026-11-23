@@ -177,3 +177,9 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 16px; background
   }
   .ll-kpi:hover, :is(.st-key-kpi_symbols, .st-key-kpi_spread, .st-key-kpi_volume, .st-key-kpi_alerts):hover { transform: none; }
 }
+
+/* tables: a visible scrollbar in the theme colours, so a wide table can be dragged sideways */
+[data-testid="stDataFrame"] .dvn-scroller {
+  scrollbar-color: #A855F7 rgba(255, 255, 255, 0.08);
+  scrollbar-width: auto;
+}

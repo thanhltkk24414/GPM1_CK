@@ -109,7 +109,7 @@ def test_feed_lists_the_newest_episodes_first_with_badges_and_z():
     html = v.alert_feed_html(EPISODES, limit=3)
     assert html.index("DDD") < html.index("CCC") < html.index("BBB") and "AAA" not in html                   # newest end first, limit 3
     assert "ll-badge-alert" in html and "ll-badge-watch" in html
-    for needle in ("HOSE", "UPCOM", "spread_bps", "z = +3,0", "z = +9,1", "z = -5,6", "14:25"):
+    for needle in ("HOSE", "UPCOM", "Spread", "z = +3,0", "z = +9,1", "z = -5,6", "14:25"):
         assert needle in html, needle
 
 

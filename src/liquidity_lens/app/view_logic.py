@@ -385,6 +385,37 @@ def money_label(q: int) -> str:
     return f"{q:,}".replace(",", ".")
 
 
+# ---- plain-word names for the alert tables (the data keeps the code names)
+METRIC_LABELS = {"obi3": "Mất cân bằng sổ lệnh (OBI3)", "spread_bps": "Chênh lệch giá mua-bán (spread)", "volume": "Khối lượng khớp"}
+METRIC_LABELS_SHORT = {"obi3": "Mất cân bằng sổ", "spread_bps": "Spread", "volume": "Khối lượng"}
+Z_HELP = "Số độ lệch chuẩn so với trung bình 30 thanh gần nhất của chính mã; + là cao hơn bình thường, - là thấp hơn."
+SEVERITY_LABELS = {"WATCH": "Theo dõi", "ALERT": "Cảnh báo mạnh"}
+
+
+def alerts_table(alerts: pd.DataFrame) -> pd.DataFrame:
+    """One row per alert, in plain words: minute, symbol, board, metric name, value, z (how many standard deviations from the symbol's own
+    recent average) and level. The long message column is left out (it repeats the other columns and forced a horizontal scroll)."""
+    cols = ["Phút", "Mã", "Sàn", "Chỉ số", "Giá trị", "Độ lệch z", "Mức"]
+    if alerts is None or alerts.empty:
+        return pd.DataFrame({c: pd.Series(dtype="object") for c in cols})
+    return pd.DataFrame({
+        "Phút": alerts["minute"].dt.strftime("%H:%M"), "Mã": alerts["symbol"], "Sàn": alerts["board"],
+        "Chỉ số": alerts["metric"].map(lambda m: METRIC_LABELS.get(m, m)), "Giá trị": alerts["value"], "Độ lệch z": alerts["z"],
+        "Mức": alerts["severity"].map(lambda x: SEVERITY_LABELS.get(x, x))}).reset_index(drop=True)
+
+
+def episodes_table(episodes: pd.DataFrame) -> pd.DataFrame:
+    """One row per alert episode, in plain words."""
+    cols = ["Mã", "Sàn", "Chỉ số", "Bắt đầu", "Kết thúc", "Số cảnh báo", "Kéo dài (phút)", "Độ lệch z lớn nhất", "Mức cao nhất"]
+    if episodes is None or episodes.empty:
+        return pd.DataFrame({c: pd.Series(dtype="object") for c in cols})
+    return pd.DataFrame({
+        "Mã": episodes["symbol"], "Sàn": episodes["board"], "Chỉ số": episodes["metric"].map(lambda m: METRIC_LABELS.get(m, m)),
+        "Bắt đầu": episodes["start"].dt.strftime("%H:%M"), "Kết thúc": episodes["end"].dt.strftime("%H:%M"),
+        "Số cảnh báo": episodes["n_alerts"], "Kéo dài (phút)": episodes["duration_minutes"], "Độ lệch z lớn nhất": episodes["peak_z"],
+        "Mức cao nhất": episodes["peak_severity"].map(lambda x: SEVERITY_LABELS.get(x, x))}).reset_index(drop=True)
+
+
 # ---- dark terminal: header bar, sparkline cards, alert feed, extra filters
 KPI_TONES = {"symbols": "#A855F7", "spread": "#F59E0B", "volume": "#10B981", "alerts": "#EC4899"}
 KPI_GLYPHS = {"symbols": "▣", "spread": "⇆", "volume": "▥", "alerts": "◆"}
@@ -452,7 +483,7 @@ def alert_feed_html(episodes: pd.DataFrame, upto: "pd.Timestamp | None" = None, 
         sev = "alert" if r.peak_severity == "ALERT" else "watch"
         items.append(
             f'<div class="ll-feed-item"><div class="ll-feed-main"><span class="ll-sym">{html.escape(str(r.symbol))}</span>'
-            f'<span class="ll-meta">{html.escape(str(r.board))} · {html.escape(str(r.metric))} · {r.end:%H:%M}</span></div>'
+            f'<span class="ll-meta">{html.escape(str(r.board))} · {html.escape(METRIC_LABELS_SHORT.get(str(r.metric), str(r.metric)))} · {r.end:%H:%M}</span></div>'
             f'<div class="ll-feed-side"><span class="ll-badge ll-badge-{sev}">{html.escape(str(r.peak_severity))}</span>'
             f'<span class="ll-z">z = {z}</span></div></div>')
     return '<div class="ll-feed">' + "".join(items) + "</div>"

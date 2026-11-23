@@ -193,11 +193,11 @@ def _replay_table(slot, bars: pd.DataFrame, alerts: pd.DataFrame, minute: pd.Tim
             st.info("Chưa có mã nào có thanh phút đến thời điểm này.")
             return
         show = table.rename(columns={
-            "symbol": "Mã", "board": "Sàn", "spread_bps": "spread_bps", "obi3": "OBI3", "volume_minute": "KL phút",
+            "symbol": "Mã", "board": "Sàn", "spread_bps": "Spread (bps)", "obi3": "Mất cân bằng (OBI3)", "volume_minute": "KL phút",
             "volume_cum": "KL lũy kế", "alerts_cum": "Cảnh báo lũy kế", "alerts_recent": "Cảnh báo 5 phút gần nhất", "last_bar": "Thanh cuối"})
         st.dataframe(show, hide_index=True, width="stretch", height=420, column_config={
-            "spread_bps": st.column_config.NumberColumn(format="%.1f"),
-            "OBI3": st.column_config.ProgressColumn(format="%+.2f", min_value=-1.0, max_value=1.0,
+            "Spread (bps)": st.column_config.NumberColumn(format="%.1f", help="Chênh lệch giá mua-bán tốt nhất, tính theo điểm cơ bản của giá giữa."),
+            "Mất cân bằng (OBI3)": st.column_config.ProgressColumn(format="%+.2f", min_value=-1.0, max_value=1.0,
                                                     help="Mất cân bằng 3 mức, trong [-1, 1]: chỉ báo mô tả, không dự báo giá."),
             "KL phút": st.column_config.NumberColumn(format="%d"),
             "KL lũy kế": st.column_config.ProgressColumn(format="%d", min_value=0, max_value=int(max(show["KL lũy kế"].max(), 1))),
@@ -332,7 +332,7 @@ def page_ranking(path: str, day: date, board: str | None, preset: str, window_la
                 "symbol": st.column_config.TextColumn("Mã", width="small"),
                 "board": st.column_config.TextColumn("Sàn", width="small"),
                 "spread_bps_median": st.column_config.ProgressColumn(
-                    "spread_bps (trung vị)", format="%.1f", min_value=0, max_value=v.scale_max(shown["spread_bps_median"], q=0.5),
+                    "Spread trung vị (bps)", format="%.1f", min_value=0, max_value=v.scale_max(shown["spread_bps_median"], q=0.5),
                     help="Thanh dài = spread rộng hơn (kém thanh khoản hơn). Thang cắt ở trung vị của các mã đang hiển thị."),
                 "spread_trend": st.column_config.LineChartColumn("Xu hướng spread (khung 30 phút)"),
                 "depth_bid3_median": st.column_config.ProgressColumn("Độ sâu bid 3 mức", format="%d", min_value=0, max_value=depth_max),
@@ -373,9 +373,10 @@ def page_alerts(path: str, day: date, board: str | None, symbol: str | None) -> 
     banner = v.threshold_banner(thresholds)
     (st.warning if banner.provisional else st.info)(banner.text)
     if not thresholds.empty:
-        st.dataframe(thresholds[["metric", "watch", "alert", "n_obs"]].rename(columns={
-            "metric": "Chỉ số", "watch": "WATCH (p95 của |z|)", "alert": "ALERT (p99 của |z|)", "n_obs": "Số quan sát"}),
-            width="stretch", hide_index=True)
+        shown_thresholds = thresholds[["metric", "watch", "alert", "n_obs"]].rename(columns={
+            "metric": "Chỉ số", "watch": "Ngưỡng Theo dõi (p95 của |z|)", "alert": "Ngưỡng Cảnh báo mạnh (p99 của |z|)", "n_obs": "Số quan sát"})
+        shown_thresholds["Chỉ số"] = shown_thresholds["Chỉ số"].map(lambda m: v.METRIC_LABELS.get(m, m))
+        st.dataframe(shown_thresholds, width="stretch", hide_index=True)
 
     kw = (("day", day), ("board", board), ("symbol", symbol))
     alerts = _call(path, "alerts_list", (), kw)
@@ -388,7 +389,8 @@ def page_alerts(path: str, day: date, board: str | None, symbol: str | None) -> 
                 unsafe_allow_html=True)
     st.session_state["alert_prev"] = {c.key: c.value for c in cards}
 
-    metric = st.selectbox("Chỉ số", ("Tất cả",) + tuple(v.METRIC_NOTES), key="alert_metric")
+    metric = st.selectbox("Chỉ số", ("Tất cả",) + tuple(v.METRIC_NOTES), key="alert_metric",
+                          format_func=lambda m: m if m == "Tất cả" else v.METRIC_LABELS.get(m, m))
     if metric != "Tất cả":
         st.caption(v.METRIC_NOTES[metric])
         episodes = episodes[episodes["metric"] == metric]
@@ -401,6 +403,7 @@ def page_alerts(path: str, day: date, board: str | None, symbol: str | None) -> 
 
     hist = _times(episodes, ("start",), "%Y-%m-%d %H:%M")
     hist["start"] = pd.to_datetime(hist["start"])
+    hist["metric"] = hist["metric"].map(lambda m: v.METRIC_LABELS.get(m, m))
     nbins = max(1, int((hist["start"].max() - hist["start"].min()).total_seconds() // 1800) + 1)
     fig = px.histogram(hist, x="start", color="metric", nbins=nbins, color_discrete_sequence=charts.COLORWAY,
                        labels={"start": "Thời điểm bắt đầu đợt", "metric": "Chỉ số", "count": "Số đợt"})
@@ -409,15 +412,14 @@ def page_alerts(path: str, day: date, board: str | None, symbol: str | None) -> 
     st.plotly_chart(charts.style_fig(fig, "Số đợt cảnh báo theo khung 30 phút", height=340), width="stretch")
 
     view = st.radio("Hiển thị", ("Theo đợt", "Từng cảnh báo"), horizontal=True)
-    if view == "Theo đợt":
-        shown = _times(episodes, ("start", "end")).rename(columns={
-            "symbol": "Mã", "board": "Sàn", "metric": "Chỉ số", "start": "Bắt đầu", "end": "Kết thúc", "n_alerts": "Số cảnh báo",
-            "duration_minutes": "Kéo dài (phút)", "peak_z": "z cực đại (có dấu)", "peak_severity": "Mức cao nhất"})
-    else:
-        shown = _times(alerts, ("minute",)).rename(columns={
-            "minute": "Phút", "symbol": "Mã", "board": "Sàn", "metric": "Chỉ số", "value": "Giá trị", "z": "z",
-            "severity": "Mức", "message": "Mô tả"})
-    st.dataframe(shown, width="stretch", hide_index=True)
+    shown = v.episodes_table(episodes) if view == "Theo đợt" else v.alerts_table(alerts)
+    st.dataframe(shown, width="stretch", hide_index=True, column_config={
+        "Độ lệch z": st.column_config.NumberColumn(format="%+.2f", help=v.Z_HELP),
+        "Độ lệch z lớn nhất": st.column_config.NumberColumn(format="%+.2f", help=v.Z_HELP),
+        "Giá trị": st.column_config.NumberColumn(format="%.4g")})
+    st.caption("Độ lệch z = số độ lệch chuẩn so với trung bình 30 thanh gần nhất của chính mã đó; dấu + là cao hơn bình thường, dấu - là thấp hơn. "
+               "Mức \"Theo dõi\" khi |z| đạt p95 và \"Cảnh báo mạnh\" khi đạt p99 của phân phối |z| của chỉ số đó. "
+               "Nếu bảng rộng hơn khung, kéo thanh cuộn dưới bảng hoặc giữ Shift rồi cuộn chuột để xem các cột bên phải.")
     st.caption("Cảnh báo là bất thường thống kê so với 30 thanh gần nhất của chính mã đó; bảng alerts gốc không đổi, "
                "chế độ 'Theo đợt' chỉ gộp khi hiển thị.")
 
