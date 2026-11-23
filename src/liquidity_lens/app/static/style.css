@@ -1,43 +1,142 @@
-/* Liquidity Lens, Streamlit UI. Local file: no CDN, no web font, no network.
-   Layout idea (from docs/ui-prototype): glass-like KPI cards, soft depth, numbers aligned in columns.
-   Streamlit 1.67 exposes no theme variables to CSS, so surfaces use currentColor / neutral rgba and read on a light and a dark theme.
+/* Liquidity Lens, Streamlit UI: dark terminal look (deep violet, neon accents). Local file: no CDN, no web font, no network.
+   Palette: page #0B0A12, sidebar #110F1D, cards #151324, text #F8FAFC, labels #94A3B8, violet #A855F7, amber #F59E0B, emerald #10B981, pink #EC4899.
    The typeface is NOT overridden here: icons in Streamlit are a font too and a broad override would break them. */
+
+/* ---- page ---- */
+.stApp {
+  background: #0B0A12;
+  color: #F8FAFC;
+  background-image:
+    radial-gradient(circle at 8% 0%, rgba(124, 58, 237, 0.18), transparent 38%),
+    radial-gradient(circle at 96% 4%, rgba(236, 72, 153, 0.10), transparent 34%);
+  background-attachment: fixed;
+}
+[data-testid="stMainBlockContainer"] { padding-top: 1.6rem; max-width: 1560px; }
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stCaptionContainer"], .ll-label, .ll-sub, .ll-subtitle, .ll-meta, .ll-time { color: #94A3B8; }
+h1, h2, h3 { color: #F8FAFC; font-weight: 700; letter-spacing: -0.3px; }
+h2 { font-size: 1.7rem; }
 
 /* numbers line up in columns */
 [data-testid="stMetricValue"],
 [data-testid="stDataFrame"],
 [data-testid="stMarkdownContainer"] table,
-.ll-value, .ll-sub {
+.ll-value, .ll-sub, .ll-z {
   font-variant-numeric: tabular-nums;
 }
 
-/* KPI cards: rounded, light shadow, fade in, lift on hover */
-.ll-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 18px;
-  margin: 4px 0 18px;
+/* ---- sidebar: frosted panel, pages as pills ---- */
+section[data-testid="stSidebar"], [data-testid="stSidebar"] {
+  background: #110F1D;
+  border-right: 1px solid rgba(139, 92, 246, 0.15);
 }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] {
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 6px;
+  width: 100%;
+  color: #CBD5E1;
+  background: transparent;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+/* the round radio mark is hidden: the page is shown as a pill */
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] > div > div:first-child { display: none; }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"]:hover { background: rgba(139, 92, 246, 0.12); }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] {
+  background: linear-gradient(90deg, #7C3AED 0%, #5B21B6 100%);
+  color: #FFFFFF;
+  font-weight: 700;
+  box-shadow: 0 8px 18px -10px rgba(124, 58, 237, 0.8);
+}
+[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] p { color: #FFFFFF; font-weight: 700; }
+
+/* ---- top bar: one line ---- */
+.ll-topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: nowrap;
+  padding: 14px 20px; margin-bottom: 14px;
+  border-radius: 16px; background: #151324; border: 1px solid rgba(139, 92, 246, 0.2);
+}
+.ll-brand { display: flex; align-items: baseline; gap: 14px; min-width: 0; flex: 1 1 auto; }
+.ll-title { font-size: 1.7rem; font-weight: 800; color: #F8FAFC; letter-spacing: -0.5px; white-space: nowrap; }
+.ll-subtitle { font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ll-badges { display: flex; gap: 10px; flex: none; }
+.ll-pill {
+  max-width: 100%; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-size: 0.9rem; font-weight: 600;
+  background: rgba(148, 163, 184, 0.12); color: #CBD5E1; border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.ll-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.ll-pill-ok { background: rgba(16, 185, 129, 0.14); color: #34D399; border-color: rgba(16, 185, 129, 0.35); }
+.ll-pill-warn { background: rgba(245, 158, 11, 0.15); color: #FBBF24; border-color: rgba(245, 158, 11, 0.35); }
+.ll-pill-error { background: rgba(244, 63, 94, 0.15); color: #FB7185; border-color: rgba(244, 63, 94, 0.35); }
+.ll-pill-idle, .ll-pill-none { background: rgba(139, 92, 246, 0.14); color: #C4B5FD; border-color: rgba(139, 92, 246, 0.35); }
+.ll-pill-time { background: rgba(148, 163, 184, 0.10); color: #94A3B8; }
+
+/* ---- cards: KPI, charts, tables, metrics ---- */
+.ll-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin: 4px 0 18px; }
 .ll-kpi {
-  border-radius: 24px;
-  padding: 20px 24px;
-  background: color-mix(in srgb, currentColor 6%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  border: 1px solid color-mix(in srgb, currentColor 13%, transparent);
-  box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.35);
-  animation: ll-fade 0.5s ease-out both;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  border-radius: 16px; padding: 18px 22px; background: #151324; border: 1px solid rgba(139, 92, 246, 0.2);
+  box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.7);
+  animation: ll-fade 0.5s ease-out both; transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
-.ll-kpi:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.45);
-}
-/* no fade-in while a replay re-renders the cards each second */
+.ll-kpi:hover { transform: translateY(-4px); border-color: rgba(168, 85, 247, 0.5); box-shadow: 0 14px 28px -14px rgba(124, 58, 237, 0.55); }
 .ll-nofade { animation: none; }
-.ll-label { font-size: 15px; font-weight: 600; opacity: 0.78; }
-.ll-value { font-size: 36px; font-weight: 700; line-height: 1.15; margin-top: 6px; overflow-wrap: anywhere; }
-.ll-sub { font-size: 14px; opacity: 0.72; margin-top: 4px; }
+.ll-kpi-head { display: flex; align-items: center; gap: 12px; }
+.ll-icon {
+  display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 12px; font-size: 20px; flex: none;
+}
+.ll-label { font-size: 15px; font-weight: 600; }
+.ll-value { font-size: 36px; font-weight: 700; line-height: 1.15; margin-top: 10px; color: #F8FAFC; overflow-wrap: anywhere; }
+.ll-sub { font-size: 14px; margin-top: 4px; }
+
+/* the sparkline card is a Streamlit container (key kpi_*): the container is the card, the HTML inside has no frame of its own */
+:is(.st-key-kpi_symbols, .st-key-kpi_spread, .st-key-kpi_volume, .st-key-kpi_alerts) {
+  border-radius: 16px; padding: 18px 22px 8px; background: #151324; border: 1px solid rgba(139, 92, 246, 0.2);
+  box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.7); gap: 0; transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+:is(.st-key-kpi_symbols, .st-key-kpi_spread, .st-key-kpi_volume, .st-key-kpi_alerts):hover { transform: translateY(-4px); border-color: rgba(168, 85, 247, 0.5); box-shadow: 0 14px 28px -14px rgba(124, 58, 237, 0.55); }
+:is(.st-key-kpi_symbols, .st-key-kpi_spread, .st-key-kpi_volume, .st-key-kpi_alerts) .ll-kpi { background: transparent; border: 0; box-shadow: none; padding: 0; animation: none; transform: none; }
+:is(.st-key-kpi_symbols, .st-key-kpi_spread, .st-key-kpi_volume, .st-key-kpi_alerts) [data-testid="stPlotlyChart"] { background: transparent; border: 0; padding: 0; margin-top: 16px; }
+
+[data-testid="stMetric"] {
+  border-radius: 16px; padding: 14px 18px; background: #151324; border: 1px solid rgba(139, 92, 246, 0.2);
+}
+[data-testid="stMetricValue"] { font-size: 34px; font-weight: 700; color: #F8FAFC; }
+[data-testid="stMetricLabel"] { font-size: 15px; color: #94A3B8; }
+[data-testid="stPlotlyChart"], [data-testid="stDataFrame"] {
+  border-radius: 16px; overflow: hidden; padding: 8px; background: #151324; border: 1px solid rgba(139, 92, 246, 0.2);
+  transition: border-color 0.2s ease;
+}
+[data-testid="stPlotlyChart"]:hover, [data-testid="stDataFrame"]:hover { border-color: rgba(168, 85, 247, 0.5); }
+[data-testid="stAlert"] { border-radius: 16px; font-size: 17px; }
+[data-testid="stExpander"] { border-radius: 16px; background: #151324; border: 1px solid rgba(139, 92, 246, 0.2); }
+div[data-testid="stDialog"] div[role="dialog"] { border-radius: 16px; background: #151324; }
+
+/* pills and select boxes */
+[data-testid="stButtonGroup"] button { border-radius: 999px; }
+[data-baseweb="select"] > div { border-radius: 12px; }
+[data-testid="stSidebar"] button { border-radius: 12px; }
+
+/* ---- alert feed (right column of the ranking page) ---- */
+.ll-feed-card {
+  border-radius: 16px; padding: 18px 20px 10px; background: #151324; border: 1px solid rgba(139, 92, 246, 0.2);
+  transition: border-color 0.2s ease;
+}
+.ll-feed-card:hover { border-color: rgba(168, 85, 247, 0.5); }
+.ll-feed-title { font-size: 1.15rem; font-weight: 700; color: #F8FAFC; margin-bottom: 10px; }
+.ll-feed-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+.ll-feed-main { display: flex; flex-direction: column; min-width: 0; }
+.ll-sym { font-size: 1.1rem; font-weight: 700; color: #F8FAFC; }
+.ll-meta { font-size: 0.85rem; white-space: nowrap; }
+.ll-feed-side { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; justify-content: flex-end; white-space: nowrap; }
+.ll-z { font-size: 0.9rem; color: #CBD5E1; }
+.ll-time { font-size: 0.85rem; }
+.ll-badge { padding: 3px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.3px; }
+.ll-badge-watch { background: rgba(245, 158, 11, 0.15); color: #FBBF24; box-shadow: 0 0 10px rgba(245, 158, 11, 0.25); }
+.ll-badge-alert { background: rgba(244, 63, 94, 0.15); color: #FB7185; box-shadow: 0 0 10px rgba(244, 63, 94, 0.3); }
+.ll-feed-empty { padding: 14px 0; color: #94A3B8; }
 
 /* flash when a value changed since the previous replay step (the class is only set on the cards that changed;
    the alternate class restarts the animation on the next change) */
@@ -51,87 +150,30 @@
   to { opacity: 1; transform: none; }
 }
 @keyframes ll-up {
-  0% { background: color-mix(in srgb, #0E8F7E 30%, transparent); box-shadow: 0 0 0 3px rgba(14, 143, 126, 0.45); }
-  100% { box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.35); }
+  0% { background: color-mix(in srgb, #A855F7 28%, transparent); box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.5); }
+  100% { box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.7); }
 }
 @keyframes ll-up-b {
-  0% { background: color-mix(in srgb, #0E8F7E 30%, transparent); box-shadow: 0 0 0 3px rgba(14, 143, 126, 0.45); }
-  100% { box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.35); }
+  0% { background: color-mix(in srgb, #A855F7 28%, transparent); box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.5); }
+  100% { box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.7); }
 }
 @keyframes ll-down {
-  0% { background: color-mix(in srgb, #C2548D 28%, transparent); box-shadow: 0 0 0 3px rgba(194, 84, 141, 0.45); }
-  100% { box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.35); }
+  0% { background: color-mix(in srgb, #EC4899 26%, transparent); box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.5); }
+  100% { box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.7); }
 }
 @keyframes ll-down-b {
-  0% { background: color-mix(in srgb, #C2548D 28%, transparent); box-shadow: 0 0 0 3px rgba(194, 84, 141, 0.45); }
-  100% { box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.35); }
+  0% { background: color-mix(in srgb, #EC4899 26%, transparent); box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.5); }
+  100% { box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.7); }
 }
 
-/* Streamlit's own metric cards (used on the symbol page) get the same rounded card look */
-[data-testid="stMetric"] {
-  border-radius: 16px;
-  padding: 12px 14px;
-  background: color-mix(in srgb, currentColor 5%, transparent);
-  border: 1px solid color-mix(in srgb, currentColor 11%, transparent);
-}
-
-/* st.dialog (symbol detail) */
-div[data-testid="stDialog"] div[role="dialog"] {
-  border-radius: 20px;
-}
+/* the text colour of figures follows the card (currentColor) so a figure never goes dark-on-dark */
+.ll-value, .ll-sym { color: currentColor; }
 
 /* no motion for people who ask the system for less of it */
 @media (prefers-reduced-motion: reduce) {
-  .ll-kpi, .ll-flash-up, .ll-flash-down {
+  .ll-kpi, .ll-flash-up, .ll-flash-down, :is(.st-key-kpi_symbols, .st-key-kpi_spread, .st-key-kpi_volume, .st-key-kpi_alerts) {
     animation: none !important;
     transition: none !important;
   }
-  .ll-kpi:hover { transform: none; }
+  .ll-kpi:hover, :is(.st-key-kpi_symbols, .st-key-kpi_spread, .st-key-kpi_volume, .st-key-kpi_alerts):hover { transform: none; }
 }
-
-/* ---- soft look (reference: glass dashboards with a pastel gradient, big rounded cards, large text) ---- */
-
-/* a soft two-colour glow behind the page; transparent layers, so it works on the light and the dark theme */
-.stApp {
-  background-image:
-    radial-gradient(circle at 12% 0%, color-mix(in srgb, #0E8F7E 16%, transparent), transparent 42%),
-    radial-gradient(circle at 92% 6%, color-mix(in srgb, #7C6BD8 16%, transparent), transparent 40%),
-    radial-gradient(circle at 60% 100%, color-mix(in srgb, #C2548D 10%, transparent), transparent 45%);
-  background-attachment: fixed;
-}
-
-/* wider page, more air */
-[data-testid="stMainBlockContainer"] { padding-top: 3rem; max-width: 1500px; }
-
-/* the sidebar is a frosted panel */
-[data-testid="stSidebar"] {
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  border-right: 1px solid color-mix(in srgb, currentColor 10%, transparent);
-}
-
-/* every figure block is a rounded glass card */
-[data-testid="stMetric"] {
-  border-radius: 22px;
-  padding: 16px 20px;
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-}
-[data-testid="stMetricValue"] { font-size: 34px; font-weight: 700; }
-[data-testid="stMetricLabel"] { font-size: 15px; }
-[data-testid="stPlotlyChart"],
-[data-testid="stDataFrame"] {
-  border-radius: 22px;
-  overflow: hidden;
-  padding: 6px;
-  background: color-mix(in srgb, currentColor 4%, transparent);
-  border: 1px solid color-mix(in srgb, currentColor 11%, transparent);
-}
-[data-testid="stAlert"] { border-radius: 18px; font-size: 17px; }
-
-/* headings: heavier and a little larger */
-h1 { font-size: 3rem; font-weight: 800; letter-spacing: -0.5px; }
-h2, h3 { font-weight: 700; }
-
-/* pills and the board filter are round */
-[data-testid="stButtonGroup"] button { border-radius: 999px; }

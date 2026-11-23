@@ -49,10 +49,9 @@ def test_ranking_page_renders_with_required_content(sample_path):
     at = _app(sample_path)
     assert not at.exception
     text = _text(at)
-    assert "Liquidity Lens" in [t.value for t in at.title]
-    assert "Mục tiêu" in text and "Đối tượng" in text
-    assert "Kết nối dữ liệu" in text
-    assert "Dữ liệu cập nhật gần nhất" in [m.label for m in at.metric]
+    assert 'class="ll-topbar"' in text and "Liquidity Lens" in text                       # one-line header (dark terminal redesign)
+    assert "Mục tiêu" in text and "Đối tượng" in text                                       # now inside the expander at the bottom
+    assert "Kết nối dữ liệu" in text and "Cập nhật gần nhất" in text
     assert _cards(at) >= 3                                       # aggregate KPI cards (HTML)
     assert len(at.get("plotly_chart")) >= 2
     assert len(at.get("button_group")) == 2                      # board segmented control and quick-filter pills
@@ -89,7 +88,7 @@ def test_unknown_symbol_in_the_address_is_ignored(sample_path):
     at = AppTest.from_file(SCRIPT, default_timeout=60)
     at.query_params["ma"] = "ZZZ"
     at.run()
-    assert not at.exception and len(at.get("plotly_chart")) == 2 and "_deep_link_opened" not in at.session_state
+    assert not at.exception and len(at.get("plotly_chart")) == 6 and "_deep_link_opened" not in at.session_state      # 4 sparklines + 2 charts
 
 
 def test_session_replay_shows_replay_cards_when_switched_on(sample_path):

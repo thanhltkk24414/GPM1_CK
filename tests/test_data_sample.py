@@ -126,7 +126,7 @@ def test_queries_and_dashboard_open_the_sample(sample):
         at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "src" / "liquidity_lens" / "app" / "dashboard.py"), default_timeout=90)
         at.run()
         assert not at.exception
-        assert "Liquidity Lens" in [t.value for t in at.title]
+        assert any("Liquidity Lens" in m.value and "ll-topbar" in m.value for m in at.markdown)
     finally:
         config.DB_PATH = old
 

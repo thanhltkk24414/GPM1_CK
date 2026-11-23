@@ -118,7 +118,7 @@ def test_bigger_text_and_soft_glass_look():
     cfg = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))
     assert cfg["theme"]["baseFontSize"] >= 18                                  # was 16: text is larger
     css = (ROOT / "src" / "liquidity_lens" / "app" / "static" / "style.css").read_text(encoding="utf-8")
-    assert "backdrop-filter" in css and "radial-gradient" in css               # glass cards over a soft gradient
+    assert "radial-gradient" in css and "#151324" in css                       # dark cards over a soft violet glow
     value = int(re.search(r"\.ll-value\s*\{[^}]*font-size:\s*(\d+)px", css).group(1))
     label = int(re.search(r"\.ll-label\s*\{[^}]*font-size:\s*(\d+)px", css).group(1))
     assert value >= 34 and label >= 15

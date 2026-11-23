@@ -70,6 +70,7 @@ _SPEC_STATUS = {
 _SPEC_SLIPPAGE = {"side": "str", "q": "int", "vwap": "float", "slippage_bps": "float", "filled_qty": "int", "levels_used": "int",
                   "reason": "str", "snapshot_ts": "ts"}
 _SPEC_SLIPPAGE_RANKING = {"symbol": "str", "slippage_buy_bps": "float", "snapshot_ts": "ts"}
+_SPEC_WINDOW_STATS = {"symbol": "str", "obi3_median": "float", "n_bars": "int"}
 _SPEC_DAY_BARS = {"symbol": "str", "board": "str", "minute": "ts", "spread_bps": "float", "obi3": "float", "volume": "int"}
 _SPEC_GAPS = {"kind": "str", "start": "str", "end": "str", "seconds": "Int", "count": "int"}
 DAY_COLUMNS = list(_SPEC_DAYS)
@@ -85,6 +86,7 @@ TIMELINE_COLUMNS = list(_SPEC_TIMELINE)
 STATUS_COLUMNS = list(_SPEC_STATUS)
 GAP_COLUMNS = list(_SPEC_GAPS)
 DAY_BARS_COLUMNS = list(_SPEC_DAY_BARS)
+WINDOW_STATS_COLUMNS = list(_SPEC_WINDOW_STATS)
 SLIPPAGE_COLUMNS = list(_SPEC_SLIPPAGE)
 SLIPPAGE_RANKING_COLUMNS = list(_SPEC_SLIPPAGE_RANKING)
 
@@ -195,7 +197,7 @@ def list_symbols(conn: sqlite3.Connection, day: date, board: str | None = None) 
 
 
 # ------------------------------------------------------------------------------------------ (a) ranking
-def liquidity_ranking(conn: sqlite3.Connection, day: date, board: str | None = None) -> pd.DataFrame:
+def liquidity_ranking(conn: sqlite3.Connection, day: date, board: str | None = None, window: tuple[str, str] | None = None) -> pd.DataFrame:
     """Liquidity ranking of one day, optionally one board. One row per symbol with minute bars.
 
     Columns: rank (1 = best), symbol, board, spread_bps_median (median of the minute bars' spread_bps),
@@ -203,11 +205,12 @@ def liquidity_ranking(conn: sqlite3.Connection, day: date, board: str | None = N
     continuous trading, from the bars: opening auction match excluded, see design.md), n_bars.
     Order: spread_bps_median ascending (tighter = more liquid), then total 3-level depth descending, then symbol.
     The ranking describes quoted liquidity of the visible book; it is not a price forecast or a recommendation.
+    `window` = ("HH:MM", "HH:MM") (inclusive) keeps only the bars of that part of the day; None (default) is the whole day, as before.
     """
     rows = _rows(
         conn,
-        "SELECT symbol, spread_bps, depth_bid3, depth_ask3, volume FROM metrics_1m WHERE minute LIKE ?",
-        (_day_prefix(day),),
+        "SELECT symbol, spread_bps, depth_bid3, depth_ask3, volume FROM metrics_1m WHERE minute LIKE ?" + (" AND substr(minute, 12, 5) BETWEEN ? AND ?" if window else ""),
+        (_day_prefix(day), *(window or ())),
     )
     if not rows:
         return _empty(_SPEC_RANKING)
@@ -450,6 +453,25 @@ def market_timeline(conn: sqlite3.Connection, day: date, board: str | None = Non
     }, _SPEC_TIMELINE)
 
 
+# ------------------------------------------------------------------------------------------ (j) per-symbol OBI3 for the filters
+def symbol_window_stats(conn: sqlite3.Connection, day: date, board: str | None = None, window: tuple[str, str] | None = None) -> pd.DataFrame:
+    """Per symbol: median OBI3 (descriptive: positive = more bid depth than ask depth on the 3 levels, no price forecast) over the bars of `day`
+    (optionally one board and one part of the day) and the number of bars. For the OBI3 filter of the ranking page. Read only."""
+    rows = _rows(conn, "SELECT symbol, obi3 FROM metrics_1m WHERE minute LIKE ?" + (" AND substr(minute, 12, 5) BETWEEN ? AND ?" if window else ""),
+                 (_day_prefix(day), *(window or ())))
+    if not rows:
+        return _empty(_SPEC_WINDOW_STATS)
+    mapping = _board_map(conn)
+    df = pd.DataFrame([tuple(r) for r in rows], columns=["symbol", "obi3"])
+    if board is not None:
+        df = df[[_board_of(mapping, s) == board for s in df["symbol"]]]
+    if df.empty:
+        return _empty(_SPEC_WINDOW_STATS)
+    g = df.groupby("symbol", sort=True)
+    out = pd.DataFrame({"obi3_median": g["obi3"].median(), "n_bars": g["obi3"].size()}).reset_index()
+    return _from_df(out, _SPEC_WINDOW_STATS)
+
+
 # ------------------------------------------------------------------------------------------ (i) bars of a day (session replay table)
 def day_bars(conn: sqlite3.Connection, day: date, board: str | None = None) -> pd.DataFrame:
     """Every minute bar of `day` (optionally one board): symbol, board, minute, spread_bps, obi3, volume (0 when empty). Read only; the replay
@@ -494,7 +516,8 @@ def slippage_at(conn: sqlite3.Connection, symbol: str, at: datetime, notionals: 
     return _frame(data, _SPEC_SLIPPAGE)
 
 
-def slippage_ranking(conn: sqlite3.Connection, day: date, board: str | None = None, q: int | None = None) -> pd.DataFrame:
+def slippage_ranking(conn: sqlite3.Connection, day: date, board: str | None = None, q: int | None = None,
+                     window: tuple[str, str] | None = None) -> pd.DataFrame:
     """Slippage of BUYING `q` VND (default the first config.SLIPPAGE_NOTIONALS_VND) at the LAST snapshot of each symbol inside the scheduled
     continuous-trading window of its board (config.CONTINUOUS_WINDOWS_BY_BOARD). Columns: symbol, slippage_buy_bps (NaN when there is no
     number: thin book, flagged snapshot), snapshot_ts. One row per symbol that has bars on `day`. An estimate, not an executed price."""
@@ -506,10 +529,14 @@ def slippage_ranking(conn: sqlite3.Connection, day: date, board: str | None = No
         b = _board_of(mapping, sym)
         if board is not None and b != board:
             continue
-        windows = config.CONTINUOUS_WINDOWS_BY_BOARD.get(b or "HOSE", config.CONTINUOUS_WINDOWS)
-        end = datetime.combine(day, windows[-1][1], tzinfo=config.TZ)
+        if window:                                   # the last snapshot inside the chosen part of the day
+            start = datetime.combine(day, time.fromisoformat(window[0]), tzinfo=config.TZ)
+            end = datetime.combine(day, time.fromisoformat(window[1]), tzinfo=config.TZ) + pd.Timedelta(minutes=1)
+        else:
+            windows = config.CONTINUOUS_WINDOWS_BY_BOARD.get(b or "HOSE", config.CONTINUOUS_WINDOWS)
+            start, end = datetime.combine(day, time(0, 0), tzinfo=config.TZ), datetime.combine(day, windows[-1][1], tzinfo=config.TZ)
         rows = _rows(conn, "SELECT * FROM book_snapshot WHERE symbol = ? AND ts >= ? AND ts < ? ORDER BY ts DESC, rowid DESC LIMIT 1",
-                     (sym, day.isoformat(), _iso_ms(end)))
+                     (sym, _iso_ms(start) if window else day.isoformat(), _iso_ms(end)))
         if not rows:
             continue
         r = rows[0]
