@@ -71,6 +71,7 @@ _SPEC_SLIPPAGE = {"side": "str", "q": "int", "vwap": "float", "slippage_bps": "f
                   "reason": "str", "snapshot_ts": "ts"}
 _SPEC_SLIPPAGE_RANKING = {"symbol": "str", "slippage_buy_bps": "float", "snapshot_ts": "ts"}
 _SPEC_WINDOW_STATS = {"symbol": "str", "obi3_median": "float", "n_bars": "int"}
+_SPEC_TRADE_SUMMARY = {"symbol": "str", "board": "str", "last_price": "Int", "trade_value": "Int", "n_trades": "int"}
 _SPEC_DAY_BARS = {"symbol": "str", "board": "str", "minute": "ts", "spread_bps": "float", "obi3": "float", "volume": "int"}
 _SPEC_GAPS = {"kind": "str", "start": "str", "end": "str", "seconds": "Int", "count": "int"}
 DAY_COLUMNS = list(_SPEC_DAYS)
@@ -86,6 +87,7 @@ TIMELINE_COLUMNS = list(_SPEC_TIMELINE)
 STATUS_COLUMNS = list(_SPEC_STATUS)
 GAP_COLUMNS = list(_SPEC_GAPS)
 DAY_BARS_COLUMNS = list(_SPEC_DAY_BARS)
+TRADE_SUMMARY_COLUMNS = list(_SPEC_TRADE_SUMMARY)
 WINDOW_STATS_COLUMNS = list(_SPEC_WINDOW_STATS)
 SLIPPAGE_COLUMNS = list(_SPEC_SLIPPAGE)
 SLIPPAGE_RANKING_COLUMNS = list(_SPEC_SLIPPAGE_RANKING)
@@ -451,6 +453,28 @@ def market_timeline(conn: sqlite3.Connection, day: date, board: str | None = Non
         "volume": out["volume"].astype(int).tolist(), "spread_median": out["spread_median"].astype(float).tolist(),
         "n_alerts": out["n_alerts"].astype(int).tolist(),
     }, _SPEC_TIMELINE)
+
+
+# ------------------------------------------------------------------------------------------ (k) last price and traded value from trade_tick
+def trade_summary(conn: sqlite3.Connection, day: date, board: str | None = None) -> pd.DataFrame:
+    """Per symbol with trades on `day` (optionally one board): last matched price (the last tick of the day, which includes the closing auction),
+    traded value in VND (sum of price x qty over EVERY tick of the day, auctions included) and the number of ticks. Summing the rows of one board gives
+    "GTGD theo sàn" for the symbols that were collected (not the whole exchange). Read only. No change against a reference price is computed:
+    the database holds no reference price."""
+    day_from, day_to = day.isoformat(), day.isoformat() + "~"
+    rows = _rows(conn, "SELECT symbol, SUM(price * qty), COUNT(*) FROM trade_tick WHERE ts >= ? AND ts < ? GROUP BY symbol", (day_from, day_to))
+    if not rows:
+        return _empty(_SPEC_TRADE_SUMMARY)
+    mapping = _board_map(conn)
+    data: dict[str, list] = {c: [] for c in _SPEC_TRADE_SUMMARY}
+    for r in rows:
+        b = _board_of(mapping, r[0])
+        if board is not None and b != board:
+            continue
+        last = _rows(conn, "SELECT price FROM trade_tick WHERE symbol = ? AND ts >= ? AND ts < ? ORDER BY ts DESC, rowid DESC LIMIT 1", (r[0], day_from, day_to))
+        data["symbol"].append(r[0]); data["board"].append(b); data["last_price"].append(last[0][0] if last else None)
+        data["trade_value"].append(int(r[1] or 0)); data["n_trades"].append(int(r[2]))
+    return _frame(data, _SPEC_TRADE_SUMMARY)
 
 
 # ------------------------------------------------------------------------------------------ (j) per-symbol OBI3 for the filters

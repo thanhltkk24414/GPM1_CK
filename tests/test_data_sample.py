@@ -126,7 +126,7 @@ def test_queries_and_dashboard_open_the_sample(sample):
         at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "src" / "liquidity_lens" / "app" / "dashboard.py"), default_timeout=90)
         at.run()
         assert not at.exception
-        assert any("Liquidity Lens" in m.value and "ll-topbar" in m.value for m in at.markdown)
+        assert any("ll-topbar" in (getattr(e, "value", None) or e.proto.body) for e in at.get("html"))
     finally:
         config.DB_PATH = old
 
@@ -183,6 +183,7 @@ def _page(path):
 def _all_text(at):
     parts = [e.value for e in at.markdown] + [e.value for e in at.info] + [e.value for e in at.warning] + [e.value for e in at.caption]
     parts += [e.value for e in at.success] + [e.value for e in at.error]
+    parts += [getattr(e, "value", None) or e.proto.body for e in at.get("html")]
     return "\n".join(parts)
 
 

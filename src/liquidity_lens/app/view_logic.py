@@ -385,6 +385,15 @@ def money_label(q: int) -> str:
     return f"{q:,}".replace(",", ".")
 
 
+def dash_columns(table: pd.DataFrame, digits: dict[str, int]) -> pd.DataFrame:
+    """Copy of `table` where the listed numeric columns become text with the given decimals and a missing number becomes "—" (the canvas tables
+    show a missing number as None). These columns lose numeric sorting; use it only for display."""
+    out = table.copy()
+    for col, d in digits.items():
+        out[col] = [("—" if pd.isna(x) else f"{float(x):.{d}f}") for x in out[col]]
+    return out
+
+
 # ---- plain-word names for the alert tables (the data keeps the code names)
 METRIC_LABELS = {"obi3": "Mất cân bằng sổ lệnh (OBI3)", "spread_bps": "Chênh lệch giá mua-bán (spread)", "volume": "Khối lượng khớp"}
 METRIC_LABELS_SHORT = {"obi3": "Mất cân bằng sổ", "spread_bps": "Spread", "volume": "Khối lượng"}
@@ -417,76 +426,12 @@ def episodes_table(episodes: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---- dark terminal: header bar, sparkline cards, alert feed, extra filters
-KPI_TONES = {"symbols": "#A855F7", "spread": "#F59E0B", "volume": "#10B981", "alerts": "#EC4899"}
-KPI_GLYPHS = {"symbols": "▣", "spread": "⇆", "volume": "▥", "alerts": "◆"}
-PRODUCT_SUBTITLE = "Giám sát thanh khoản và mất cân bằng sổ lệnh HOSE, HNX, UPCOM theo từng phút."
-
-
-def _rgba(hex_color: str, alpha: float) -> str:
-    h = hex_color.lstrip("#")
-    return f"rgba({int(h[0:2], 16)}, {int(h[2:4], 16)}, {int(h[4:6], 16)}, {alpha})"
-
-
-def header_html(status: "ConnectionStatus", last: "pd.Timestamp | None") -> str:
-    """One-line top bar: app name and a one-sentence subtitle on the left; on the right a pill with the connection status and one with the time
-    of the latest frame. Every text is escaped."""
-    shown = "chưa có" if last is None or pd.isna(last) else f"{last:%Y-%m-%d %H:%M:%S}"
-    return (
-        '<div class="ll-topbar"><div class="ll-brand"><span class="ll-title">' + html.escape(PRODUCT_NAME) + '</span>'
-        '<span class="ll-subtitle">' + html.escape(PRODUCT_SUBTITLE) + '</span></div><div class="ll-badges">'
-        f'<span class="ll-pill ll-pill-{html.escape(status.level)}" title="{html.escape(status.detail)}">'
-        f'<span class="ll-dot"></span>Kết nối dữ liệu: {html.escape(status.label.split(' (')[0])}</span>'
-        f'<span class="ll-pill ll-pill-time">Cập nhật gần nhất {html.escape(shown)}</span></div></div>')
-
-
-def sparkline_series(timeline: pd.DataFrame, key: str) -> list:
-    """Series behind the sparkline of a KPI card, one point per replay minute: symbols with a bar, median spread (minutes without one are
-    skipped), cumulative volume, cumulative alerts."""
-    if timeline.empty:
-        return []
-    if key == "symbols":
-        return timeline["n_bars"].tolist()
-    if key == "spread":
-        return [float(x) for x in timeline["spread_median"].dropna()]
-    if key == "volume":
-        return timeline["volume"].cumsum().tolist()
-    if key == "alerts":
-        return timeline["n_alerts"].cumsum().tolist()
-    raise ValueError(f"unknown sparkline {key!r}")
-
-
-def kpi_spark_html(card: "KpiCard", color: str) -> str:
-    """Text part of a sparkline KPI card (icon, label, value, sub); the sparkline itself is a Plotly chart under it."""
-    glyph = KPI_GLYPHS.get(card.key, "◆")
-    return (f'<div class="ll-kpi ll-kpi-spark" style="--tone:{html.escape(color)}"><div class="ll-kpi-head">'
-            f'<span class="ll-icon" style="background:{_rgba(color, 0.16)};color:{html.escape(color)}">{glyph}</span>'
-            f'<span class="ll-label">{html.escape(card.label)}</span></div>'
-            f'<div class="ll-value">{html.escape(card.text)}</div><div class="ll-sub">{html.escape(card.sub)}</div></div>')
-
-
 def alert_feed_episodes(episodes: pd.DataFrame, upto: "pd.Timestamp | None" = None, limit: int = 8) -> pd.DataFrame:
     """The newest alert episodes (latest end first), at most `limit`; with `upto` only those that have started by that minute (session replay)."""
     if episodes is None or episodes.empty:
         return episodes
     e = episodes if upto is None else episodes[episodes["start"] <= upto]
     return e.sort_values(["end", "start"], ascending=False).head(limit).reset_index(drop=True)
-
-
-def alert_feed_html(episodes: pd.DataFrame, upto: "pd.Timestamp | None" = None, limit: int = 8) -> str:
-    """Recent-alerts feed as HTML: symbol, board, metric, peak z, a WATCH or ALERT badge and the end minute. Every text is escaped."""
-    rows = alert_feed_episodes(episodes, upto, limit)
-    if rows is None or rows.empty:
-        return '<div class="ll-feed"><div class="ll-feed-empty">Chưa có cảnh báo.</div></div>'
-    items = []
-    for r in rows.itertuples():
-        z = f"{r.peak_z:+.1f}".replace(".", ",")
-        sev = "alert" if r.peak_severity == "ALERT" else "watch"
-        items.append(
-            f'<div class="ll-feed-item"><div class="ll-feed-main"><span class="ll-sym">{html.escape(str(r.symbol))}</span>'
-            f'<span class="ll-meta">{html.escape(str(r.board))} · {html.escape(METRIC_LABELS_SHORT.get(str(r.metric), str(r.metric)))} · {r.end:%H:%M}</span></div>'
-            f'<div class="ll-feed-side"><span class="ll-badge ll-badge-{sev}">{html.escape(str(r.peak_severity))}</span>'
-            f'<span class="ll-z">z = {z}</span></div></div>')
-    return '<div class="ll-feed">' + "".join(items) + "</div>"
 
 
 OBI_FILTERS = ("Tất cả", "Áp lực mua > +0.3", "Áp lực bán < -0.3")

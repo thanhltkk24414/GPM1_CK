@@ -1,0 +1,237 @@
+"""HTML pieces of the light dashboard (look taken from docs/ui-prototype): top bar, KPI row, ranking table, right-rail cards.
+
+Pure functions: they take plain values or DataFrames and return HTML strings for st.html. Every text is escaped. Sparklines are SVG images
+embedded as data URIs (st.html removes inline <svg> tags but keeps <img src="data:image/svg+xml;base64,...">), so nothing is fetched from the network.
+"""
+from __future__ import annotations
+
+import base64
+import html
+import math
+from dataclasses import dataclass, field
+from datetime import date
+
+import pandas as pd
+
+from liquidity_lens import config
+
+MISSING = "—"
+ACCENT, VIOLET, AMBER, RED = "#0E8F7E", "#6C5BD6", "#B7791F", "#D6264F"
+
+
+# ------------------------------------------------------------------------------------------------ number formats (Vietnamese: dot = thousands, comma = decimals)
+def _ok(x) -> bool:
+    return x is not None and not (isinstance(x, float) and math.isnan(x)) and not pd.isna(x)
+
+
+def vi(x, digits: int = 0) -> str:
+    if not _ok(x):
+        return MISSING
+    return f"{float(x):,.{digits}f}".replace(",", "#").replace(".", ",").replace("#", ".")
+
+
+def ty(vnd) -> str:
+    """VND to billions (tỷ), one decimal."""
+    return MISSING if not _ok(vnd) else vi(float(vnd) / 1e9, 1)
+
+
+def price(x) -> str:
+    return MISSING if not _ok(x) else vi(round(float(x)), 0)
+
+
+def shares(x) -> str:
+    """15.300.000 -> '15,3 tr', 482.100 -> '482,1 N' (nghìn), below a thousand as it is."""
+    if not _ok(x):
+        return MISSING
+    x = float(x)
+    if x >= 1e6:
+        return vi(x / 1e6, 1) + " tr"
+    if x >= 1e3:
+        return vi(x / 1e3, 1) + " N"
+    return vi(x, 0)
+
+
+def _e(x) -> str:
+    return html.escape(str(x))
+
+
+# ------------------------------------------------------------------------------------------------ sparklines as data-URI SVG images
+def sparkline_uri(values, color: str, w: int = 120, h: int = 36, bars: bool = False) -> str:
+    """Trend line (gradient area under it, dot on the last point) or mini bars as a data URI; "" when fewer than 2 numbers can be drawn."""
+    pts = [(i, float(v)) for i, v in enumerate(values) if _ok(v)]
+    if len(pts) < 2:
+        return ""
+    n = len(values)
+    lo, hi = min(p[1] for p in pts), max(p[1] for p in pts)
+    if not bars and len(pts) >= 10:                      # a few outliers must not flatten the line: draw the 2%-98% band, clip the rest
+        ordered = sorted(p[1] for p in pts)
+        lo, hi = ordered[int(0.02 * (len(ordered) - 1))], ordered[int(round(0.98 * (len(ordered) - 1)))]
+        pts = [(i, min(max(v, lo), hi)) for i, v in pts]
+    span = (hi - lo) or 1.0
+    pad = 3
+    x = lambda i: i / max(n - 1, 1) * w
+    y = lambda v: h - pad - (v - lo) / span * (h - 2 * pad)
+    if bars:
+        top = max(hi, 1e-9)
+        bw = w / n
+        rects = "".join(
+            f'<rect x="{i * bw + bw * 0.15:.1f}" y="{h - max(v, 0) / top * (h - 4):.1f}" width="{bw * 0.7:.1f}" height="{max(v, 0) / top * (h - 4):.1f}" '
+            f'rx="1.5" fill="{color}" opacity="{0.35 + 0.65 * max(v, 0) / top:.2f}"/>' for i, v in pts)
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" preserveAspectRatio="none">{rects}</svg>'
+    else:
+        line = "".join(f'{"L" if k else "M"}{x(i):.1f} {y(v):.1f}' for k, (i, v) in enumerate(pts))
+        area = f"{line}L{x(pts[-1][0]):.1f} {h}L{x(pts[0][0]):.1f} {h}Z"
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" preserveAspectRatio="none"><defs>'
+               f'<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="{color}" stop-opacity="0.32"/>'
+               f'<stop offset="100%" stop-color="{color}" stop-opacity="0"/></linearGradient></defs><path d="{area}" fill="url(#g)"/>'
+               f'<path d="{line}" fill="none" stroke="{color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
+               f'<circle cx="{x(pts[-1][0]):.1f}" cy="{y(pts[-1][1]):.1f}" r="2.2" fill="{color}"/></svg>')
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+
+
+def sparkline_img(values, color: str, cls: str = "", bars: bool = False, w: int = 120, h: int = 36) -> str:
+    uri = sparkline_uri(values, color, w, h, bars)
+    c = f"ll-spark {cls}".strip()
+    return f'<img class="{_e(c)}" src="{uri}" alt="" aria-hidden="true">' if uri else f'<span class="{_e(c)} ll-spark-empty"></span>'
+
+
+# ------------------------------------------------------------------------------------------------ brand, top bar, page title
+def logo_html() -> str:
+    return ('<div class="ll-logo"><span class="ll-logo-mark"></span><div><div class="ll-logo-title">Liquidity Lens</div>'
+            '<div class="ll-logo-sub">Giám sát thanh khoản</div></div></div>')
+
+
+def topbar_html(day: date | None, level: str, label: str, last) -> str:
+    """One row: the session pill with the connection status and the pill with the time of the latest frame."""
+    shown = "chưa có" if not _ok(last) else f"{last:%Y-%m-%d %H:%M:%S}"
+    session = "Chưa có phiên" if day is None else f"Phiên {day:%d/%m/%Y}"
+    return (f'<div class="ll-topbar"><span class="ll-pill ll-pill-{_e(level)}"><span class="ll-dot"></span>{_e(session)} · {_e(label.split(" (")[0])}</span>'
+            f'<span class="ll-pill ll-pill-time">Cập nhật gần nhất {_e(shown)}</span></div>')
+
+
+def page_title_html(title: str, sub: str = "") -> str:
+    return f'<div class="ll-pagehead"><h1 class="ll-h1">{_e(title)}</h1><p class="ll-lead">{_e(sub)}</p></div>'
+
+
+# ------------------------------------------------------------------------------------------------ KPI row
+@dataclass
+class KpiSpec:
+    label: str
+    value: str
+    unit: str
+    chips: list[str]
+    color: str
+    series: list = field(default_factory=list)
+    bars: bool = False
+    hero: bool = False
+    progress: float | None = None
+
+
+def kpi_row_html(cards: list[KpiSpec]) -> str:
+    out = ['<div class="ll-kpi-row">']
+    for c in cards:
+        chips = "".join(f'<span class="ll-chip">{_e(x)}</span>' for x in c.chips)
+        progress = (f'<div class="ll-progress"><span style="width:{max(0.0, min(c.progress, 1.0)) * 100:.0f}%"></span></div>' if c.progress is not None else "")
+        out.append(
+            f'<div class="ll-kpi{" ll-kpi-hero" if c.hero else ""}"><div class="ll-k-label">{_e(c.label)}</div>'
+            f'<div class="ll-k-value"><span>{_e(c.value)}</span><small>{_e(c.unit)}</small></div>'
+            f'<div class="ll-chips">{chips}</div>{progress}<div class="ll-k-spark">{sparkline_img(c.series, c.color, bars=c.bars, w=140, h=44)}</div></div>')
+    out.append("</div>")
+    return "".join(out)
+
+
+def ranking_kpi_specs(ranking: pd.DataFrame, timeline: pd.DataFrame, n_alerts: int, n_alert_symbols: int, n_alert_level: int,
+                      trade_value, n_traded: int) -> list[KpiSpec]:
+    """The four cards of the ranking page, from the ranking, the minute timeline and the alert counts. Numbers are not changed, only formatted."""
+    by_board = {b: ranking[ranking["board"] == b] for b in config.BOARDS}
+    total_volume = float(ranking["volume_total"].sum()) if not ranking.empty else 0.0
+    hose_share = (float(by_board["HOSE"]["volume_total"].sum()) / total_volume) if total_volume else 0.0
+    vol_chips = [f"{b} {vi(100 * float(d['volume_total'].sum()) / total_volume, 0)}%" for b, d in by_board.items() if total_volume and not d.empty]
+    spread_chips = [f"{b} {vi(d['spread_bps_median'].median(), 1)}" for b, d in by_board.items() if not d.empty and d["spread_bps_median"].notna().any()]
+    spread = ranking["spread_bps_median"].median() if not ranking.empty else None
+    cum_volume = timeline["volume"].cumsum().tolist() if not timeline.empty else []
+    return [
+        KpiSpec("GTGD khớp trong ngày (gồm ATO/ATC)", ty(trade_value), "tỷ", [f"{vi(n_traded)} mã có giao dịch"], ACCENT, cum_volume),
+        KpiSpec("Mã có cảnh báo thống kê", vi(n_alert_symbols), "mã", ["ngưỡng tạm thời", f"{vi(n_alert_level)} cảnh báo mức ALERT"], VIOLET,
+                timeline["n_alerts"].tolist() if not timeline.empty else [], bars=True),
+        KpiSpec("Khối lượng khớp liên tục", vi(total_volume / 1e6, 1), "triệu cp", vol_chips, "#FFFFFF",
+                timeline["volume"].tolist() if not timeline.empty else [], hero=True, progress=hose_share),
+        KpiSpec("Spread trung vị", vi(spread, 1), "bps", spread_chips, AMBER,
+                [float(x) for x in timeline["spread_median"].dropna()] if not timeline.empty else []),
+    ]
+
+
+# ------------------------------------------------------------------------------------------------ ranking table
+def rank_table_html(rows: pd.DataFrame) -> str:
+    """The ranking as an HTML table: rank badge, symbol and board, last price, volume, traded value, spread, depth, buy slippage, spread trend."""
+    if rows is None or rows.empty:
+        return '<div class="ll-empty">Không có mã nào khớp bộ lọc.</div>'
+    head = ("<thead><tr><th>Mã · Sàn</th><th class=\"r\">Giá cuối</th><th class=\"r\">KL khớp</th><th class=\"r\">GTGD (tỷ)</th><th class=\"r\">Spread</th>"
+            "<th class=\"r\">Độ sâu 3 mức</th><th class=\"r\">Slippage mua 100 tr</th><th>Xu hướng spread</th></tr></thead>")
+    body = []
+    for r in rows.itertuples():
+        depth = (0 if not _ok(r.depth_bid3_median) else float(r.depth_bid3_median)) + (0 if not _ok(r.depth_ask3_median) else float(r.depth_ask3_median))
+        board = _e(r.board)
+        body.append(
+            f'<tr><td><span class="ll-rank ll-rank-{board}">#{_e(r.rank)}</span><span class="ll-sym-cell"><b>{_e(r.symbol)}</b><small>{board}</small></span></td>'
+            f'<td class="r">{price(r.last_price)}</td><td class="r">{shares(r.volume_total)}</td><td class="r">{ty(r.trade_value)}</td>'
+            f'<td class="r"><b>{vi(r.spread_bps_median, 1)}</b><small> bps</small></td><td class="r">{shares(depth) if depth else MISSING}</td>'
+            f'<td class="r">{vi(r.slippage_buy_bps, 1)}</td><td>{sparkline_img(r.spread_trend, ACCENT, w=110, h=30)}</td></tr>')
+    return f'<div class="ll-table-wrap"><table class="ll-table">{head}<tbody>{"".join(body)}</tbody></table></div>'
+
+
+# ------------------------------------------------------------------------------------------------ right rail
+_METRIC_SENTENCE = {
+    "spread_bps": ("Spread nới rộng bất thường", "Spread thu hẹp bất thường"),
+    "volume": ("Khối lượng tăng bất thường", "Khối lượng giảm bất thường"),
+    "obi3": ("Mất cân bằng sổ lệnh lệch mạnh", "Mất cân bằng sổ lệnh lệch mạnh"),
+}
+
+
+def alert_card_html(episodes: pd.DataFrame, upto=None, limit: int = 8) -> str:
+    """"Đợt cảnh báo nổi bật": the newest alert episodes, each with a level chip and a sentence."""
+    from liquidity_lens.app import view_logic as v          # alert_feed_episodes lives with the other pure view logic
+
+    rows = v.alert_feed_episodes(episodes, upto, limit)
+    head = '<div class="ll-rail-head"><h3>Đợt cảnh báo nổi bật</h3><span class="ll-chip ll-chip-warn">ngưỡng tạm thời</span></div>'
+    if rows is None or rows.empty:
+        return f'<div class="ll-rail-card ll-alerts">{head}<div class="ll-empty">Chưa có cảnh báo.</div></div>'
+    items = []
+    for r in rows.itertuples():
+        pos, neg = _METRIC_SENTENCE.get(str(r.metric), (str(r.metric), str(r.metric)))
+        z = f"{r.peak_z:+.1f}".replace(".", ",")
+        start, end = f"{r.start:%H:%M}", f"{r.end:%H:%M}"
+        when = f"lúc {start}" if start == end else f"{start} đến {end}"
+        sev = "alert" if r.peak_severity == "ALERT" else "watch"
+        items.append(
+            f'<div class="ll-alert-item"><div class="ll-alert-top"><b>{_e(r.symbol)}</b><span class="ll-alert-board">{_e(r.board)}</span>'
+            f'<span class="ll-chip ll-chip-{sev}">{_e(r.peak_severity)}</span></div>'
+            f'<p>{_e(pos if r.peak_z >= 0 else neg)}: z = {z}, {when} ({_e(r.n_alerts)} cảnh báo)</p></div>')
+    return f'<div class="ll-rail-card ll-alerts">{head}{"".join(items)}</div>'
+
+
+def board_value_rows(summary: pd.DataFrame) -> list[tuple[str, int, float]]:
+    """(board, symbols with trades, traded value in VND) in the order of config.BOARDS, from queries.trade_summary."""
+    out = []
+    for b in config.BOARDS:
+        d = summary[summary["board"] == b] if summary is not None and not summary.empty else summary
+        out.append((b, 0 if d is None or d.empty else int(len(d)), 0 if d is None or d.empty else float(d["trade_value"].sum())))
+    return out
+
+
+def board_value_card_html(summary: pd.DataFrame) -> str:
+    rows = board_value_rows(summary)
+    total = sum(r[2] for r in rows)
+    head = ('<div class="ll-rail-head"><h3>GTGD theo sàn</h3></div><p class="ll-rail-sub">(tổng của các mã thu được, gồm ATO/ATC)</p>')
+    if not total:
+        return f'<div class="ll-rail-card">{head}<div class="ll-empty">Chưa có dữ liệu khớp lệnh.</div></div>'
+    lines = []
+    for b, n, value in rows:
+        share = 100 * value / total
+        lines.append(f'<div class="ll-bv"><div class="ll-bv-top"><span><b>{_e(b)}</b> · {vi(n)} mã</span><span>{ty(value)} tỷ · {vi(share, 1)}%</span></div>'
+                     f'<div class="ll-bar"><span class="ll-bar-{_e(b)}" style="width:{share:.1f}%"></span></div></div>')
+    return f'<div class="ll-rail-card">{head}{"".join(lines)}</div>'
+
+
+def note_card_html(text: str) -> str:
+    return f'<div class="ll-rail-card ll-note"><p>{_e(text)}</p></div>'

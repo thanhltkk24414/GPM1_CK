@@ -57,10 +57,6 @@ def test_unknown_metric_or_level_is_shown_as_it_is():
     assert t.iloc[0]["Chỉ số"] == "new_metric" and t.iloc[0]["Mức"] == "X"
 
 
-def test_feed_uses_the_short_names():
-    ep = EPISODES.assign(metric=["spread_bps"])
-    html = v.alert_feed_html(ep)
-    assert "Spread" in html and "spread_bps" not in html
 
 
 def test_stylesheet_gives_the_tables_a_visible_scrollbar():
