@@ -312,6 +312,41 @@ def replay_cards(timeline: pd.DataFrame, index: int) -> list[KpiCard]:
     ]
 
 
+REPLAY_TABLE_COLUMNS = ["symbol", "board", "spread_bps", "obi3", "volume_minute", "volume_cum", "alerts_cum", "alerts_recent", "last_bar"]
+
+
+def replay_table(bars: pd.DataFrame, alerts: pd.DataFrame, upto: pd.Timestamp, top: int = 40, recent_minutes: int = 5) -> pd.DataFrame:
+    """The symbols as they stand at the replayed minute `upto`: one row per symbol that has a bar at or before it.
+
+    spread_bps / obi3 / last_bar come from the symbol's latest bar so far; volume_minute is the volume of exactly that minute (0 when the symbol
+    has no bar then); volume_cum the volume since the open; alerts_cum the alerts so far; alerts_recent those in the last `recent_minutes`
+    minutes. Biggest cumulative volume first, `top` rows. Pure function of the day's bars and alerts: nothing is read from the database."""
+    empty = pd.DataFrame({c: pd.Series(dtype="object") for c in REPLAY_TABLE_COLUMNS})
+    if bars is None or bars.empty:
+        return empty
+    b = bars[bars["minute"] <= upto]
+    if b.empty:
+        return empty
+    last = b.sort_values("minute").groupby("symbol", sort=True).tail(1).set_index("symbol")
+    out = pd.DataFrame(index=last.index)
+    out["board"] = last["board"]
+    out["spread_bps"] = last["spread_bps"].astype(float)
+    out["obi3"] = last["obi3"].astype(float)
+    out["last_bar"] = last["minute"].dt.strftime("%H:%M")
+    out["volume_cum"] = b.groupby("symbol")["volume"].sum().reindex(out.index).fillna(0).astype(int)
+    out["volume_minute"] = b[b["minute"] == upto].groupby("symbol")["volume"].sum().reindex(out.index).fillna(0).astype(int)
+    if alerts is not None and not alerts.empty:
+        a = alerts[alerts["minute"] <= upto]
+        out["alerts_cum"] = a.groupby("symbol").size().reindex(out.index).fillna(0).astype(int)
+        recent = a[a["minute"] > upto - pd.Timedelta(minutes=recent_minutes)]
+        out["alerts_recent"] = recent.groupby("symbol").size().reindex(out.index).fillna(0).astype(int)
+    else:
+        out["alerts_cum"] = 0
+        out["alerts_recent"] = 0
+    out = out.reset_index().sort_values(["volume_cum", "symbol"], ascending=[False, True]).head(top).reset_index(drop=True)
+    return out[REPLAY_TABLE_COLUMNS]
+
+
 def replay_next(index: int, step: int, n: int) -> int:
     """Next replay position, clamped to the last row (0 for an empty timeline)."""
     return 0 if n <= 0 else min(index + step, n - 1)

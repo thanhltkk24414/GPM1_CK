@@ -4,6 +4,8 @@
 [theme]
 primaryColor = "#0E8F7E"
 font = "sans serif"
+baseFontSize = 18                  # was 16: larger text everywhere (tables, labels, sidebar)
+baseRadius = "large"
 
 [client]
 toolbarMode = "minimal"

@@ -70,6 +70,7 @@ _SPEC_STATUS = {
 _SPEC_SLIPPAGE = {"side": "str", "q": "int", "vwap": "float", "slippage_bps": "float", "filled_qty": "int", "levels_used": "int",
                   "reason": "str", "snapshot_ts": "ts"}
 _SPEC_SLIPPAGE_RANKING = {"symbol": "str", "slippage_buy_bps": "float", "snapshot_ts": "ts"}
+_SPEC_DAY_BARS = {"symbol": "str", "board": "str", "minute": "ts", "spread_bps": "float", "obi3": "float", "volume": "int"}
 _SPEC_GAPS = {"kind": "str", "start": "str", "end": "str", "seconds": "Int", "count": "int"}
 DAY_COLUMNS = list(_SPEC_DAYS)
 SYMBOL_COLUMNS = list(_SPEC_SYMBOLS)
@@ -83,6 +84,7 @@ TREND_COLUMNS = list(_SPEC_TRENDS)
 TIMELINE_COLUMNS = list(_SPEC_TIMELINE)
 STATUS_COLUMNS = list(_SPEC_STATUS)
 GAP_COLUMNS = list(_SPEC_GAPS)
+DAY_BARS_COLUMNS = list(_SPEC_DAY_BARS)
 SLIPPAGE_COLUMNS = list(_SPEC_SLIPPAGE)
 SLIPPAGE_RANKING_COLUMNS = list(_SPEC_SLIPPAGE_RANKING)
 
@@ -446,6 +448,24 @@ def market_timeline(conn: sqlite3.Connection, day: date, board: str | None = Non
         "volume": out["volume"].astype(int).tolist(), "spread_median": out["spread_median"].astype(float).tolist(),
         "n_alerts": out["n_alerts"].astype(int).tolist(),
     }, _SPEC_TIMELINE)
+
+
+# ------------------------------------------------------------------------------------------ (i) bars of a day (session replay table)
+def day_bars(conn: sqlite3.Connection, day: date, board: str | None = None) -> pd.DataFrame:
+    """Every minute bar of `day` (optionally one board): symbol, board, minute, spread_bps, obi3, volume (0 when empty). Read only; the replay
+    table of the dashboard filters it by the replayed minute, so the database is read once per day, not once per second."""
+    rows = _rows(conn, "SELECT symbol, minute, spread_bps, obi3, volume FROM metrics_1m WHERE minute LIKE ? ORDER BY minute, symbol", (_day_prefix(day),))
+    if not rows:
+        return _empty(_SPEC_DAY_BARS)
+    mapping = _board_map(conn)
+    data = {"symbol": [], "board": [], "minute": [], "spread_bps": [], "obi3": [], "volume": []}
+    for r in rows:
+        b = _board_of(mapping, r["symbol"])
+        if board is not None and b != board:
+            continue
+        data["symbol"].append(r["symbol"]); data["board"].append(b); data["minute"].append(r["minute"])
+        data["spread_bps"].append(r["spread_bps"]); data["obi3"].append(r["obi3"]); data["volume"].append(r["volume"] or 0)
+    return _frame(data, _SPEC_DAY_BARS)
 
 
 # ------------------------------------------------------------------------------------------ (h) slippage

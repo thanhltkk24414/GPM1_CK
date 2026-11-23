@@ -188,6 +188,28 @@ def _replay_controls(timeline: pd.DataFrame) -> tuple[bool, int]:
     return bool(st.session_state.get("replay_on")) and n > 0, step
 
 
+def _replay_table(slot, bars: pd.DataFrame, alerts: pd.DataFrame, minute: pd.Timestamp) -> None:
+    """Fill `slot` with the symbols as they stand at the replayed minute (updated every second while the replay runs)."""
+    table = v.replay_table(bars, alerts, minute)
+    with slot.container():
+        st.subheader(f"Các mã đang chạy lúc {minute:%H:%M}")
+        if table.empty:
+            st.info("Chưa có mã nào có thanh phút đến thời điểm này.")
+            return
+        show = table.rename(columns={
+            "symbol": "Mã", "board": "Sàn", "spread_bps": "spread_bps", "obi3": "OBI3", "volume_minute": "KL phút",
+            "volume_cum": "KL lũy kế", "alerts_cum": "Cảnh báo lũy kế", "alerts_recent": "Cảnh báo 5 phút gần nhất", "last_bar": "Thanh cuối"})
+        st.dataframe(show, hide_index=True, width="stretch", height=420, column_config={
+            "spread_bps": st.column_config.NumberColumn(format="%.1f"),
+            "OBI3": st.column_config.ProgressColumn(format="%+.2f", min_value=-1.0, max_value=1.0,
+                                                    help="Mất cân bằng 3 mức, trong [-1, 1]: chỉ báo mô tả, không dự báo giá."),
+            "KL phút": st.column_config.NumberColumn(format="%d"),
+            "KL lũy kế": st.column_config.ProgressColumn(format="%d", min_value=0, max_value=int(max(show["KL lũy kế"].max(), 1))),
+        })
+        st.caption("Mỗi dòng là một mã tại phút đang phát lại: thanh gần nhất đến phút đó (cột Thanh cuối), khối lượng cộng dồn từ đầu phiên và số cảnh báo "
+                   "thống kê đã xảy ra. Chỉ là phát lại dữ liệu đã lưu, không phải dữ liệu trực tiếp.")
+
+
 def page_ranking(path: str, day: date, board: str | None, preset: str) -> None:
     st.header("Xếp hạng thanh khoản")
     ranking = _call(path, "liquidity_ranking", (day,), (("board", board),))
@@ -199,11 +221,14 @@ def page_ranking(path: str, day: date, board: str | None, preset: str) -> None:
     on, step = _replay_controls(timeline)
     n = len(timeline)
     kpi_slot = st.empty()
+    table_slot = st.empty()                      # the table of the symbols as they stand at the replayed minute
+    bars = _call(path, "day_bars", (day,), (("board", board),)) if on else None
 
     @st.fragment(run_every="1s" if on and not v.replay_finished(st.session_state.get("replay_idx", 0), n) else None)
     def kpi_panel() -> None:
         if not on:
             kpi_slot.markdown(v.kpi_cards_html(v.ranking_kpis(v.ranking_summary(ranking), len(alerts)), {}), unsafe_allow_html=True)
+            table_slot.empty()
             return
         idx = st.session_state.get("replay_idx", 0)
         if not v.replay_finished(idx, n) and st.session_state.get("replay_started"):
@@ -215,6 +240,7 @@ def page_ranking(path: str, day: date, board: str | None, preset: str) -> None:
         st.session_state["replay_tick"] = tick
         kpi_slot.markdown(v.kpi_cards_html(cards, st.session_state.get("replay_prev", {}), tick, fade=False), unsafe_allow_html=True)
         st.session_state["replay_prev"] = {c.key: c.value for c in cards}
+        _replay_table(table_slot, bars, alerts, timeline["minute"].iloc[min(idx, n - 1)])
         st.progress(idx / max(n - 1, 1), text=f"Phát lại {cards[0].text if cards else ''} / {timeline['minute'].iloc[-1]:%H:%M}")
         if v.replay_finished(idx, n):
             st.caption("Đã phát lại hết ngày. Tắt rồi bật lại để xem lại từ đầu.")
