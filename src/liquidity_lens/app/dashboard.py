@@ -98,13 +98,13 @@ def _footer() -> None:
     c2.caption("Công thức, giới hạn dữ liệu và cách đọc cảnh báo nằm ở trang này. Chỉ báo mô tả, không dự báo giá, không khuyến nghị mua hoặc bán.")
 
 
-def page_methods(status_caption: str | None = None) -> None:
+def page_methods(path: str, status_caption: str | None = None) -> None:
     st.html(html_ui.page_title_html("Phương pháp & giới hạn", "Cách tính các chỉ số, cách đọc cảnh báo và những giới hạn đã biết của dữ liệu."))
     st.markdown(f"**Mục tiêu.** {v.PRODUCT_GOAL}")
     st.markdown(f"**Đối tượng.** {v.PRODUCT_AUDIENCE}")
     if status_caption:
         st.caption(status_caption + " Múi giờ Asia/Ho_Chi_Minh.")
-    st.markdown(v.METHODS_MARKDOWN)
+    st.markdown(v.methods_markdown(v.volume_sentence(_call(path, "volume_reconcile")), v.late_alert_sentence(_call(path, "alert_rates_halfhour"))))
     st.caption(v.DISCLAIMER)
 
 
@@ -329,7 +329,8 @@ def page_ranking(path: str, day: date) -> None:
         trends = _call(path, "liquidity_trends", (day,))                  # all symbols; the merge keeps the ranking's symbols
         slip = _call(path, "slippage_ranking", (day,), (("window", window),))
         stats = _call(path, "symbol_window_stats", (day,), (("window", window),))
-        table = (ranking.merge(trends, on="symbol", how="left").merge(slip[["symbol", "slippage_buy_bps", "snapshot_ts"]].rename(columns={"snapshot_ts": "slippage_snapshot"}), on="symbol", how="left")
+        table = (ranking.merge(trends, on="symbol", how="left").merge(slip[["symbol", "slippage_buy_bps", "snapshot_ts", "reason"]].rename(columns={"snapshot_ts": "slippage_snapshot", "reason": "slippage_reason"}),
+                                                  on="symbol", how="left")
                  .merge(stats[["symbol", "obi3_median"]], on="symbol", how="left").merge(trades[["symbol", "last_price", "trade_value"]], on="symbol", how="left"))
         vol_alert_symbols = set(alerts.loc[alerts["metric"] == "volume", "symbol"]) if not alerts.empty else set()
         shown = v.apply_slippage_filter(v.apply_obi_filter(v.apply_preset(table, preset, vol_alert_symbols), obi_label), slip_label).reset_index(drop=True)
@@ -366,7 +367,8 @@ def page_ranking(path: str, day: date) -> None:
 
         with st.expander("Bảng đầy đủ: chọn một dòng để mở chi tiết mã"):
             depth_max = v.scale_max(pd.concat([shown["depth_bid3_median"], shown["depth_ask3_median"]]))
-            full = v.dash_columns(shown, {"slippage_buy_bps": 1})
+            full = shown.copy()
+            full["slippage_buy_bps"] = [v.slippage_text(b, r if isinstance(r, str) else "") for b, r in zip(shown["slippage_buy_bps"], shown["slippage_reason"])]
             event = st.dataframe(
                 full, hide_index=True, width="stretch", key="rank_table", on_select="rerun", selection_mode="single-row",
                 column_order=["rank", "symbol", "board", "spread_bps_median", "spread_trend", "depth_bid3_median", "depth_ask3_median",
@@ -536,7 +538,7 @@ def main() -> None:
         st.error(f"Lỗi khi đọc cơ sở dữ liệu: {exc}. Không có số liệu nào được hiển thị.")
         return
     if page == PAGES[3]:
-        page_methods(status_caption)
+        page_methods(path, status_caption)
     else:
         _footer()
 

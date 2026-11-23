@@ -145,7 +145,7 @@ PRODUCT_AUDIENCE = (
     "có hoạt động bất thường để xem xét thêm. Công cụ mô tả, không đưa ra khuyến nghị giao dịch."
 )
 
-METHODS_MARKDOWN = """
+_METHODS_TEMPLATE = """
 **Nguồn và phạm vi.** Dữ liệu do collector thu từ SSI FastConnect Data qua WebSocket và lưu vào SQLite; dashboard chỉ đọc
 tệp này, không đăng nhập và không gọi mạng. Sổ lệnh chỉ có **3 mức giá tốt nhất** mỗi phía, nên mọi chỉ số phản ánh phần sổ
 nhìn thấy, không phải toàn bộ sổ lệnh. Giá là VND (số nguyên), thời gian theo Asia/Ho_Chi_Minh.
@@ -154,8 +154,8 @@ nhìn thấy, không phải toàn bộ sổ lệnh. Giá là VND (số nguyên),
 của chính sàn đó). Không lấy trung bình, không điền tiếp: phút mà sổ không đổi có thể không có thanh.
 - `spread_bps = (ask1 − bid1) / mid × 10.000`, `mid = (ask1 + bid1) / 2`.
 - `OBI3 = (ΣV_bid − ΣV_ask) / (ΣV_bid + ΣV_ask)` trên 3 mức tốt nhất; độ sâu 3 mức = tổng khối lượng 3 mức.
-- `volume` = tổng khối lượng khớp trong phút từ các lần khớp (mỗi bản tin trade là một lần khớp, không phải một lệnh đặt:
-  [Kiểm tra]); khớp mở cửa HOSE (ATO) bị loại, khớp định kỳ ATO/ATC chưa nằm trong chỉ số nào.
+- `volume` = tổng khối lượng khớp trong phút, cộng từ các bản tin trade (mỗi bản tin là một lần khớp, không phải một lệnh đặt). Khớp mở cửa
+  HOSE (ATO) không nằm trong chỉ số theo phút, và khớp định kỳ ATO/ATC chưa nằm trong chỉ số nào. {VOLUME_CHECK}
 
 **Z-score và cảnh báo.** `z = (x − μ) / σ` với μ, σ của tối đa 30 thanh (phút có thanh) trước đó (tối thiểu 15 quan sát) của cùng mã, cùng
 ngày, cùng buổi sáng hoặc chiều (bề rộng thực tế của 30 thanh: trung vị 31 phút, p90 67 phút, p99 119 phút). Riêng
@@ -164,11 +164,83 @@ của từng chỉ số. Cảnh báo liên tiếp của cùng mã và chỉ số
 
 **Giới hạn đã biết.**
 - Ngưỡng hiện là tạm thời, hiệu chỉnh và đánh giá trên cùng dữ liệu (xem nhãn ở trang Cảnh báo); chưa có kiểm định ngoài mẫu.
-- Mới có ít phiên dữ liệu; chưa đối chiếu khối lượng với `securitiesSummary`.
+- Mới có ít phiên dữ liệu; khối lượng chỉ được đối chiếu với `securitiesSummary` cho một số mã mỗi ngày (xem dòng `volume` ở trên).
 - Cờ phiên UPCOM đến trễ khoảng 1 giây ở một số mốc đổi phiên nên một ít snapshot đầu phiên bị loại.
-- Tỷ lệ cảnh báo cuối phiên chiều (14:00-14:29) cao hơn giữa buổi, chưa rõ nguyên nhân: [Kiểm tra].
+- {LATE_ALERTS}
 - Mã không có trong bảng `symbol_board` không có cờ phiên và không có thanh phút.
 """
+
+
+NO_RECONCILE_DATA = "Cơ sở dữ liệu này chưa có dữ liệu đối chiếu securitiesSummary."
+NO_ALERT_RATE_DATA = "Chưa đủ dữ liệu để so sánh tỷ lệ cảnh báo cuối phiên chiều với giữa buổi."
+
+
+def methods_markdown(volume_check: str = NO_RECONCILE_DATA, late_alerts: str = NO_ALERT_RATE_DATA) -> str:
+    """The methods text with the two evidence sentences filled in (computed from the database by volume_sentence and late_alert_sentence)."""
+    return _METHODS_TEMPLATE.replace("{VOLUME_CHECK}", volume_check).replace("{LATE_ALERTS}", late_alerts)
+
+
+METHODS_MARKDOWN = methods_markdown()
+
+
+def _dm(day: str) -> str:
+    return f"{day[8:10]}/{day[5:7]}"
+
+
+def _join_vi(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " và " + items[-1]
+
+
+def volume_sentence(table: pd.DataFrame) -> str:
+    """Reconciliation of the whole-day tick quantity with totalMatch of securitiesSummary, from validation.volume_reconcile_table."""
+    if table is None or table.empty:
+        return NO_RECONCILE_DATA
+    full = table[(table["n_total"] > 0) & (table["n_match"] == table["n_total"])]
+    rest = table[~table["day"].isin(full["day"])]
+    n = int(table["n_total"].max())
+    out = "Đối chiếu tổng cả ngày (gồm ATO/ATC) với totalMatch của securitiesSummary: "
+    out += f"{n}/{n} mã khớp đúng ở các phiên {_join_vi([_dm(d) for d in full['day']])}." if len(full) else "không phiên nào khớp hết."
+    for r in rest.itertuples():
+        out += (f" Phiên {_dm(r.day)} không khớp do {r.note}." if r.note else f" Phiên {_dm(r.day)} lệch ({int(r.n_match)}/{int(r.n_total)} mã khớp, chưa giải thích được).")
+    return out + f" Các mã ngoài {n} mã đối chiếu mỗi ngày chưa được kiểm chứng."
+
+
+def _pct(x: float) -> str:
+    return f"{x:.1f}".replace(".", ",") + "%"
+
+
+def late_alert_sentence(rates: pd.DataFrame, exclude_days=None) -> str:
+    """14:00-14:29 against 10:00-11:29: the share of minute bars with an alert, per day (validation.alert_rate_by_halfhour). A day whose 14:00 bin has
+    under half of the usual number of bars, and every day of config.KNOWN_DATA_LOSS (lost data), is left out."""
+    skip = set(config.KNOWN_DATA_LOSS if exclude_days is None else exclude_days)
+    mid_bins, late_bin = ("10:00", "10:30", "11:00"), "14:00"
+    days = []
+    for day, g in (rates.groupby("day") if rates is not None and not rates.empty else []):
+        g = g.set_index("bin")
+        if day in skip or late_bin not in g.index or not all(b in g.index for b in mid_bins):
+            continue
+        mid = g.loc[list(mid_bins)]
+        if g.loc[late_bin, "n_bars"] < 0.5 * mid["n_bars"].mean():
+            continue
+        days.append((day, float(g.loc[late_bin, "rate"]), float(mid["rate"].min()), float(mid["rate"].max())))
+    if not days:
+        return NO_ALERT_RATE_DATA
+
+    def desc(d):
+        return f"{_dm(d[0])} ({_pct(d[1])} so với {_pct(d[2])[:-1]}–{_pct(d[3])})"
+
+    higher = [d for d in days if d[1] > d[3]]
+    other = [d for d in days if d[1] <= d[3]]
+    out = []
+    if higher:
+        out.append(f"Tỷ lệ phút có cảnh báo ở 14:00–14:29 cao hơn giữa buổi (10:00–11:29) ở {_join_vi([desc(d) for d in higher])}.")
+    if other and higher:
+        detail = desc(other[0])[len(_dm(other[0][0])) + 1:] if len(other) == 1 else "; ".join(desc(d) for d in other)
+        out.append(f"Ở {_join_vi([_dm(d[0]) for d in other])} thì không cao hơn {detail if len(other) == 1 else '(' + detail + ')'}.")
+    elif other:
+        out.append(f"Tỷ lệ phút có cảnh báo ở 14:00–14:29 không cao hơn giữa buổi (10:00–11:29) ở {_join_vi([desc(d) for d in other])}.")
+    out.append(f"Chênh lệch nhỏ, mới có {len(days)} phiên, nguyên nhân chưa kiểm chứng.")
+    return " ".join(out)
 
 
 # ------------------------------------------------------------------------------------------------ quick filters
@@ -366,8 +438,18 @@ def alert_kpis(summary: dict) -> list[KpiCard]:
     ]
 
 
-SLIPPAGE_DASH_NOTE = ("Dấu — ở cột slippage nghĩa là ba mức giá tốt nhất của sổ lệnh không đủ độ sâu để khớp hết 100 triệu đồng "
-                      "(hoặc snapshot đó bị cờ chất lượng nên không dùng); không có số để so sánh.")
+SLIPPAGE_DASH_NOTE = ("Cột slippage: \"—\" nghĩa là ba mức giá tốt nhất của sổ lệnh không đủ độ sâu để khớp hết 100 triệu đồng; \"n/a\" nghĩa là "
+                      "snapshot không dùng được (bị cờ chất lượng, thiếu một phía hoặc sổ bắt chéo). Cả hai đều không có số để so sánh.")
+
+
+def slippage_text(bps, reason: str = "") -> str:
+    """Slippage cell: the number; "—" when the three levels are too thin (or nothing is known); "n/a" when the snapshot cannot be used
+    (quality flag, a side missing, crossed book)."""
+    from liquidity_lens.analytics import slippage as sl
+
+    if bps is not None and not pd.isna(bps):
+        return f"{float(bps):.1f}"
+    return "—" if not reason or reason == sl.INSUFFICIENT_DEPTH else "n/a"
 
 
 def slippage_title(snapshots: "pd.Series") -> str:

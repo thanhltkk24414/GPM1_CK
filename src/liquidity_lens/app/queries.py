@@ -26,6 +26,7 @@ from liquidity_lens.analytics import gap_report
 from liquidity_lens.analytics.calibration import calibrate_thresholds
 from liquidity_lens.analytics.materialize import effective_flag_at
 from liquidity_lens.analytics import slippage as sl
+from liquidity_lens.analytics import validation as val
 from liquidity_lens.analytics.sessions import BoardFlagTimeline
 from liquidity_lens.finance.orderbook import Level
 from liquidity_lens.data.symbol_board import load_symbol_board
@@ -69,7 +70,7 @@ _SPEC_STATUS = {
 }
 _SPEC_SLIPPAGE = {"side": "str", "q": "int", "vwap": "float", "slippage_bps": "float", "filled_qty": "int", "levels_used": "int",
                   "reason": "str", "snapshot_ts": "ts"}
-_SPEC_SLIPPAGE_RANKING = {"symbol": "str", "slippage_buy_bps": "float", "snapshot_ts": "ts"}
+_SPEC_SLIPPAGE_RANKING = {"symbol": "str", "slippage_buy_bps": "float", "snapshot_ts": "ts", "reason": "str"}
 _SPEC_WINDOW_STATS = {"symbol": "str", "obi3_median": "float", "n_bars": "int"}
 _SPEC_TRADE_SUMMARY = {"symbol": "str", "board": "str", "last_price": "Int", "trade_value": "Int", "trade_qty": "Int", "n_trades": "int"}
 _SPEC_DAY_BARS = {"symbol": "str", "board": "str", "minute": "ts", "spread_bps": "float", "obi3": "float", "volume": "int"}
@@ -545,7 +546,7 @@ def slippage_ranking(conn: sqlite3.Connection, day: date, board: str | None = No
                      window: tuple[str, str] | None = None) -> pd.DataFrame:
     """Slippage of BUYING `q` VND (default the first config.SLIPPAGE_NOTIONALS_VND) at the LAST snapshot of each symbol inside the scheduled
     continuous-trading window of its board (config.CONTINUOUS_WINDOWS_BY_BOARD). Columns: symbol, slippage_buy_bps (NaN when there is no
-    number: thin book, flagged snapshot), snapshot_ts. One row per symbol that has bars on `day`. An estimate, not an executed price."""
+    number), snapshot_ts, reason (empty when there is a number; analytics.slippage.INSUFFICIENT_DEPTH for a thin book, else why the snapshot is unusable). One row per symbol that has bars on `day`. An estimate, not an executed price."""
     q = int(q if q is not None else config.SLIPPAGE_NOTIONALS_VND[0])
     mapping = _board_map(conn)
     symbols = [r["symbol"] for r in _rows(conn, "SELECT DISTINCT symbol FROM metrics_1m WHERE minute LIKE ? ORDER BY symbol", (_day_prefix(day),))]
@@ -570,7 +571,19 @@ def slippage_ranking(conn: sqlite3.Connection, day: date, board: str | None = No
         data["symbol"].append(sym)
         data["slippage_buy_bps"].append(res.slippage_bps if res.ok else float("nan"))
         data["snapshot_ts"].append(r["ts"])
+        data["reason"].append(res.reason or "")
     return _frame(data, _SPEC_SLIPPAGE_RANKING)
+
+
+# ------------------------------------------------------------------------------------------ evidence for the methods page
+def volume_reconcile(conn: sqlite3.Connection) -> pd.DataFrame:
+    """analytics.validation.volume_reconcile_table as a frame (day, n_match, n_total, note); empty without a daily_summary table."""
+    return pd.DataFrame(val.volume_reconcile_table(conn), columns=["day", "n_match", "n_total", "note"])
+
+
+def alert_rates_halfhour(conn: sqlite3.Connection) -> pd.DataFrame:
+    """analytics.validation.alert_rate_by_halfhour as a frame (day, bin, n_bars, n_alert_bars, rate)."""
+    return pd.DataFrame(val.alert_rate_by_halfhour(conn), columns=["day", "bin", "n_bars", "n_alert_bars", "rate"])
 
 
 # ------------------------------------------------------------------------------------------ (g) sample marker

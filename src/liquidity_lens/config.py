@@ -97,3 +97,8 @@ SPREAD_SIGMA_FLOOR_REL = 0.10
 
 # Rehearsal session (collector started late, a test of the pipeline): left out of the report tables by default.
 REHEARSAL_DATES = ("2026-11-17",)
+
+
+# Days with known lost data, shown as the note of the volume reconciliation table (analytics/validation.py).
+# Source: docs/design.md section 12 (incident 2026-11-20: 0 frames from 13:00 to 14:17 on a socket that looked open).
+KNOWN_DATA_LOSS = {"2026-11-20": "mất dữ liệu 13:00–14:18"}

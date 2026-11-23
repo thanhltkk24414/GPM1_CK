@@ -203,7 +203,7 @@ def test_disclaimer_covers_obi_zscore_and_advice():
 
 def test_methods_text_mentions_formulas_and_limits():
     text = v.METHODS_MARKDOWN
-    for needle in ("spread_bps", "OBI", "3 mức", "p95", "p99", "Asia/Ho_Chi_Minh", "[Kiểm tra]"):
+    for needle in ("spread_bps", "OBI", "3 mức", "p95", "p99", "Asia/Ho_Chi_Minh"):
         assert needle in text, needle
 
 
