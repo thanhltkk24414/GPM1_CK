@@ -365,7 +365,7 @@ def page_ranking(path: str, day: date) -> None:
             preset = st.pills("Bộ lọc nhanh", list(v.PRESET_LABELS), format_func=v.PRESET_LABELS.get, default="all", key="preset_filter") or "all"
             f1, f2, f3 = st.columns(3)
             obi_label = f1.selectbox("Hướng OBI3", v.OBI_FILTERS, key="obi_filter")
-            slip_label = f2.selectbox(f"Slippage mua {v.money_label(config.SLIPPAGE_NOTIONALS_VND[0])}", v.SLIPPAGE_FILTERS, key="slip_filter")
+            slip_label = f2.selectbox(f"Slippage mua {v.money_label(config.SLIPPAGE_NOTIONALS_VND[0])}", v.SLIPPAGE_FILTERS, key="slip_filter", help=v.SLIPPAGE_LABEL)
             window_label = f3.selectbox("Khung giờ", tuple(v.WINDOWS), key="window_filter")
             g1, g2, g3 = st.columns(3)
             sort_label = g1.selectbox("Sắp xếp bảng", v.SORT_OPTIONS, key="sort_table")
@@ -389,6 +389,8 @@ def page_ranking(path: str, day: date) -> None:
         bars = v.filter_board(_call(path, "day_bars", (day,)), board) if on else None
         shown_timeline = _slice_window(timeline, window)
         scoped = trades if board is None else trades[trades["board"] == board]
+        draw_once = not st.session_state.get("kpi_drawn")          # the sparklines draw themselves on the first view of the session only
+        st.session_state["kpi_drawn"] = True
         kpis = html_ui.ranking_kpi_specs(ranking, shown_timeline, len(alerts), int(alerts["symbol"].nunique()) if not alerts.empty else 0,
                                          int((alerts["severity"] == "ALERT").sum()) if not alerts.empty else 0,
                                          float(scoped["trade_value"].sum()) if not scoped.empty else None, len(scoped))
@@ -396,7 +398,7 @@ def page_ranking(path: str, day: date) -> None:
         @st.fragment(run_every="1s" if on and not v.replay_finished(st.session_state.get("replay_idx", 0), n) else None)
         def kpi_panel() -> None:
             if not on:
-                kpi_slot.html(html_ui.kpi_row_html(kpis))
+                kpi_slot.html(html_ui.kpi_row_html(kpis, animate=draw_once))
                 feed_slot.html(html_ui.alert_card_html(episodes))
                 table_slot.empty()
                 return
@@ -408,11 +410,11 @@ def page_ranking(path: str, day: date) -> None:
             cards = v.replay_cards(timeline, idx)
             tick = st.session_state.get("replay_tick", 0) + 1
             st.session_state["replay_tick"] = tick
-            kpi_slot.markdown(v.kpi_cards_html(cards, st.session_state.get("replay_prev", {}), tick, fade=False), unsafe_allow_html=True)
+            kpi_slot.markdown(v.kpi_cards_html(cards, st.session_state.get("replay_prev", {}), tick), unsafe_allow_html=True)
             st.session_state["replay_prev"] = {c.key: c.value for c in cards}
             minute = timeline["minute"].iloc[min(idx, n - 1)]
             _replay_table(table_slot, bars, alerts, minute)
-            feed_slot.html(html_ui.alert_card_html(episodes, minute, animate=False))
+            feed_slot.html(html_ui.alert_card_html(episodes, minute))
             st.progress(idx / max(n - 1, 1), text=f"Phát lại {cards[0].text if cards else ''} / {timeline['minute'].iloc[-1]:%H:%M}")
             if v.replay_finished(idx, n):
                 st.caption("Đã phát lại hết ngày. Tắt rồi bật lại để xem lại từ đầu.")
@@ -439,9 +441,10 @@ def page_ranking(path: str, day: date) -> None:
         st.html(f'<div class="ll-rail-head" style="margin:6px 4px 8px"><h3>Xếp hạng thanh khoản</h3></div>' + html_ui.rank_table_html(listed))
         st.caption(v.rows_caption(len(listed), len(shown), capped))
         st.caption(v.slippage_note())
-        st.caption(f"# là thứ tự trong bảng theo cách sắp xếp đang chọn (mặc định: slippage mua 100 triệu tăng dần, mã không có số xếp cuối), sau các bộ lọc kể cả GTGD tối thiểu. Giá cuối và GTGD lấy từ trade_tick "
+        st.caption("# là thứ tự trong bảng theo cách sắp xếp đang chọn (mặc định: trung vị slippage mua 1 tỷ tăng dần; mã có dưới "
+                   f"{config.SLIPPAGE_MIN_DEPTH_SHARE_PCT:.0f}% số phút đủ độ sâu xếp cuối), sau các bộ lọc kể cả GTGD tối thiểu. Giá cuối và GTGD lấy từ trade_tick "
                    "(giá cuối là lần khớp cuối cùng trong ngày, gồm khớp định kỳ ATO/ATC; GTGD là tổng giá x khối lượng của mọi lần khớp, gồm ATO/ATC). "
-                   f"Cột slippage mua: {v.SLIPPAGE_LABEL} Lấy ở snapshot cuối cùng của khung giờ đang chọn.")
+                   f"Cột slippage mua: {v.SLIPPAGE_LABEL} Mỗi phút lấy từ snapshot dùng cho phút đó, rồi lấy trung vị theo mã trong khung giờ đang chọn.")
 
         if st.session_state.get("charts_deferred_once"):
             _draw_charts(ordered, shown, sort_label)

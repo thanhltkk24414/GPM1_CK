@@ -149,3 +149,9 @@ STATUS_SESSIONS = ((time(9, 0), time(11, 30)), (time(13, 0), time(15, 0)))
 # The newest frame of raw_message older than this many seconds, inside a session, means the connection is lost or the collector has stopped. On the 4 collected days
 # every minute of 09:00-11:30 and 13:00-14:45 had frames (the quietest, 14:37 of 23/11, had 733) except 13:00-14:17 of 20/11, the incident of docs/design.md section 12.
 STATUS_STALE_SECONDS = 60
+
+
+# Days on which the exchanges are closed although it is a weekday. The dashboard shows "Ngày nghỉ lễ, thị trường không giao dịch" instead of "Mất kết nối / collector dừng".
+# Source of 2026-11-24, Ngày Văn hóa Việt Nam: given by the project owner on 2026-11-24 (the DB of that day holds only collector events, no frame). There is no official
+# holiday calendar in this repository: add other days here; a holiday that is not listed is treated as a trading day.
+MARKET_HOLIDAYS = {"2026-11-24": "Ngày Văn hóa Việt Nam"}

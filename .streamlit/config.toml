@@ -11,6 +11,11 @@ font = "sans serif"
 baseFontSize = 17
 baseRadius = "large"
 
+[theme.sidebar]
+backgroundColor = "#0B2B2F"
+secondaryBackgroundColor = "#14393E"
+textColor = "#E6F4F2"
+
 [server]
 enableStaticServing = true
 

@@ -31,7 +31,11 @@
   --alert-bg: #FFD6E3;    --alert-fg: #B4234A;     /* ALERT badge, alert colour of charts */
   --watch-bg: #FFFBDD;    --watch-fg: #7A5A00;     /* WATCH badge, note cards */
   --teal: #0E8F7E;        /* chart lines, icons, large accents (4.0:1 on white: not for small text) */
-  --ink: #0B2B2F;         /* main text */
+  --ink: #0B2B2F;         /* main text; also the background of the sidebar */
+  --ink-raised: #14393E;  /* a surface one step above the ink: inputs and the expander of the dark sidebar */
+  --on-ink: #E6F4F2;      /* text on the dark sidebar (13.3:1) */
+  --on-ink-muted: #A9CFCB; /* secondary text on the dark sidebar (8.9:1) */
+  --aqua-end: #3DC6F0;    /* blue-green end of the KPI gradient (aqua -> this): ink on it is 7.5:1, ink on aqua 9.5:1 */
   /* derived so that small text reaches 4.5:1 */
   --teal-text: #0A6F62;   /* accent text on white and on the beige page */
   --teal-deep: #0A6B72;   /* second chart colour */
@@ -39,6 +43,7 @@
   --pos: #0B6E45;         /* positive status text */
   /* shared looks (built from the tokens) */
   --shadow: 0 10px 30px -16px color-mix(in srgb, var(--ink) 38%, transparent);
+  --shadow-blue: 0 12px 30px -14px color-mix(in srgb, var(--aqua-end) 55%, transparent);   /* soft bluish shadow of the cards */
   --shadow-up: 0 16px 34px -14px color-mix(in srgb, var(--teal) 55%, transparent);
   --tint: color-mix(in srgb, var(--ink) 6%, transparent);
   --hover-row: color-mix(in srgb, var(--aqua) 16%, transparent);
@@ -64,22 +69,33 @@ h2, h3 { color: var(--ink); font-weight: 700; letter-spacing: -0.2px; }
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- sidebar: white panel, brand, pages as pills ---- */
-[data-testid="stSidebar"] { background: color-mix(in srgb, var(--card) 78%, transparent); border-right: 1px solid var(--line); }
+/* ---- sidebar: dark ink panel, brand, pages as pills; every text on it is light (var(--on-ink)) ---- */
+[data-testid="stSidebar"] { background: var(--ink); border-right: 1px solid var(--ink-raised); }
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p { color: var(--on-ink); font-weight: 600; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { color: var(--on-ink-muted); }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: var(--on-ink); }
 .ll-logo { display: flex; align-items: center; gap: 12px; padding: 6px 4px 14px; }
-.ll-logo-mark { width: 42px; height: 42px; border-radius: 14px; object-fit: cover; box-shadow: var(--shadow); flex: none; }
-.ll-logo-title { white-space: nowrap; font-weight: 800; font-size: 1rem; color: var(--ink); line-height: 1.15; }
-.ll-logo-sub { font-size: 0.8rem; color: var(--muted); }
-[data-testid="stSidebar"] label[data-testid="stRadioOption"] { border-radius: 14px; padding: 11px 14px; margin-bottom: 6px; width: 100%; color: var(--ink); background: transparent; }
+.ll-logo-mark { width: 42px; height: 42px; border-radius: 14px; object-fit: cover; box-shadow: 0 0 0 1px var(--ink-raised); flex: none; }
+.ll-logo-title { white-space: nowrap; font-weight: 800; font-size: 1rem; color: var(--on-ink); line-height: 1.15; }
+.ll-logo-sub { font-size: 0.8rem; color: var(--on-ink-muted); }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] { border-radius: 14px; padding: 11px 14px; margin-bottom: 6px; width: 100%; color: var(--on-ink); background: transparent; }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] p { color: var(--on-ink); }
 [data-testid="stSidebar"] label[data-testid="stRadioOption"] > div > div:first-child { display: none; }
-[data-testid="stSidebar"] label[data-testid="stRadioOption"]:hover { background: var(--hover-row); }
-[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] { background: var(--aqua-soft); color: var(--ink); box-shadow: var(--shadow); border: 1px solid var(--aqua); }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"]:hover { background: var(--ink-raised); }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] { background: var(--aqua); color: var(--ink); box-shadow: var(--shadow); border: 1px solid var(--aqua); }
 [data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] p { color: var(--ink); font-weight: 800; }
-[data-testid="stSidebar"] button, [data-baseweb="select"] > div { border-radius: 12px; }
-[data-testid="stSidebar"] [data-testid="stExpander"] { border-radius: 14px; background: var(--tint); border: 1px solid var(--line); }
+[data-testid="stSidebar"] button { border-radius: 12px; background: transparent; color: var(--on-ink); border: 1px solid var(--on-ink-muted); }
+[data-testid="stSidebar"] button p { color: var(--on-ink); }
+[data-baseweb="select"] > div { border-radius: 12px; }
+[data-testid="stSidebar"] [data-testid="stExpander"] { border-radius: 14px; background: var(--ink-raised); border: 1px solid var(--on-ink-muted); box-shadow: none; padding: 0; }
+[data-testid="stSidebar"] [data-testid="stExpander"] summary { color: var(--on-ink); }
+[data-testid="stSidebar"] [data-testid="stExpander"] summary p { color: var(--on-ink); }
 
 /* ---- top band (pink, chips centred) and page head ---- */
 .ll-topbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; margin-bottom: 14px; padding: 10px 12px; border-radius: 22px; background: var(--alert-bg); color: var(--ink); }
+/* the band behind the chips: a gradient 300% wide whose first and last stop are equal (after lucian-uxui #263, MIT); it only moves in the motion block */
+.ll-topbar { position: relative; overflow: hidden; isolation: isolate; }
+.ll-topbar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--alert-bg), color-mix(in srgb, var(--aqua) 24%, var(--alert-bg)), var(--alert-bg), color-mix(in srgb, var(--aqua-end) 20%, var(--alert-bg)), var(--alert-bg)); background-size: 300% 100%; }
 .ll-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; font-size: 0.92rem; font-weight: 600; background: var(--card); color: var(--ink); max-width: 100%; white-space: nowrap; }
 .ll-st { font-weight: 800; }
 .ll-pill-ok .ll-st { color: var(--pos); } .ll-pill-warn .ll-st { color: var(--watch-fg); } .ll-pill-error .ll-st { color: var(--alert-fg); }
@@ -98,9 +114,13 @@ h2, h3 { color: var(--ink); font-weight: 700; letter-spacing: -0.2px; }
 .ll-appheader b { color: var(--ink); }
 
 /* ---- cards: white, grey border ---- */
-.ll-kpi, .ll-rail-card, .ll-table-wrap, .st-key-filters { background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+/* cards: white, 16 px corners, a thin aqua-to-blue-green border (a second gradient painted under the border box), a soft bluish shadow */
+.ll-kpi, .ll-rail-card, .ll-table-wrap, .st-key-filters {
+  border: 1px solid transparent; box-shadow: var(--shadow-blue);
+  background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(135deg, var(--aqua), var(--aqua-end) 45%, var(--line) 100%) border-box;
+}
 [data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [data-testid="stExpander"] {
-  border-radius: 24px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); padding: 8px; overflow: hidden;
+  border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-blue); padding: 8px; overflow: hidden;
 }
 [data-testid="stMetric"] { border-radius: 20px; padding: 14px 18px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
 [data-testid="stAlert"] { border-radius: 18px; }
@@ -109,7 +129,7 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 
 /* ---- KPI row ---- */
 .ll-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 4px 0 18px; }
-.ll-kpi { position: relative; border-radius: 24px; padding: 18px 18px 12px; display: flex; flex-direction: column; min-height: 226px; }
+.ll-kpi { position: relative; border-radius: 16px; padding: 18px 18px 12px; display: flex; flex-direction: column; min-height: 226px; }
 .ll-kpi::after, .ll-rail-card::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; border: 1px solid var(--teal); box-shadow: var(--shadow-up); opacity: 0; pointer-events: none; }
 .ll-kpi:hover::after, .ll-rail-card:hover::after { opacity: 1; }
 .ll-k-label { font-size: 0.9rem; font-weight: 600; color: var(--muted); min-height: 2.5em; line-height: 1.25; }
@@ -122,12 +142,14 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 .ll-chip-warn { background: var(--watch-bg); color: var(--watch-fg); border: 1px solid color-mix(in srgb, var(--watch-fg) 25%, transparent); }
 .ll-chip-alert { position: relative; background: var(--alert-bg); color: var(--alert-fg); font-weight: 800; }
 .ll-chip-alert::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 10px 2px color-mix(in srgb, var(--alert-fg) 45%, transparent); opacity: 0.35; pointer-events: none; }
+/* ring of the ALERT chip (after lucian-uxui #238, MIT, see THIRD_PARTY_LICENSES.txt): invisible at rest; the motion block lets it spread and fade a few times */
+.ll-chip-alert::before { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid var(--alert-fg); opacity: 0; pointer-events: none; }
 .ll-chip-watch { background: var(--watch-bg); color: var(--watch-fg); font-weight: 800; border: 1px solid color-mix(in srgb, var(--watch-fg) 25%, transparent); }
 .ll-progress { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 16%, transparent); margin: 12px 0 0; overflow: hidden; }
 .ll-progress span { display: block; height: 100%; border-radius: 999px; background: var(--ink); }
 .ll-k-spark { margin-top: auto; padding-top: 10px; }
 .ll-spark { display: block; width: 100%; height: 44px; }
-.ll-kpi-hero { background: var(--aqua-soft); color: var(--ink); border-color: var(--aqua); box-shadow: var(--shadow-up); }
+.ll-kpi-hero { background: linear-gradient(135deg, var(--aqua) 0%, var(--aqua-end) 100%); color: var(--ink); border-color: transparent; box-shadow: var(--shadow-blue); }
 .ll-kpi-hero .ll-k-label, .ll-kpi-hero .ll-k-value small, .ll-kpi-hero .ll-k-value span { color: var(--ink); }
 .ll-kpi-hero .ll-chip { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
 
@@ -142,11 +164,11 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 .ll-flash-down::before { background: color-mix(in srgb, var(--alert-fg) 28%, transparent); }
 
 /* ---- filter card: one Streamlit container (key "filters") ---- */
-.st-key-filters { border-radius: 24px; padding: 18px 22px 8px; margin-bottom: 18px; }
+.st-key-filters { border-radius: 16px; padding: 18px 22px 8px; margin-bottom: 18px; }
 .st-key-filters [data-testid="stButtonGroup"] button { border-radius: 999px; }
 
 /* ---- ranking table ---- */
-.ll-table-wrap { border-radius: 24px; padding: 6px 8px 8px; overflow-x: auto; margin-bottom: 18px; }
+.ll-table-wrap { border-radius: 16px; padding: 6px 8px 8px; overflow-x: auto; margin-bottom: 18px; }
 .ll-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; color: var(--ink); }
 .ll-table th { text-align: left; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--muted); padding: 14px 8px 10px; line-height: 1.25; border-bottom: 1px solid var(--line); }
 .ll-table td { padding: 11px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
@@ -163,7 +185,7 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 .ll-empty { padding: 18px 8px; color: var(--muted); }
 
 /* ---- right rail ---- */
-.ll-rail-card { position: relative; border-radius: 24px; padding: 20px 20px 14px; margin-bottom: 16px; }
+.ll-rail-card { position: relative; border-radius: 16px; padding: 20px 20px 14px; margin-bottom: 16px; }
 .ll-rail-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .ll-rail-head .ll-chip { display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; }
 .ll-rail-head h3 { margin: 0; padding: 0; font-size: 1.05rem; font-weight: 800; color: var(--ink); }
@@ -190,37 +212,29 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 [data-testid="stWidgetLabel"] p { font-size: 0.98rem; font-weight: 600; color: var(--ink); }
 [data-baseweb="select"] div { font-size: 1rem; }
 
-/* ---- motion: only for people who did not ask the system for less of it; only opacity and transform change ---- */
+/* ---- motion: only for people who did not ask the system for less of it. Only opacity and transform change, except the header band (background-position, as lucian-uxui #263).
+   No entrance animation: tests/test_style_round2.py; the page redraws its cards at every filter change, so a rise-in would replay at each change. ---- */
 @media (prefers-reduced-motion: no-preference) {
-  /* a. cards rise in once when a block marked data-enter is drawn; fill-mode backwards so that hover can still move them afterwards */
-  .ll-kpi-row[data-enter] .ll-kpi, .ll-grid[data-enter] .ll-kpi { animation: ll-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
-  .ll-kpi-row[data-enter] .ll-kpi:nth-child(2), .ll-grid[data-enter] .ll-kpi:nth-child(2) { animation-delay: 60ms; }
-  .ll-kpi-row[data-enter] .ll-kpi:nth-child(3), .ll-grid[data-enter] .ll-kpi:nth-child(3) { animation-delay: 120ms; }
-  .ll-kpi-row[data-enter] .ll-kpi:nth-child(4), .ll-grid[data-enter] .ll-kpi:nth-child(4) { animation-delay: 180ms; }
-  .ll-kpi-row[data-enter] .ll-kpi:nth-child(5), .ll-grid[data-enter] .ll-kpi:nth-child(5) { animation-delay: 240ms; }
-  .ll-rail-card[data-enter] { animation: ll-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) 120ms backwards; }
-  .ll-table-wrap[data-enter] { animation: ll-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) 240ms backwards; }
-  /* f. rows: only the first twenty fade in */
-  .ll-table-wrap[data-enter] tbody tr:nth-child(-n+20) { animation: ll-fade 0.4s ease-out 380ms backwards; }
-
-  /* b. hover: lift 2 px and brighter border and shadow (the ::after layer fades in) */
+  /* hover: lift 2 px and brighter border and shadow (the ::after layer fades in) */
   .ll-kpi, .ll-rail-card { transition: transform 180ms ease-out; }
   .ll-kpi::after, .ll-rail-card::after { transition: opacity 180ms ease-out; }
   .ll-kpi:hover, .ll-rail-card:hover { transform: translateY(-2px); }
 
-  /* d. the ALERT badge glows softly twice, then stays at a faint glow (the base rule above) */
-  .ll-chip-alert::after { animation: ll-glow 2.4s ease-in-out 2; }
+  /* the ALERT chip: a slow ring spreads three times (lucian-uxui #238 pulse ring, slowed and finite), then the chip rests with its faint glow */
+  .ll-chip-alert::before { animation: ll-halo 3.2s ease-out 3; }
 
-  /* e. replay: a changed value tints its card and fades in about one second; the pair of names lets two changes in a row restart it */
+  /* the top band flows very slowly (lucian-uxui #263 flowing gradient, 48 s) */
+  .ll-topbar::before { animation: ll-flow 48s linear infinite; }
+
+  /* replay: a changed value tints its card and fades in about one second; the pair of names lets two changes in a row restart it */
   .ll-flash-up::before, .ll-flash-down::before { animation: ll-flash 1s ease-out; }
   .ll-flash-up.ll-alt::before, .ll-flash-down.ll-alt::before { animation-name: ll-flash-b; }
 
-  /* replay chip: the dot pulses (only the replay chip has the dot) */
+  /* replay chip: the dot pulses (only the replay chip has the dot; the same ring idea as lucian-uxui #238) */
   .ll-pulse::after { animation: ll-ring 1.6s ease-out infinite; }
 
-  @keyframes ll-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-  @keyframes ll-fade { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes ll-glow { 0% { opacity: 0.35; } 50% { opacity: 1; } 100% { opacity: 0.35; } }
+  @keyframes ll-halo { from { opacity: 0.55; transform: scale(1); } to { opacity: 0; transform: scale(1.22); } }
+  @keyframes ll-flow { to { background-position: -300% 0; } }
   @keyframes ll-flash { from { opacity: 1; } to { opacity: 0; } }
   @keyframes ll-flash-b { from { opacity: 1; } to { opacity: 0; } }
   @keyframes ll-ring { 0% { opacity: 0.7; transform: scale(1); } 100% { opacity: 0; transform: scale(2.6); } }

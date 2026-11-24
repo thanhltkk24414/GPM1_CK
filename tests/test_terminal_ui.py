@@ -41,10 +41,10 @@ def test_feed_up_to_a_replayed_minute_and_empty():
 # ------------------------------------------------------------------------------------------ filters
 def test_obi_filter():
     t = pd.DataFrame({"symbol": ["A", "B", "C", "D"], "obi3_median": [0.5, -0.4, 0.1, float("nan")]})
-    assert v.OBI_FILTERS == ("Tất cả", "Áp lực mua > +0.3", "Áp lực bán < -0.3")
+    assert v.OBI_FILTERS == ("Tất cả", "Sổ nghiêng về bên mua (OBI3 > +0,3)", "Sổ nghiêng về bên bán (OBI3 < -0,3)")
     assert list(v.apply_obi_filter(t, "Tất cả")["symbol"]) == ["A", "B", "C", "D"]
-    assert list(v.apply_obi_filter(t, "Áp lực mua > +0.3")["symbol"]) == ["A"]
-    assert list(v.apply_obi_filter(t, "Áp lực bán < -0.3")["symbol"]) == ["B"]
+    assert list(v.apply_obi_filter(t, v.OBI_FILTERS[1])["symbol"]) == ["A"]
+    assert list(v.apply_obi_filter(t, v.OBI_FILTERS[2])["symbol"]) == ["B"]
 
 
 def test_slippage_filter_drops_symbols_without_a_number():

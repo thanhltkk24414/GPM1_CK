@@ -34,6 +34,14 @@ def _blocks(css: str):
     return out
 
 
+def _merged(css: str) -> dict[str, str]:
+    """selector -> the bodies of all its blocks joined (a selector may have a base block and a block that adds a layer)."""
+    out: dict[str, str] = {}
+    for pre, body in _blocks(css):
+        out[pre] = out.get(pre, "") + chr(10) + body
+    return out
+
+
 def _outside_motion(css: str) -> str:
     return "\n".join(f"{pre}{{{body}}}" for pre, body in _blocks(css) if "prefers-reduced-motion: no-preference" not in pre)
 
@@ -124,9 +132,10 @@ def test_every_text_background_pair_has_at_least_4_5_to_1(capsys):
 def test_text_on_aqua_is_the_ink_colour_never_white():
     t = tokens.load()
     assert ratio("#FFFFFF", t["aqua"]) < 2 and ratio(t["ink"], t["aqua"]) >= 4.5
-    body = {pre: b for pre, b in _blocks(CSS)}
+    body = _merged(CSS)
+    # second style round: the hero card is a gradient aqua -> blue-green and the selected pill of the dark sidebar is aqua; both carry the ink colour
     for sel in (".ll-kpi-hero", '[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"]'):
-        assert sel in body and "var(--aqua-soft)" in body[sel] and "var(--ink)" in body[sel], sel
+        assert sel in body and "var(--aqua)" in body[sel] and "var(--ink)" in body[sel], sel
     assert "var(--alert-bg)" in body[".ll-topbar"] and "var(--ink)" in body[".ll-topbar"]
 
 
@@ -145,7 +154,8 @@ def test_only_opacity_and_transform_are_animated():
         if pre.startswith("@keyframes"):
             seen += 1
             props = set(re.findall(r"([a-z-]+)\s*:", body))
-            assert props <= {"opacity", "transform"}, (pre, props)
+            allowed = {"opacity", "transform"} | ({"background-position"} if pre.endswith("ll-flow") else set())     # the header band: the lucian-uxui #263 way
+            assert props <= allowed, (pre, props)
     assert seen >= 4
     for m in re.finditer(r"transition\s*:\s*([^;]+);", inside):
         assert re.fullmatch(r"(?:(?:opacity|transform)\s+[^,]+)(?:,\s*(?:opacity|transform)\s+[^,]+)*", m.group(1).strip()), m.group(1)
@@ -158,9 +168,9 @@ def test_no_remote_resource_no_import_no_universal_font_selector():
             assert "*" not in pre, pre
 
 
-def test_at_most_the_first_twenty_rows_are_animated():
-    inside = _motion_body(CSS)
-    assert "nth-child(-n+20)" in inside
+def test_no_table_row_is_animated():
+    inside = _motion_body(CSS)               # second style round: the entrance animation is gone, so no row (the first twenty included) animates
+    assert "nth-child(-n+20)" not in inside
     assert not re.search(r"\.ll-table\s+(?:tbody\s+)?tr\s*\{[^}]*animation", inside)
 
 
@@ -193,11 +203,10 @@ def test_topbar_of_a_collected_day_has_no_live_dot_and_replay_has_the_pulse():
     assert "ll-pulse" in play and "Đang phát lại" in play and "LIVE" not in play
 
 
-def test_entrance_marker_and_draw_in_only_when_requested():
-    assert "data-enter" not in html_ui.alert_card_html(pd.DataFrame(), animate=False) and "data-enter" in html_ui.alert_card_html(pd.DataFrame(), animate=True)
+def test_draw_in_only_when_requested_and_no_entrance_marker():
     spec = [html_ui.KpiSpec("a", "1", "u", [], tokens.TEAL, [1, 2, 3])]
     on, off = html_ui.kpi_row_html(spec), html_ui.kpi_row_html(spec, animate=False)
-    assert "data-enter" in on and "data-enter" not in off
+    assert "data-enter" not in on and "data-enter" not in off
     assert "stroke-dashoffset" in _svg(re.search(r'src="([^"]+)"', on).group(1))
     assert "stroke-dashoffset" not in _svg(re.search(r'src="([^"]+)"', off).group(1))
 
@@ -230,7 +239,7 @@ def _rules():
 
 
 def test_top_band_is_pink_and_centred():
-    band = _rules()[".ll-topbar"]
+    band = _merged(CSS)[".ll-topbar"]
     assert "var(--alert-bg)" in band and "justify-content: center" in band
 
 

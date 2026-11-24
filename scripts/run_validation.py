@@ -2,7 +2,7 @@
 
     python scripts/run_validation.py [--db PATH] [--out docs/validation] [--run-tests] [--force]
 
-Heavy (a few minutes on the full database), so it refuses to run on a weekday between the open (09:00) and the close (15:00) unless --force is given. --run-tests also
+Heavy (a few minutes on the full database), so it refuses to run during a trading day, between the open (09:00) and the close (15:00), unless --force is given (a market holiday is allowed). --run-tests also
 runs the whole pytest suite and records its result line. The dashboard page "Kiểm chứng dữ liệu" reads the files this script writes.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ def main(argv=None, now: datetime | None = None) -> int:
     p.add_argument("--force", action="store_true", help="run during trading hours too")
     args = p.parse_args(argv)
     now = now or datetime.now(config.TZ)
-    if view_logic.market_phase(now) != "closed" and not args.force:
+    if view_logic.market_phase(now) in ("trading", "lunch") and not args.force:
         print(f"Refusing to run at {now:%H:%M} on a trading day (09:00-15:00): the report scans the whole database. Run it after 15:00 or pass --force.", file=sys.stderr)
         return 2
     if not Path(args.db).is_file():

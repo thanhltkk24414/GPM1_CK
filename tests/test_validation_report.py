@@ -169,11 +169,11 @@ def test_the_script_refuses_to_run_during_trading_hours_unless_forced(conn, tmp_
     monkeypatch.setattr(mod.vr, "_pytest_output", lambda root, run: "")
     db = conn.execute("PRAGMA database_list").fetchone()[2]
     out = tmp_path / "o"
-    during = datetime(2026, 11, 24, 10, 0, tzinfo=config.TZ)                                  # Tuesday 10:00
+    during = datetime(2026, 11, 25, 10, 0, tzinfo=config.TZ)                                  # Wednesday 10:00 (24/11 is a market holiday)
     assert mod.main(["--db", db, "--out", str(out)], now=during) == 2 and not out.exists()
     assert "Refusing" in capsys.readouterr().err
     assert mod.main(["--db", db, "--out", str(out), "--force"], now=during) == 0 and (out / "validation_summary.md").is_file()
-    after = datetime(2026, 11, 24, 15, 30, tzinfo=config.TZ)
+    after = datetime(2026, 11, 25, 15, 30, tzinfo=config.TZ)
     assert mod.main(["--db", db, "--out", str(tmp_path / "o2")], now=after) == 0
     assert mod.main(["--db", str(tmp_path / "missing.db"), "--out", str(tmp_path / "o3")], now=after) == 2
 

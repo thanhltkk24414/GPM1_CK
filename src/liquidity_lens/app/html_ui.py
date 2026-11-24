@@ -149,8 +149,8 @@ class KpiSpec:
 
 
 def kpi_row_html(cards: list[KpiSpec], animate: bool = True) -> str:
-    """animate: the cards rise in and the sparklines draw themselves once (CSS under prefers-reduced-motion: no-preference); False for replay re-renders."""
-    out = ['<div class="ll-kpi-row"' + (" data-enter" if animate else "") + ">"]
+    """animate: the sparklines draw themselves (CSS inside the SVG, only under prefers-reduced-motion: no-preference); the page passes True on the first view of a session only."""
+    out = ['<div class="ll-kpi-row">']
     for c in cards:
         chips = "".join(f'<span class="ll-chip">{_e(x)}</span>' for x in c.chips)
         progress = (f'<div class="ll-progress"><span style="width:{max(0.0, min(c.progress, 1.0)) * 100:.0f}%"></span></div>' if c.progress is not None else "")
@@ -191,7 +191,7 @@ def _slip_cell(median, depth_pct) -> str:
     return vi(median, 1)
 
 
-def rank_table_html(rows: pd.DataFrame, animate: bool = True) -> str:
+def rank_table_html(rows: pd.DataFrame) -> str:
     """The ranking as an HTML table: rank badge, symbol and board, last price, volume, traded value, spread, depth, buy slippage, spread trend."""
     if rows is None or rows.empty:
         return '<div class="ll-empty">Không có mã nào khớp bộ lọc.</div>'
@@ -209,7 +209,7 @@ def rank_table_html(rows: pd.DataFrame, animate: bool = True) -> str:
             f'<td class="r">{_slip_cell(getattr(r, "slip_buy_1b_median", None), getattr(r, "depth_ok_1b_pct", None))}</td>'
             f'<td class="r">{_slip_cell(getattr(r, "slip_buy_100m_median", None), getattr(r, "depth_ok_100m_pct", None))}</td>'
             f'<td class="r">{vi(getattr(r, "depth_ok_1b_pct", None), 1) + "%" if _ok(getattr(r, "depth_ok_1b_pct", None)) else MISSING}</td><td>{sparkline_img(r.spread_trend, ACCENT, w=110, h=30)}</td></tr>')
-    return f'<div class="ll-table-wrap"{" data-enter" if animate else ""}><table class="ll-table">{head}<tbody>{"".join(body)}</tbody></table></div>'
+    return f'<div class="ll-table-wrap"><table class="ll-table">{head}<tbody>{"".join(body)}</tbody></table></div>'
 
 
 # ------------------------------------------------------------------------------------------------ right rail
@@ -220,15 +220,14 @@ _METRIC_SENTENCE = {
 }
 
 
-def alert_card_html(episodes: pd.DataFrame, upto=None, limit: int = 8, animate: bool = True) -> str:
+def alert_card_html(episodes: pd.DataFrame, upto=None, limit: int = 8) -> str:
     """"Đợt cảnh báo nổi bật": the newest alert episodes, each with a level chip and a sentence."""
     from liquidity_lens.app import view_logic as v          # alert_feed_episodes lives with the other pure view logic
 
     rows = v.alert_feed_episodes(episodes, upto, limit)
-    enter = " data-enter" if animate else ""
     head = '<div class="ll-rail-head"><h3>Đợt cảnh báo nổi bật</h3><span class="ll-chip ll-chip-warn">ngưỡng tạm thời</span></div>'
     if rows is None or rows.empty:
-        return f'<div class="ll-rail-card ll-alerts"{enter}>{head}<div class="ll-empty">Chưa có cảnh báo.</div></div>'
+        return f'<div class="ll-rail-card ll-alerts">{head}<div class="ll-empty">Chưa có cảnh báo.</div></div>'
     items = []
     for r in rows.itertuples():
         pos, neg = _METRIC_SENTENCE.get(str(r.metric), (str(r.metric), str(r.metric)))
@@ -240,7 +239,7 @@ def alert_card_html(episodes: pd.DataFrame, upto=None, limit: int = 8, animate: 
             f'<div class="ll-alert-item"><div class="ll-alert-top"><b>{_e(r.symbol)}</b><span class="ll-alert-board">{_e(r.board)}</span>'
             f'<span class="ll-chip ll-chip-{sev}">{_e(r.peak_severity)}</span></div>'
             f'<p>{_e(pos if r.peak_z >= 0 else neg)}: z = {z}, {when} ({_e(r.n_alerts)} cảnh báo)</p></div>')
-    return f'<div class="ll-rail-card ll-alerts"{enter}>{head}{"".join(items)}</div>'
+    return f'<div class="ll-rail-card ll-alerts">{head}{"".join(items)}</div>'
 
 
 def board_value_rows(summary: pd.DataFrame) -> list[tuple[str, int, float]]:

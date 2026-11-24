@@ -113,4 +113,4 @@ def test_the_dashboard_banner_shows_the_new_label_and_the_last_update(tmp_path):
     assert not at.exception
     html = "\n".join(getattr(e, "value", None) or e.proto.body for e in at.get("html"))
     assert "Không có dữ liệu mới" not in html and "Cập nhật gần nhất" in html
-    assert any(label in html for label in (LABELS["lost"], LABELS["closed"], LABELS["lunch"], LABELS["live"]))
+    assert any(label in html for label in (LABELS["lost"], LABELS["closed"], LABELS["lunch"], LABELS["live"], "Ngày nghỉ lễ, thị trường không giao dịch"))      # the real clock: 24/11/2026 is a market holiday

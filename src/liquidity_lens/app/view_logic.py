@@ -29,9 +29,11 @@ class ConnectionStatus:
 
 
 def market_phase(now: datetime) -> str:
-    """"trading" inside a session of config.STATUS_SESSIONS (Monday to Friday), "lunch" between the morning and the afternoon session, else "closed"
+    """"holiday" on a date of config.MARKET_HOLIDAYS (all day), "trading" inside a session of config.STATUS_SESSIONS (Monday to Friday), "lunch" between the morning and the afternoon session, else "closed"
     (before the open, after the close, weekend). Public holidays are not known."""
     local = now.astimezone(config.TZ)
+    if local.date().isoformat() in config.MARKET_HOLIDAYS:
+        return "holiday"
     if local.weekday() >= 5:
         return "closed"
     t = local.time()
@@ -71,6 +73,10 @@ def connection_status(status: pd.DataFrame, now: datetime, sample: bool = False)
     when = f"Khung cuối lúc {last:%Y-%m-%d %H:%M:%S}" if last is not None else "Chưa có khung nào"
     ago = f"{age:.0f} giây" if age < 120 else f"{age / 60:.0f} phút" if age < 7200 else f"{age / 3600:.0f} giờ"
     phase = market_phase(now)
+    if phase == "holiday":
+        return ConnectionStatus("idle", "Ngày nghỉ lễ, thị trường không giao dịch",
+                                f"{config.MARKET_HOLIDAYS[now.astimezone(config.TZ).date().isoformat()]}: không có dữ liệu giao dịch hôm nay là bình thường, không phải sự cố. "
+                                f"{when} (cách đây {ago}); collector có thể vẫn ghi sự kiện kết nối nhưng không có khung dữ liệu.")
     if phase == "closed":
         return ConnectionStatus("idle", "Ngoài giờ giao dịch / phiên đã đóng", f"{when} (cách đây {ago}). Không kiểm tra luồng dữ liệu ngoài giờ giao dịch.")
     if phase == "lunch":
@@ -124,7 +130,7 @@ def threshold_banner(thresholds: pd.DataFrame) -> ThresholdBanner:
             f"ALERT = p{round(config.ALERT_ALERT_PERCENTILE * 100)}), hiệu chỉnh trên {int(row['n_sessions'])} phiên "
             f"({row['calibration_dates']}).")
     if bool(thresholds["provisional"].all()):
-        return ThresholdBanner(True, f"**ngưỡng tạm thời, hiệu chỉnh trong mẫu.** {base} Chốt lại khi có từ "
+        return ThresholdBanner(True, f"**ngưỡng tạm thời, hiệu chỉnh trong mẫu, cho đến khi hiệu chỉnh chính thức.** {base} Chốt lại khi có từ "
                                      f"{config.THRESHOLD_FINAL_MIN_SESSIONS} phiên; tỷ lệ cảnh báo trong mẫu bằng mục tiêu "
                                      "theo cấu trúc, chưa phải kết quả kiểm định.")
     return ThresholdBanner(False, base)
@@ -175,7 +181,8 @@ chưa khớp tổng cộng 0,5 tỷ đồng trong ngày (tính đến hết phú
 thành một đợt khi hiển thị.
 
 **Giới hạn đã biết.**
-- Ngưỡng hiện là tạm thời, hiệu chỉnh và đánh giá trên cùng dữ liệu (xem nhãn ở trang Cảnh báo); chưa có kiểm định ngoài mẫu.
+- Ngưỡng hiện là tạm thời, hiệu chỉnh và đánh giá trên cùng dữ liệu (xem nhãn ở trang Cảnh báo); chưa có kiểm định ngoài mẫu. Ngưỡng sẽ được hiệu chỉnh chính thức sau phiên 24/11 (dự kiến trên các phiên 18, 19, 23 và 24/11) và đánh giá ngoài mẫu từ 25/11.
+- Ngày nghỉ lễ không có phiên giao dịch: các ngày trong `config.MARKET_HOLIDAYS` (hiện có 24/11/2026, Ngày Văn hóa Việt Nam, theo chủ dự án) được báo là ngày nghỉ lễ chứ không phải mất kết nối; ngày lễ khác chưa có trong danh sách sẽ bị coi là ngày giao dịch.
 - Mới có ít phiên dữ liệu; khối lượng chỉ được đối chiếu với `securitiesSummary` cho một số mã mỗi ngày (xem dòng `volume` ở trên).
 - Cờ phiên UPCOM đến trễ khoảng 1 giây ở một số mốc đổi phiên nên một ít snapshot đầu phiên bị loại.
 - {LATE_ALERTS}
@@ -348,14 +355,13 @@ def flash_class(previous: float | None, current: float | None) -> str:
     return ""
 
 
-def kpi_cards_html(cards: Sequence[KpiCard], previous: Mapping[str, float | None], tick: int = 0, fade: bool = True) -> str:
+def kpi_cards_html(cards: Sequence[KpiCard], previous: Mapping[str, float | None], tick: int = 0) -> str:
     """KPI cards as HTML for st.markdown(unsafe_allow_html=True). Every text is escaped. A card gets a flash class only when its
-    value differs from `previous[key]`; `tick` alternates a second class so the animation restarts on consecutive changes.
-    fade=False drops the fade-in (used while a replay re-renders the cards every second)."""
-    parts = ['<div class="ll-grid"' + (" data-enter" if fade else "") + ">"]
+    value differs from `previous[key]`; `tick` alternates a second class so the animation restarts on consecutive changes."""
+    parts = ['<div class="ll-grid">']
     for c in cards:
         flash = flash_class(previous.get(c.key), c.value)
-        cls = "ll-kpi" + ("" if fade else " ll-nofade") + (f" {flash}" + (" ll-alt" if tick % 2 else "") if flash else "")
+        cls = "ll-kpi" + (f" {flash}" + (" ll-alt" if tick % 2 else "") if flash else "")
         parts.append(
             f'<div class="{cls}"><div class="ll-label">{html.escape(c.label)}</div>'
             f'<div class="ll-value">{html.escape(c.text)}</div><div class="ll-sub">{html.escape(c.sub)}</div></div>'
@@ -612,7 +618,7 @@ def alert_feed_episodes(episodes: pd.DataFrame, upto: "pd.Timestamp | None" = No
     return e.sort_values(["end", "start"], ascending=False).head(limit).reset_index(drop=True)
 
 
-OBI_FILTERS = ("Tất cả", "Áp lực mua > +0.3", "Áp lực bán < -0.3")
+OBI_FILTERS = ("Tất cả", "Sổ nghiêng về bên mua (OBI3 > +0,3)", "Sổ nghiêng về bên bán (OBI3 < -0,3)")      # descriptive: more depth on one side, no forecast
 SLIPPAGE_FILTERS = ("Tất cả", "< 10 bps", "< 25 bps")
 WINDOWS = {"Cả phiên": None, "Phiên sáng": ("09:00", "11:29"), "Phiên chiều": ("13:00", "14:59"), "Cuối phiên 14:00-14:29": ("14:00", "14:29")}
 OBI_THRESHOLD = 0.3
@@ -620,7 +626,7 @@ _SLIPPAGE_LIMITS = {"< 10 bps": 10.0, "< 25 bps": 25.0}
 
 
 def apply_obi_filter(table: pd.DataFrame, label: str, col: str = "obi3_median") -> pd.DataFrame:
-    """Symbols whose median OBI3 shows buy pressure (> +0.3) or sell pressure (< -0.3); a symbol without OBI3 never passes a directional filter."""
+    """Symbols whose median OBI3 shows more depth on the bid side (> +0.3) or on the ask side (< -0.3); a symbol without OBI3 never passes a directional filter."""
     if label == OBI_FILTERS[1]:
         return table[table[col] > OBI_THRESHOLD]
     if label == OBI_FILTERS[2]:

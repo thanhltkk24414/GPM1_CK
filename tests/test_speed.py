@@ -119,7 +119,7 @@ def test_changing_filters_runs_no_heavy_query_again(run):
     at, calls, _ = run
     before = Counter(calls)
     boxes = {s.label: s for s in at.selectbox}
-    boxes["Hướng OBI3"].select("Áp lực mua > +0.3").run()
+    boxes["Hướng OBI3"].select(v.OBI_FILTERS[1]).run()
     assert not at.exception
     boxes = {s.label: s for s in at.selectbox}
     boxes["Sắp xếp bảng"].select("GTGD").run()
@@ -166,8 +166,9 @@ def test_the_cache_is_dropped_when_the_database_changes(run):
 
 def test_cached_and_uncached_pages_show_the_same_html(run):
     at, calls, _ = run
+    at.run()                                       # the second run: the sparklines draw themselves on the first view of a session only
     cached = _html(at)
-    import streamlit as st
-    st.cache_data.clear()
+    from liquidity_lens.app import data_access
+    data_access.clear()
     at.run()
     assert _html(at) == cached
