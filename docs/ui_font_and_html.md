@@ -129,3 +129,10 @@ Ported: the ring of #238 (as `.ll-chip-alert::before`, and the idea of the repla
 **The dashboard has no `st.tabs` at present**, so the rule has no effect there; it was verified on a probe page that loads the real `style.css`. Moving between sidebar pages and changing a filter animate nothing new.
 
 Pill, segment and menu item change fill in 150 ms (`background-color`, `color`, `border-color`: the one exception to "only transform and opacity", asked for). Menu, pill and button icons move up 2 px on hover (transform). Not checked in Chrome, Firefox or Safari.
+
+## Ranking page, second look (ui-style, 2026-11-24)
+Display only; no query, formula or number changed. Hero (large light title with the session date), pills with a dark selected state (`#0B2B2F`, white text), 2x2 pastel cards coloured by BOARD (HOSE `--aqua-soft`, HNX `--alert-bg`, UPCOM `--watch-bg`; the four first rows of the displayed table, so they follow the filters and the sort), stacked bars of alert episodes per 30 minutes (stack = board, tallest column outlined) in a rounded right rail (`st.container(key="rail")`).
+- `[Kiểm tra]` Streamlit's emotion CSS beats `button[data-variant][data-selected="true"]`: the selected pill needs `!important` on background, colour and border.
+- `[Kiểm tra]` Entrance effects (`ll-rise`, `ll-grow`, `ll-pop`) are only under `.ll-enter`, which the page sets until the charts are drawn (the page runs twice at the start, with the same markup, so the effect is not cut). Measured in Edge on the main DB: they start at the first view and **not at all** after 5 filter changes; with `reduced_motion="reduce"` none start.
+- Filter change on the main DB (2.1 GB, 23/11): 0.6 to 0.9 s until the cards show the new board.
+- Contrast (WCAG), printed by `tests/test_ranking_v2.py -s`: ink on HOSE card 12.84, HNX card 11.41, UPCOM card 14.35; white on selected pill and peak tag 14.99; muted on rail card 6.75; ink on rail card 14.99; WATCH badge 6.11; ALERT badge 4.87 (all at least 4.5:1).

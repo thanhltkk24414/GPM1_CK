@@ -130,7 +130,9 @@ def test_cards_have_16px_corners_a_thin_gradient_border_and_a_bluish_soft_shadow
 
 # ------------------------------------------------------------------------------------------ motion
 def test_there_is_no_entrance_animation_and_the_markup_has_no_marker():
-    assert "data-enter" not in CSS and "ll-rise" not in CSS and "ll-fade" not in CSS
+    assert "data-enter" not in CSS and "ll-fade" not in CSS
+    for pre in re.findall(r"([^{}]*)\{[^}]*animation:\s*ll-rise", _motion()):                  # ui-style: the rise exists, but only under .ll-enter (first view of the session)
+        assert ".ll-enter" in pre, pre
     spec = [html_ui.KpiSpec("a", "1", "u", [], tokens.TEAL, [1, 2, 3])]
     assert "data-enter" not in html_ui.kpi_row_html(spec) and "data-enter" not in html_ui.rank_table_html(pd.DataFrame())
     assert "data-enter" not in html_ui.alert_card_html(pd.DataFrame()) and "data-enter" not in v.kpi_cards_html([], {}, 0)
@@ -253,10 +255,11 @@ def test_thresholds_are_provisional_until_the_official_calibration():
     assert "tạm thời" in v.METHODS_MARKDOWN and "hiệu chỉnh chính thức" in v.METHODS_MARKDOWN
 
 
-def test_selected_segment_and_pill_text_is_ink_not_the_primary_teal():
-    """Found by the DOM check (scratchpad dom_contrast.py): the selected label of st.segmented_control and st.pills was teal #0E8F7E on a pale tint, 3.0:1."""
+def test_selected_segment_and_pill_text_is_white_on_the_dark_ink_fill_not_the_primary_teal():
+    """Found by the DOM check (scratchpad dom_contrast.py): the selected label was teal #0E8F7E on a pale tint, 3.0:1. Since ui-style the selected pill is ink with white text (15:1)."""
     rule = _rule('button[data-variant][data-selected="true"] p')
-    assert "color: var(--ink)" in rule and "font-weight" in rule
+    assert "color: var(--card)" in rule and "font-weight" in rule
+    assert "background: var(--ink)" in _rule('button[data-variant][data-selected="true"]')
 
 
 def test_replay_card_numbers_stay_on_one_line():

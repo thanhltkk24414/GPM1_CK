@@ -167,6 +167,7 @@ def test_the_cache_is_dropped_when_the_database_changes(run):
 def test_cached_and_uncached_pages_show_the_same_html(run):
     at, calls, _ = run
     at.run()                                       # the second run: the sparklines draw themselves on the first view of a session only
+    at.run()                                       # the third: the entrance effects of the ranking page (ll-enter) are over after the second run too
     cached = _html(at)
     from liquidity_lens.app import data_access
     data_access.clear()

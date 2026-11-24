@@ -117,6 +117,9 @@ ICONS = {
     "bars": '<path d="M5 20v-8M12 20V4M19 20v-5"/>',
     "spread": '<path d="M3.5 12h17M7 8l-3.5 4L7 16M17 8l3.5 4-3.5 4"/>',
     "alert": '<path d="M12 4.2 21 19.8H3z"/><path d="M12 10v4.6M12 17.2v.3"/>',
+    "building": '<path d="M5 20V5h9v15M14 10h5v10M3 20h18M8.5 9h2M8.5 13h2"/>',
+    "bolt": '<path d="M13 3 5 13.2h6L10 21l8-10.2h-6z"/>',
+    "store": '<path d="M4 9.5 5.5 4h13L20 9.5M4 9.5V20h16V9.5M4 9.5c0 2.2 3 2.2 4 0 1 2.2 3 2.2 4 0 1 2.2 3 2.2 4 0 1 2.2 4 2.2 4 0M10 20v-5h4v5"/>',
     "watch": '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
 }
 
@@ -246,6 +249,77 @@ def rank_table_html(rows: pd.DataFrame) -> str:
             f'<td class="r">{_slip_cell(getattr(r, "slip_buy_100m_median", None), getattr(r, "depth_ok_100m_pct", None))}</td>'
             f'<td class="r">{vi(getattr(r, "depth_ok_1b_pct", None), 1) + "%" if _ok(getattr(r, "depth_ok_1b_pct", None)) else MISSING}</td><td>{sparkline_img(r.spread_trend, ACCENT, w=110, h=30)}</td></tr>')
     return f'<div class="ll-table-wrap"><table class="ll-table">{head}<tbody>{"".join(body)}</tbody></table></div>'
+
+
+# ------------------------------------------------------------------------------------------------ ranking page, second look
+BOARD_ICON = {"HOSE": "building", "HNX": "bolt", "UPCOM": "store"}
+
+
+def _enter(enter: bool) -> str:
+    """`ll-enter` switches the one-time entrance effects on (the page passes True on the first view of a session only, so a filter change never replays them)."""
+    return " ll-enter" if enter else ""
+
+
+def hero_html(day: date, sub: str, enter: bool = False) -> str:
+    """Large light title with the session date, one sentence under it."""
+    return (f'<header class="ll-hero{_enter(enter)}"><span class="ll-eyebrow">Xếp hạng thanh khoản</span>'
+            f'<h1>Thanh khoản phiên <b>{day:%d/%m/%Y}</b></h1><p>{_e(sub)}</p></header>')
+
+
+def best_cards_html(table: pd.DataFrame, enter: bool = False, n: int = 4) -> str:
+    """The first `n` rows of the displayed table as pastel cards: symbol, board, spread, buy slippage of 1 billion (an estimate) and the last price.
+    The colour follows the BOARD only, never a judgement. The order is the order of the table (the chosen sort); nothing is recomputed."""
+    if table is None or table.empty:
+        return ""
+    cards = []
+    for i, r in enumerate(table.head(n).itertuples(), 1):
+        board = _e(r.board)
+        slip = _slip_cell(getattr(r, "slip_buy_1b_median", None), getattr(r, "depth_ok_1b_pct", None))
+        slip_txt = f"{slip}<small> bps</small>" if _ok(getattr(r, "slip_buy_1b_median", None)) and slip != "không đủ độ sâu" else slip
+        cards.append(
+            f'<article class="ll-best ll-best-{board}" style="--i:{i}"><div class="ll-best-top"><span class="ll-best-board">{icon_img(BOARD_ICON.get(str(r.board), "building"), tokens.INK)}{board}</span>'
+            f'<span class="ll-best-rank">#{i}</span></div><h3 class="ll-best-sym">{_e(r.symbol)}</h3>'
+            f'<dl class="ll-best-dl"><div><dt>Spread</dt><dd>{vi(r.spread_bps_median, 1)}<small> bps</small></dd></div>'
+            f'<div><dt>Slippage mua 1 tỷ <em>(ước lượng)</em></dt><dd>{slip_txt}</dd></div>'
+            f'<div><dt>Giá cuối</dt><dd>{price(getattr(r, "last_price", None))}</dd></div></dl></article>')
+    return f'<div class="ll-best-grid{_enter(enter)}">{"".join(cards)}</div>'
+
+
+SESSION_BUCKETS = [f"{h:02d}:{m:02d}" for h in range(9, 15) for m in (0, 30)]
+
+
+def alert_buckets(episodes: pd.DataFrame) -> pd.DataFrame:
+    """Alert episodes per 30 minutes of the session (09:00 to 15:00, by the start minute), split by board: columns HOSE, HNX, UPCOM, total. Counts only."""
+    out = pd.DataFrame(0, index=SESSION_BUCKETS, columns=list(config.BOARDS))
+    if episodes is not None and not episodes.empty:
+        for r in episodes.itertuples():
+            label = f"{r.start.hour:02d}:{0 if r.start.minute < 30 else 30:02d}"
+            if label in out.index and r.board in out.columns:
+                out.loc[label, r.board] += 1
+    out["total"] = out.sum(axis=1)
+    return out
+
+
+def alert_chart_card_html(episodes: pd.DataFrame, enter: bool = False, height_px: int = 150) -> str:
+    """Stacked bars of alert episodes per 30 minutes (stack = board); the tallest column is outlined and labelled. A count of statistical alerts, not a signal."""
+    head = ('<div class="ll-rail-head"><h3>Đợt cảnh báo theo 30 phút</h3><span class="ll-chip ll-chip-warn">ngưỡng tạm thời</span></div>')
+    b = alert_buckets(episodes)
+    peak = int(b["total"].max())
+    if not peak:
+        return f'<div class="ll-rail-card">{head}<div class="ll-empty">Chưa có cảnh báo.</div></div>'
+    top = b["total"].idxmax()
+    cols = []
+    for i, (label, r) in enumerate(b.iterrows()):
+        is_top = label == top
+        segs = "".join(f'<span class="ll-seg ll-seg-{bd}" style="height:{height_px * int(r[bd]) / peak:.1f}px"></span>' for bd in config.BOARDS if int(r[bd]))
+        tag = f'<span class="ll-peak">{int(r["total"])}</span>' if is_top else ""
+        tick = label if label.endswith(":00") and int(label[:2]) % 2 == 1 else ""
+        cols.append(f'<div class="ll-col{" is-top" if is_top else ""}" style="--i:{i}"><div class="ll-stack" style="height:{height_px}px">{tag}'
+                    f'<div class="ll-stack-in">{segs}</div></div><span class="ll-tick">{tick}</span></div>')
+    end = f"{int(top[:2]):02d}:30" if top.endswith(":00") else f"{int(top[:2]) + 1:02d}:00"
+    legend = "".join(f'<span class="ll-lg"><i class="ll-dot ll-seg-{bd}"></i>{bd}</span>' for bd in config.BOARDS)
+    return (f'<div class="ll-rail-card ll-chart-card{_enter(enter)}">{head}<p class="ll-rail-sub"><b>{vi(int(b["total"].sum()))}</b> đợt trong phiên; cột cao nhất: {top}–{end} ({peak} đợt).</p>'
+            f'<div class="ll-chart" role="img" aria-label="Số đợt cảnh báo theo 30 phút, chồng theo sàn">{"".join(cols)}</div><div class="ll-legend">{legend}</div></div>')
 
 
 # ------------------------------------------------------------------------------------------------ right rail

@@ -357,17 +357,19 @@ def page_ranking(path: str, day: date) -> None:
     """Ranking page: left the title, KPI row, filter card, ranking table and charts; right the alert card, traded value by board and a note."""
     trades = _call(path, "trade_summary", (day,))                   # one scan of trade_tick: last price and traded value per symbol
     main_col, rail = st.columns([2.7, 1], gap="medium")
-    with rail:
+    # The entrance effects play on the first view of the session only. The page runs twice at the start (the charts follow a second later), both with the same markup so
+    # that the effect is not cut; "v2_entered" is set once the charts are drawn (second run), so a later filter change never replays it.
+    enter = not st.session_state.get("v2_entered")
+    with rail, st.container(key="rail"):
+        chart_slot = st.empty()
         feed_slot = st.empty()
         st.button("Xem tất cả cảnh báo →", on_click=_goto_alerts, key="goto_alerts", icon=":material/notifications:")
         st.html(html_ui.board_value_card_html(trades))
         st.html(html_ui.note_card_html("Công cụ phân tích học thuật, không phải khuyến nghị đầu tư. OBI và z-score là chỉ báo mô tả, không dự báo giá; "
                                        "cảnh báo chỉ là bất thường thống kê so với chính mã đó."))
     with main_col:
-        st.html(html_ui.page_title_html("Xếp hạng thanh khoản", "Chỉ báo mô tả từ sổ lệnh 3 mức và khớp lệnh thu từ SSI FastConnect; không dự báo giá."))
-        ctl_slot = st.container()
-        kpi_slot = st.empty()
-        table_slot = st.empty()                      # the table of the symbols as they stand at the replayed minute
+        st.html(html_ui.hero_html(day, "Chỉ báo mô tả từ sổ lệnh 3 mức giá và khớp lệnh thu từ SSI FastConnect, xếp theo slippage mua 1 tỷ (ước lượng). "
+                                       "Không dự báo giá, không khuyến nghị.", enter=enter))
         with st.container(key="filters"):
             st.markdown("**Bộ lọc thanh khoản đa tầng**")
             board_label = st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter", format_func=v.board_pill_label)
@@ -381,6 +383,10 @@ def page_ranking(path: str, day: date) -> None:
             rows_label = g2.selectbox("Số dòng hiển thị", v.ROW_OPTIONS, key="row_count")
             min_ty = g3.number_input("GTGD tối thiểu (tỷ đồng)", min_value=0.0, value=float(v.DEFAULT_MIN_TRADE_VALUE_TY), step=0.5, key="min_gtgd",
                                      help="Chỉ giữ các mã có giá trị khớp cả ngày (gồm ATO/ATC) từ mức này trở lên, để thanh khoản mỏng không chi phối bảng.")
+        ctl_slot = st.container()
+        best_slot = st.empty()
+        kpi_slot = st.empty()
+        table_slot = st.empty()                      # the table of the symbols as they stand at the replayed minute
         board = v.board_arg(board_label)
         window = v.window_bounds(window_label)
         ranking = v.filter_board(_ranking_all(path, day, window), board, rerank=True)
@@ -392,6 +398,7 @@ def page_ranking(path: str, day: date) -> None:
         alerts = _alerts(path, day, board)
         timeline = _call(path, "market_timeline", (day,), (("board", board),))
         episodes = _episodes(path, day, board)
+        chart_slot.html(html_ui.alert_chart_card_html(episodes, enter=enter))
         with ctl_slot:
             on, step = _replay_controls(timeline)
         n = len(timeline)
@@ -447,6 +454,7 @@ def page_ranking(path: str, day: date) -> None:
         n_rows, capped = v.row_limit(rows_label, len(shown))
         ordered = v.with_display_rank(v.sort_table(shown, sort_label))
         listed = ordered.head(n_rows)
+        best_slot.html(html_ui.best_cards_html(ordered, enter=enter))
         st.html(f'<div class="ll-rail-head" style="margin:6px 4px 8px"><h3>Xếp hạng thanh khoản</h3></div>' + html_ui.rank_table_html(listed))
         st.caption(v.rows_caption(len(listed), len(shown), capped))
         st.caption(v.slippage_note())
@@ -456,6 +464,7 @@ def page_ranking(path: str, day: date) -> None:
                    f"Cột slippage mua: {v.SLIPPAGE_LABEL} Mỗi phút lấy từ snapshot dùng cho phút đó, rồi lấy trung vị theo mã trong khung giờ đang chọn.")
 
         if st.session_state.get("charts_deferred_once"):
+            st.session_state["v2_entered"] = True
             _draw_charts(ordered, shown, sort_label)
         else:                                    # first view of the session: the table and the cards are on the screen first, the charts follow a second later
             st.session_state["charts_deferred_once"] = True
