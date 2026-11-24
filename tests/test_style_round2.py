@@ -232,3 +232,15 @@ def test_thresholds_are_provisional_until_the_official_calibration():
     banner = v.threshold_banner(thr)
     assert banner.provisional and "tạm thời" in banner.text and "hiệu chỉnh chính thức" in banner.text
     assert "tạm thời" in v.METHODS_MARKDOWN and "hiệu chỉnh chính thức" in v.METHODS_MARKDOWN
+
+
+def test_selected_segment_and_pill_text_is_ink_not_the_primary_teal():
+    """Found by the DOM check (scratchpad dom_contrast.py): the selected label of st.segmented_control and st.pills was teal #0E8F7E on a pale tint, 3.0:1."""
+    rule = _rule('button[data-variant][data-selected="true"] p')
+    assert "color: var(--ink)" in rule and "font-weight" in rule
+
+
+def test_replay_card_numbers_stay_on_one_line():
+    """Found in the screenshot of the replay: the cumulative volume 1.027.100 broke into two lines in a 190 px card."""
+    rule = _rule(".ll-value")
+    assert "white-space: nowrap" in rule and "clamp(" in rule

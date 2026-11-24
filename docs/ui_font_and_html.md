@@ -58,3 +58,52 @@ Dựng HTML không phải chỗ chậm; cuộn với hơn 1.000 dòng (mỗi dò
 - All animation and transition are inside `@media (prefers-reduced-motion: no-preference)`; only opacity and transform change (hover glow and replay flash are `::after`/`::before` layers whose opacity changes).
 - `[Kiểm tra]` CSS animation inside an SVG `<img src="data:image/svg+xml;base64,...">` (stroke-dashoffset draw-in of the KPI sparkline, `<style>` inside the SVG wrapped in the same media query): measured in Edge (Chromium) through st.html. The pixels of the sparkline changed over the first ~0.75 s and then stayed identical, so the animation runs inside `<img>`. With `reduced_motion="reduce"` the final line is shown at once. Not checked in Firefox or Safari.
 - `[Kiểm tra]` `data-enter` attributes survive st.html (the entrance animation ran); entrance may replay when a filter change re-renders the block, replay re-renders pass `animate=False`.
+
+## Style round 2 (24/11/2026): dark sidebar, KPI gradient, effects from lucian-uxui-prompt
+
+**Colours** (one `:root` block in `app/static/style.css`, `app/tokens.py` reads it, `.streamlit/config.toml` repeats the theme colours and a test keeps them equal; no hex code anywhere else).
+Sidebar `#0B2B2F` (`[theme.sidebar]`: text `#E6F4F2`, inputs `#14393E`). KPI highlight card: gradient `#40E4D2` (aqua) to `#3DC6F0` (blue-green, bright), text `#0B2B2F`.
+
+| Pair (text on background) | Ratio |
+|---|---|
+| sidebar text `#E6F4F2` on `#0B2B2F` | 13,27 |
+| sidebar secondary text `#A9CFCB` on `#0B2B2F` | 8,91 |
+| sidebar text on raised surface `#14393E` | 11,03 |
+| sidebar secondary text on raised surface | 7,41 |
+| ink `#0B2B2F` on the aqua end of the gradient `#40E4D2` | 9,46 |
+| ink on the blue-green end `#3DC6F0` | 7,52 |
+| ink on the selected sidebar pill (aqua) | 9,46 |
+| all earlier pairs (card, page, badges, notes, chips) | 4,5 to 14,99 (`pytest -s tests/test_style_round.py tests/test_style_round2.py` prints them) |
+
+The tables above come from the tokens. A second check reads the real page in a browser (computed colour against the effective background of every text node; the script is a scratch file, its result is quoted here): 13 text elements of the sidebar, lowest 5,69 (the collapse icon at 60% opacity), including the label of the date box, the expander "Nguồn dữ liệu" and its input; 445 text elements of the main area, lowest 5,13. It found one real failure that the token tables could not see: the selected label of `st.segmented_control` and `st.pills` was the primary teal on a pale tint, 3,0:1; it is now ink (`button[data-variant][data-selected="true"] p`, test added).
+
+**Effects.** All CSS, inside `@media (prefers-reduced-motion: no-preference)`, only opacity and transform change (one exception allowed by the brief: the background position of the top band).
+- **Entrance (cards rising in): removed.** `[Kiểm tra]` it replayed at every filter change (measured in Edge: after changing "Số dòng hiển thị" the animations `ll-rise` and `ll-fade` ran again, because Streamlit puts new DOM nodes in when the HTML string changes). The other effects stay.
+- **Sparkline draw-in:** the CSS animation inside an SVG data URI runs inside `<img>` (Edge, measured by comparing the pixels of the sparkline over time). It had the same problem as the entrance (a rerun made a new `<img>` and drew again), so the page now draws the lines on the first view of a session only (`st.session_state["kpi_drawn"]`); after a filter change the frames of the sparkline do not change.
+- Hover of a card: lift 2 px (`translateY(-2px)`, measured), brighter border and shadow, 180 ms. Table rows: tinted background on hover, no animation (the first twenty rows are not animated either: no row is).
+- ALERT chip: a slow ring (3,2 s, three beats, then it rests with a faint glow); WATCH has none. Replay: a changed card tints and fades in 1 s; the replay chip has a pulsing dot, the chip of a collected day has no dot.
+- Top band: a very slow flowing gradient (48 s per cycle). With reduced motion nothing runs (0 animations, transitions 0 s).
+- `st.html` keeps all of this (style, classes, pseudo-elements, keyframes, `<img>` with SVG data URI); it removes inline `<svg>` and `<script>`, as before.
+- Frames: `reports/ui_compare/v5_motion_*.gif` (made on a demo page that uses the project's CSS and HTML builders with SAMPLE numbers) and `v5_motion_reduced.png`.
+
+**Candidates from github.com/Seokwoooo/lucian-uxui-prompt (MIT; read-only clone outside the repository at commit 8749838, nothing installed or executed).** 480 elements; each is a demo page whose JavaScript drives the effect, so the filter was whether a CSS-only part is usable.
+
+| Slot | Candidate | What it is | CSS only? | Verdict |
+|---|---|---|---|---|
+| KPI card hover / glow | #228 cursor-lit glowing card borders | glow border follows the cursor | no (cursor position by JS) | rejected |
+| | #050 spotlight-tilt card | tilt and glare follow the cursor | no | rejected |
+| | #252 shining pill | ring and shadow on hover, sheen sweep | hover ring animates box-shadow, the sheen animates `left` | rejected (property) |
+| KPI number count-up | #098 live metric with rolling digits | each digit rolls | no | rejected |
+| | #426 stats | odometer when in view | no | rejected |
+| | #256 count-up preloader | counter | no | rejected |
+| ALERT / WATCH badge halo | **#238 status page pulse ring** | border ring scales 0,5 to 1,5 while it fades out, 1,8 s | yes (transform, opacity) | **chosen**, slowed to 3,2 s, three beats, ALERT only |
+| | #243 trust badges | sheen sweeps every 5,5 s | animates `left` | rejected (property) |
+| | #386 glowing unlockable badges | flip | no | rejected |
+| Ranking table rows | #251 staggered scroll-in cards | rise in when scrolled into view | no (IntersectionObserver) | rejected |
+| | #216 staggered hero entrance | rise in one after another | needs JS to add the class | rejected; it would also replay at each rerun |
+| | #227 live table | new row glow | animates `background` | rejected; row hover tint is our own (no animation) |
+| Top band gradient | **#263 flowing gradient** | gradient 300% wide, background position runs once around | yes (`background-position`) | **chosen**, 48 s |
+| | #425 CTA card | blurred blobs drift | transform, but `filter: blur` on large layers | second choice, not used |
+| | #319 cursor-following aurora | canvas | no | rejected |
+
+Ported: the ring of #238 (as `.ll-chip-alert::before`, and the idea of the replay dot) and the gradient flow of #263 (as `.ll-topbar::before`). Only CSS ideas, rewritten for our classes and tokens; the credit is in comments in `style.css` and in `app/static/THIRD_PARTY_LICENSES.txt` (MIT text, source, commit). No source file of the library is copied into the repository.
