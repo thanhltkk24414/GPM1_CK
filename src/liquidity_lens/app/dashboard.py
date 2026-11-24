@@ -63,7 +63,10 @@ def _status(path: str) -> pd.DataFrame:
 def _table(df: pd.DataFrame, **kwargs):
     """The one place that draws a table: st.dataframe with a height that leaves room for the horizontal scrollbar (see view_logic.table_height) unless one is given."""
     kwargs.setdefault("height", v.table_height(len(df)))
-    return st.dataframe(df, **kwargs)
+    df, order, cfg = v.with_right_spacer(df, kwargs.pop("column_order", None), kwargs.pop("column_config", None))
+    if order is not None:
+        kwargs["column_order"] = order
+    return st.dataframe(df, column_config=cfg, **kwargs)
 
 
 def _times(df: pd.DataFrame, cols: tuple[str, ...], fmt: str = "%H:%M") -> pd.DataFrame:

@@ -509,6 +509,26 @@ DEPTH_BILLION_FORMAT = "%.2f"
 TABLE_ROW_PX, SCROLLBAR_PX, TABLE_MAX_PX = 37, 16, 425      # row of st.dataframe (measured); 14 px of scrollbar + 2 px of border; the height Streamlit stops at (the card around the grid grows with it: style.css)
 
 
+SPACER_COLUMN, SPACER_WIDTH_PX = " ", 28
+TEXT_CHAR_PX, TEXT_COLUMN_MAX_PX = 8.5, 420
+
+
+def with_right_spacer(df: pd.DataFrame, column_order=None, column_config=None):
+    """(frame, column_order, column_config) with an empty narrow column at the right end. The scrollbar of a table covers the last 14 px or more of the grid (and the
+    grid is sized as if it were not there), so the last real column lost the edge of its values; the blank column is what sits under the bar. The caller's frame is not changed."""
+    out = df.copy()
+    cfg = dict(column_config or {})
+    for col in df.columns:                                              # a text column is as wide as its longest value (the grid cuts text at the cell edge)
+        if col in cfg or pd.api.types.is_numeric_dtype(df[col]) or pd.api.types.is_bool_dtype(df[col]):
+            continue
+        chars = max([len(str(col))] + [len(x) for x in df[col].astype(str)])
+        cfg[col] = {"width": min(max(int(chars * TEXT_CHAR_PX) + 28, 80), TEXT_COLUMN_MAX_PX)}
+    out[SPACER_COLUMN] = ""
+    order = None if column_order is None else [*column_order, SPACER_COLUMN]
+    cfg[SPACER_COLUMN] = {"label": SPACER_COLUMN, "width": SPACER_WIDTH_PX}
+    return out, order, cfg
+
+
 def table_height(n_rows: int) -> int:
     """Height in pixels of an st.dataframe with `n_rows` rows: header + rows + room for a horizontal scrollbar that stays on screen (Streamlit sizes the grid to the rows
     exactly, so a classic scrollbar would otherwise take a strip of the last row and add a vertical bar), at most TABLE_MAX_PX."""

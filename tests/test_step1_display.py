@@ -273,3 +273,38 @@ def test_ranking_table_scrolls_inside_its_card_with_a_sticky_header():
 def test_the_table_card_grows_with_its_grid_so_the_scrollbar_is_not_clipped():
     css = re.sub(r"/[*].*?[*]/", "", (APP / "static" / "style.css").read_text(encoding="utf-8"), flags=re.S)
     assert re.search(r'(?m)^\[data-testid="stDataFrame"\] [{][^}]*height: auto !important', css)
+
+
+# ------------------------------------------------------------------------------------------ the last column is never under the scrollbar
+def test_every_table_ends_with_a_blank_spacer_column_so_the_last_value_is_not_hidden_by_the_scrollbar(tmp_path):
+    pytest.importorskip("streamlit")
+    from streamlit.testing.v1 import AppTest
+
+    from tests.fixtures import sample_db as S
+    config.DB_PATH = Path(S.build_sample_db(tmp_path / "s.db"))
+    at = AppTest.from_file(str(APP / "dashboard.py"), default_timeout=90)
+    at.run()
+    at.sidebar.radio[0].set_value("Cảnh báo").run()
+    assert not at.exception and len(at.dataframe) >= 2
+    for el in at.dataframe:
+        cols = list(el.value.columns)
+        assert cols[-1] == v.SPACER_COLUMN and (el.value[v.SPACER_COLUMN] == "").all() and cols.count(v.SPACER_COLUMN) == 1
+
+
+def test_spacer_helper_adds_the_column_to_the_data_the_order_and_the_config():
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    out, order, cfg = v.with_right_spacer(df, column_order=["a", "b"], column_config={"a": "x"})
+    assert list(out.columns) == ["a", "b", v.SPACER_COLUMN] and order == ["a", "b", v.SPACER_COLUMN] and cfg["a"] == "x"
+    assert v.SPACER_COLUMN in cfg and v.SPACER_WIDTH_PX >= 20
+    assert list(df.columns) == ["a", "b"]                                                       # the caller's frame is not changed
+
+
+def test_text_columns_get_a_width_that_shows_their_longest_value():
+    df = pd.DataFrame({"Ghi chú": ["—", "mất dữ liệu 13:00–14:18"], "Số": [1, 2], "Có": [True, False], "Ngày": ["2026-11-18", "2026-11-19"]})
+    _, _, cfg = v.with_right_spacer(df, column_config={"Ngày": {"label": "Ngày"}})
+    w = cfg["Ghi chú"]["width"]
+    assert isinstance(w, int) and w >= len("mất dữ liệu 13:00–14:18") * 8                          # about 8 px a character at the page font size
+    assert "Số" not in cfg and "Có" not in cfg                                                  # numbers and ticks keep the stretching width
+    assert cfg["Ngày"] == {"label": "Ngày"}                                                     # what the caller configured is left alone
+    huge = pd.DataFrame({"t": ["x" * 2000]})
+    assert v.with_right_spacer(huge)[2]["t"]["width"] <= v.TEXT_COLUMN_MAX_PX
