@@ -489,6 +489,21 @@ def replay_next(index: int, step: int, n: int) -> int:
     return 0 if n <= 0 else min(index + step, n - 1)
 
 
+REPLAY_JUMP_MINUTES = 5      # the back / forward buttons of the replay
+
+
+def replay_seek(index: int, delta: int, n: int) -> int:
+    """Position after jumping `delta` minutes (negative = back), kept inside the session (0 for an empty timeline)."""
+    return 0 if n <= 0 else max(0, min(index + delta, n - 1))
+
+
+def replay_tick(index: int, step: int, n: int, paused: bool, started: bool) -> int:
+    """Position after one timer tick: it moves by `step` only while playing (not paused, not the first draw, not finished)."""
+    if paused or not started or replay_finished(index, n):
+        return index
+    return replay_next(index, step, n)
+
+
 def replay_finished(index: int, n: int) -> bool:
     return n > 0 and index >= n - 1
 

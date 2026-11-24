@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+import time
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -27,6 +28,7 @@ from liquidity_lens.app import view_logic as v
 PAGES = ("Xếp hạng thanh khoản", "Chi tiết mã", "Cảnh báo", "Kiểm chứng dữ liệu", "Phương pháp & giới hạn")
 ALL_SYMBOLS = "(tất cả)"
 TOP_N = 20
+REPLAY_TICK_SECONDS = 0.9      # the timer fires every second; a run sooner than this after the last tick came from a click, not from the timer
 REPLAY_STEPS = {"1 phút / giây": 1, "3 phút / giây": 3, "10 phút / giây": 10}
 
 
@@ -411,7 +413,27 @@ def page_ranking(path: str, day: date) -> None:
                                          int((alerts["severity"] == "ALERT").sum()) if not alerts.empty else 0,
                                          float(scoped["trade_value"].sum()) if not scoped.empty else None, len(scoped))
 
-        @st.fragment(run_every="1s" if on and not v.replay_finished(st.session_state.get("replay_idx", 0), n) else None)
+        minutes = [f"{m:%H:%M}" for m in timeline["minute"]]
+
+        def _sync_seek() -> None:                                    # the slider moved: go to that minute
+            label = st.session_state.get("replay_seek")
+            if label in minutes:
+                st.session_state["replay_idx"] = minutes.index(label)
+                st.session_state.pop("replay_prev", None)
+
+        def _jump(delta: int) -> None:
+            st.session_state["replay_idx"] = v.replay_seek(st.session_state.get("replay_idx", 0), delta, n)
+            st.session_state.pop("replay_prev", None)
+
+        def _play_pause() -> None:
+            if st.session_state.get("replay_paused") and v.replay_finished(st.session_state.get("replay_idx", 0), n):
+                st.session_state["replay_idx"] = 0                    # play at the end starts again from the first minute
+                st.session_state.pop("replay_prev", None)
+            st.session_state["replay_paused"] = not st.session_state.get("replay_paused", False)
+            if v.replay_finished(st.session_state.get("replay_idx", 0), n) and not st.session_state["replay_paused"]:
+                st.session_state["replay_idx"] = 0
+
+        @st.fragment(run_every="1s" if on else None)
         def kpi_panel() -> None:
             if not on:
                 kpi_slot.html(html_ui.kpi_row_html(kpis, animate=draw_once))
@@ -419,10 +441,22 @@ def page_ranking(path: str, day: date) -> None:
                 table_slot.empty()
                 return
             idx = st.session_state.get("replay_idx", 0)
-            if not v.replay_finished(idx, n) and st.session_state.get("replay_started"):
-                idx = v.replay_next(idx, step, n)
+            paused = bool(st.session_state.get("replay_paused", False))
+            now = time.monotonic()
+            if now - st.session_state.get("replay_last_tick", 0.0) >= REPLAY_TICK_SECONDS:      # a click on a control also runs this body: it must not count as a tick
+                idx = v.replay_tick(idx, step, n, paused, bool(st.session_state.get("replay_started")))
+                st.session_state["replay_last_tick"] = now
             st.session_state["replay_started"] = True
             st.session_state["replay_idx"] = idx
+            st.session_state["replay_seek"] = minutes[min(idx, n - 1)]          # the slider shows the position the timer moved to
+            b1, b2, b3, b4 = st.columns([1, 1, 1, 9], vertical_alignment="center")
+            b1.button("", key="replay_pause", on_click=_play_pause, icon=":material/play_arrow:" if paused else ":material/pause:",
+                      help="Tiếp tục phát lại" if paused else "Tạm dừng phát lại")
+            b2.button("", key="replay_back", on_click=_jump, args=(-v.REPLAY_JUMP_MINUTES,), icon=":material/fast_rewind:", help=f"Lùi {v.REPLAY_JUMP_MINUTES} phút")
+            b3.button("", key="replay_fwd", on_click=_jump, args=(v.REPLAY_JUMP_MINUTES,), icon=":material/fast_forward:", help=f"Tiến {v.REPLAY_JUMP_MINUTES} phút")
+            with b4:
+                st.select_slider("Phút đang xem", options=minutes, key="replay_seek", on_change=_sync_seek, label_visibility="collapsed")
+            # every run draws the slots again: Streamlit removes what a fragment run did not write in the containers outside the fragment (measured: skipping the draw while paused emptied them)
             cards = v.replay_cards(timeline, idx)
             tick = st.session_state.get("replay_tick", 0) + 1
             st.session_state["replay_tick"] = tick
@@ -431,12 +465,13 @@ def page_ranking(path: str, day: date) -> None:
             minute = timeline["minute"].iloc[min(idx, n - 1)]
             _replay_table(table_slot, bars, alerts, minute)
             feed_slot.html(html_ui.alert_card_html(episodes, minute))
-            st.progress(idx / max(n - 1, 1), text=f"Phát lại {cards[0].text if cards else ''} / {timeline['minute'].iloc[-1]:%H:%M}")
             if v.replay_finished(idx, n):
-                st.caption("Đã phát lại hết ngày. Tắt rồi bật lại để xem lại từ đầu.")
-                st.rerun()          # full rerun so the timer stops
+                st.caption("Đã phát lại hết ngày. Bấm nút phát để xem lại từ đầu, hoặc kéo thanh để chọn phút.")
+            elif paused:
+                st.caption(f"Đang tạm dừng ở {minutes[min(idx, n - 1)]}. Bấm nút phát để chạy tiếp.")
 
-        kpi_panel()
+        with ctl_slot:
+            kpi_panel()
         if not on:
             st.session_state["replay_started"] = False
 
