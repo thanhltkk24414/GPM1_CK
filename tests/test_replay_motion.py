@@ -132,3 +132,52 @@ def test_a_jump_or_a_seek_does_not_flash_the_whole_table(tmp_path):
     [b for b in at.button if b.key == "replay_fwd"][0].click().run()
     page = _html(at)
     assert "ll-replay-table" in page and "ll-chg" not in page and "ll-row-new" not in page                # a jump has no "previous minute" to compare with
+
+
+# ------------------------------------------------------------------------------------------ the bar means "share of the symbol's full-day volume"
+def test_the_bar_is_the_share_of_the_symbols_own_full_day_volume_and_the_text_says_so():
+    totals = pd.Series({"AAA": 6000, "BBB": 1500, "CCC": 2400})
+    out = html_ui.replay_table_html(NOW, None, totals)
+    rows = {m.group(1): m.group(0) for m in re.finditer(r'<tr class="[^"]*">\s*<td[^>]*><b>(\w+)</b>.*?</tr>', out, flags=re.S)}
+    to = {k: float(re.search(r"--to:\s*([\d.]+)", r).group(1)) for k, r in rows.items()}
+    assert to == {"AAA": pytest.approx(0.5), "BBB": pytest.approx(1.0), "CCC": pytest.approx(0.25)}          # 3000/6000, 1500/1500, 600/2400
+    assert "50%" in rows["AAA"] and "100%" in rows["BBB"] and "25%" in rows["CCC"]
+    assert "ll-vbar-full" in rows["BBB"] and "ll-vbar-full" not in rows["AAA"]                              # full only when the day total is reached
+
+
+def test_the_bar_grows_from_the_old_share_in_the_same_scale():
+    totals = pd.Series({"AAA": 6000, "BBB": 1500, "CCC": 2400})
+    out = html_ui.replay_table_html(NOW, html_ui.replay_snapshot(BEFORE), totals)
+    aaa = re.search(r"<b>AAA</b>.*?</tr>", out, flags=re.S).group(0)
+    frm, to = (float(x) for x in re.search(r"--from:\s*([\d.]+);\s*--to:\s*([\d.]+)", aaa).groups())
+    assert frm == pytest.approx(2500 / 6000, abs=1e-3) and to == pytest.approx(0.5, abs=1e-3)
+
+
+def test_without_day_totals_the_old_scale_is_kept():
+    out = html_ui.replay_table_html(NOW, None)
+    assert "%" not in re.sub(r"<style>.*?</style>", "", out, flags=re.S)
+
+
+def test_the_page_header_names_the_bar_scale(tmp_path):
+    at = _page(tmp_path)
+    assert "% khối lượng cả ngày" in _html(at) or "% KL cả ngày" in _html(at)
+
+
+# ------------------------------------------------------------------------------------------ the controls sit right above the replay table
+def _flat(node):
+    for child in getattr(node, "children", {}).values():
+        yield child
+        yield from _flat(child)
+
+
+def test_the_pause_and_seek_controls_are_directly_above_the_replay_table(tmp_path):
+    at = _page(tmp_path)
+    order = [(getattr(e, "key", None), getattr(e, "type", None), getattr(e, "value", None)) for e in _flat(at.main)]
+    names = [k for k, _, _ in order]
+    pause, seek = names.index("replay_pause"), names.index("replay_seek")
+    heading = next(i for i, (_, t, val) in enumerate(order) if t == "subheader" and "đang chạy lúc" in str(val))
+    toggle = names.index("replay_on")
+    assert toggle < pause < seek < heading
+    best = next(i for i, (_, t, val) in enumerate(order) if t == "html" and "ll-best-grid" in str(val))
+    assert best < pause                                                                                     # below the KPI/cards, not under the toggle
+    assert heading - seek < 8                                                                               # nothing big between the slider and the table heading

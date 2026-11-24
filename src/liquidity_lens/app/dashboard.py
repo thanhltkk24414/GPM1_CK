@@ -324,15 +324,15 @@ def _replay_controls(timeline: pd.DataFrame) -> tuple[bool, int]:
     return bool(st.session_state.get("replay_on")) and n > 0, step
 
 
-def _replay_table(slot, bars: pd.DataFrame, alerts: pd.DataFrame, minute: pd.Timestamp) -> None:
+def _replay_table(slot, bars: pd.DataFrame, alerts: pd.DataFrame, minute: pd.Timestamp, day_totals: pd.Series | None = None) -> None:
     """Fill `slot` with the symbols as they stand at the replayed minute (updated every second while the replay runs). An HTML table, so that what changed since
     the previous minute can move (html_ui.replay_table_html); a jump or a seek clears the memory of the previous minute, so it does not flash everything."""
     table = v.replay_table(bars, alerts, minute)
     with slot.container():
         st.subheader(f"Các mã đang chạy lúc {minute:%H:%M}")
-        st.html(html_ui.replay_table_html(table, st.session_state.get("replay_prev_rows")))
+        st.html(html_ui.replay_table_html(table, st.session_state.get("replay_prev_rows"), day_totals))
         st.caption("Mỗi dòng là một mã tại phút đang phát lại: thanh gần nhất đến phút đó (cột Thanh cuối), khối lượng cộng dồn từ đầu phiên và số cảnh báo "
-                   "thống kê đã xảy ra. Ô nhấp nháy là số vừa đổi so với phút trước; mã mới vào bảng hiện dần; thanh dài ra theo khối lượng cộng dồn. "
+                   "thống kê đã xảy ra. Ô nhấp nháy là số vừa đổi so với phút trước; mã mới vào bảng hiện dần; thanh là phần trăm khối lượng cả ngày của chính mã đó (đầy khi hết ngày). "
                    "Chỉ là phát lại dữ liệu đã lưu, không phải dữ liệu trực tiếp.")
     st.session_state["replay_prev_rows"] = html_ui.replay_snapshot(table)
 
@@ -381,6 +381,7 @@ def page_ranking(path: str, day: date) -> None:
         ctl_slot = st.container()
         best_slot = st.empty()
         kpi_slot = st.empty()
+        control_slot = st.container()                # pause / back / forward / slider: right above the replay table
         table_slot = st.empty()                      # the table of the symbols as they stand at the replayed minute
         board = v.board_arg(board_label)
         window = v.window_bounds(window_label)
@@ -407,6 +408,7 @@ def page_ranking(path: str, day: date) -> None:
                                          float(scoped["trade_value"].sum()) if not scoped.empty else None, len(scoped))
 
         minutes = [f"{m:%H:%M}" for m in timeline["minute"]]
+        day_totals = bars.groupby("symbol")["volume"].sum() if bars is not None and not bars.empty else None      # full-day volume per symbol (the bar of the replay table)
 
         def _sync_seek() -> None:                                    # the slider moved: go to that minute
             label = st.session_state.get("replay_seek")
@@ -459,14 +461,14 @@ def page_ranking(path: str, day: date) -> None:
             kpi_slot.markdown(v.kpi_cards_html(cards, st.session_state.get("replay_prev", {}), tick), unsafe_allow_html=True)
             st.session_state["replay_prev"] = {c.key: c.value for c in cards}
             minute = timeline["minute"].iloc[min(idx, n - 1)]
-            _replay_table(table_slot, bars, alerts, minute)
+            _replay_table(table_slot, bars, alerts, minute, day_totals)
             feed_slot.html(html_ui.alert_card_html(episodes, minute))
             if v.replay_finished(idx, n):
                 st.caption("Đã phát lại hết ngày. Bấm nút phát để xem lại từ đầu, hoặc kéo thanh để chọn phút.")
             elif paused:
                 st.caption(f"Đang tạm dừng ở {minutes[min(idx, n - 1)]}. Bấm nút phát để chạy tiếp.")
 
-        with ctl_slot:
+        with control_slot:
             kpi_panel()
         if not on:
             st.session_state["replay_started"] = False

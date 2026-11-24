@@ -332,32 +332,41 @@ def _num(x, digits: int) -> str:
     return MISSING if not _ok(x) else f"{float(x):.{digits}f}"
 
 
-def replay_table_html(table: pd.DataFrame, prev: dict | None) -> str:
+def replay_table_html(table: pd.DataFrame, prev: dict | None, day_totals: pd.Series | None = None) -> str:
     """The symbols at the replayed minute as an HTML table. With `prev` (replay_snapshot of the previous minute) the changes are marked for CSS motion: the
     cumulative-volume cell flashes (ll-chg-up) when the volume rose, the alert cell flashes and the row gets an accent (ll-chg-alert / ll-row-alert) when the alert
-    count rose, a symbol that was not there before fades in (ll-row-new), and the volume bar grows from its old length to the new one (--from, --to). No previous minute
+    count rose, a symbol that was not there before fades in (ll-row-new), and the volume bar grows from its old length to the new one (--from, --to).
+    `day_totals` (full-day volume per symbol, from the stored bars): the bar is then the share of the symbol's OWN day volume, with the percentage written next to
+    the number, and it is full (ll-vbar-full) only when the day total is reached; without it the bar is scaled to the biggest row of the table. No previous minute
     (first draw, a jump, a seek): nothing is marked. The numbers are the ones of view_logic.replay_table, only formatted."""
     if table is None or table.empty:
         return '<div class="ll-empty">Chưa có mã nào có thanh phút đến thời điểm này.</div>'
     old = None if prev is None else prev.get("rows", {})
     top = float(table["volume_cum"].max()) or 1.0
-    head = ("<thead><tr><th>Mã</th><th>Sàn</th><th class=\"r\">Spread (bps)</th><th class=\"r\">Mất cân bằng (OBI3)</th><th class=\"r\">KL phút</th>"
-            "<th>KL lũy kế</th><th class=\"r\">Cảnh báo lũy kế</th><th class=\"r\">Cảnh báo 5 phút gần nhất</th><th>Thanh cuối</th></tr></thead>")
+    totals = None if day_totals is None else {k: float(x) for k, x in day_totals.items()}
+    vol_note = "<small> (% khối lượng cả ngày)</small>" if totals is not None else ""
+    head = (f"<thead><tr><th>Mã</th><th>Sàn</th><th class=\"r\">Spread (bps)</th><th class=\"r\">Mất cân bằng (OBI3)</th><th class=\"r\">KL phút</th>"
+            f"<th>KL lũy kế{vol_note}</th><th class=\"r\">Cảnh báo lũy kế</th><th class=\"r\">Cảnh báo 5 phút gần nhất</th><th>Thanh cuối</th></tr></thead>")
     body = []
     for r in table.itertuples():
         before = None if old is None else old.get(r.symbol)
         new_row = old is not None and before is None
         vol_up = before is not None and int(r.volume_cum) > before[0]
         alert_up = before is not None and int(r.alerts_cum) > before[1]
-        to = int(r.volume_cum) / top
-        frm = to if old is None else (0.0 if new_row else min(before[0] / top, to))
+        scale = totals.get(r.symbol) if totals is not None else None
+        scale = scale if scale and scale > 0 else top                                        # no day total for this symbol: the old scale
+        has_total = totals is not None and bool(totals.get(r.symbol))
+        to = min(int(r.volume_cum) / scale, 1.0)
+        frm = to if old is None else (0.0 if new_row else min(before[0] / scale, to))
+        pct = f'<span class="ll-vpct">{vi(100 * to)}%</span>' if has_total else ""
+        full = " ll-vbar-full" if has_total and int(r.volume_cum) >= scale else ""
         row_cls = " ".join(c for c, on in (("ll-row-new", new_row), ("ll-row-alert", alert_up)) if on)
         vol_chg = " ll-chg ll-chg-up" if vol_up else ""
         al_chg = " ll-chg ll-chg-alert" if alert_up else ""
         body.append(
             f'<tr class="{row_cls}"><td><b>{_e(r.symbol)}</b></td><td>{_e(r.board)}</td><td class="r">{_num(r.spread_bps, 1)}</td><td class="r">{_num(r.obi3, 2)}</td>'
             f'<td class="r">{vi(r.volume_minute)}</td>'
-            f'<td class="ll-vol{vol_chg}"><span class="ll-vbar-wrap"><span class="ll-vbar" style="--from:{frm:.3f};--to:{to:.3f}"></span></span><span class="ll-vnum">{vi(r.volume_cum)}</span></td>'
+            f'<td class="ll-vol{vol_chg}"><span class="ll-vbar-wrap"><span class="ll-vbar{full}" style="--from:{frm:.3f};--to:{to:.3f}"></span></span><span class="ll-vnum">{vi(r.volume_cum)}</span>{pct}</td>'
             f'<td class="r{al_chg}">{vi(r.alerts_cum)}</td><td class="r">{vi(r.alerts_recent)}</td><td>{_e(r.last_bar)}</td></tr>')
     return f'<div class="ll-table-wrap ll-replay-wrap"><table class="ll-table ll-replay-table">{head}<tbody>{"".join(body)}</tbody></table></div>'
 
