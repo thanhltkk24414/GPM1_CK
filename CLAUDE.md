@@ -5,7 +5,7 @@
 
 ## Lệnh
 - Cài: `python -m venv .venv`, kích hoạt (Windows: `.venv\Scripts\activate`; macOS/Linux: `source .venv/bin/activate`), `pip install -e ".[dev]"`
-- Test: `pytest -q`
+- Test: `PYTHONPATH=src pytest -q` (PowerShell: `$env:PYTHONPATH = "src"; pytest -q`). Phải có `PYTHONPATH=src`: vài test chạy script con (`scripts/*.py`) và các script đó import `liquidity_lens` từ bản cài editable, có thể là checkout khác (ví dụ worktree) và thiếu code mới.
 
 ## Quy tắc bắt buộc
 - Giao tiếp tiếng Việt, giữ thuật ngữ tiếng Anh. Code, tên biến, commit bằng tiếng Anh.

@@ -44,7 +44,7 @@ Không cần khóa SSI, không cần `.env`, không cần mạng: gói nộp có
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev,app]"
-pytest -q
+PYTHONPATH=src pytest -q          # PowerShell: $env:PYTHONPATH = "src"; pytest -q
 ```
 
 Chạy dashboard với DB mẫu (dashboard nhận đường dẫn DB qua biến môi trường `LL_DB_PATH`, hoặc ô "Cơ sở dữ liệu SQLite" ở thanh bên; không có tham số `--db`):
@@ -129,8 +129,10 @@ streamlit run src/liquidity_lens/app/dashboard.py
 **7. Kiểm thử**:
 
 ```
-pytest -q
+PYTHONPATH=src pytest -q          # PowerShell: $env:PYTHONPATH = "src"; pytest -q
 ```
+
+Cần `PYTHONPATH=src`: vài test chạy script con (`scripts/*.py`), và script con import `liquidity_lens` từ bản cài editable, có thể trỏ tới checkout khác (worktree) và thiếu code mới.
 
 **8. Báo cáo gián đoạn dữ liệu của một ngày** (chỉ đọc DB): liệt kê sự kiện `DISCONNECT`, `CONNECT_FAILED`, `RECONNECT_WAIT`, `COLLECTOR_START`, khoảng mất kết nối trong giờ giao dịch (09:00-11:30 và 13:00-15:00), phút có số frame thấp bất thường so với trung vị cùng pha của phiên, và số thanh `metrics_1m` thiếu; không điền hay nội suy.
 
