@@ -107,3 +107,25 @@ The tables above come from the tokens. A second check reads the real page in a b
 | | #319 cursor-following aurora | canvas | no | rejected |
 
 Ported: the ring of #238 (as `.ll-chip-alert::before`, and the idea of the replay dot) and the gradient flow of #263 (as `.ll-topbar::before`). Only CSS ideas, rewritten for our classes and tokens; the credit is in comments in `style.css` and in `app/static/THIRD_PARTY_LICENSES.txt` (MIT text, source, commit). No source file of the library is copied into the repository.
+
+## Icon and motion round (ui-icons, 2026-11-24, Streamlit 1.67.0 in the project venv, Edge)
+
+**`[Kiểm tra]` `:material/ten:` icons** (probe pages, not the dashboard; Material Symbols Rounded is served by Streamlit itself: no request left `localhost`, the woff2 comes from the Streamlit bundle):
+
+| Widget | Result |
+|---|---|
+| `st.tabs([":material/leaderboard: Xếp hạng", ...])` | **Works** (icon in the tab label, `span[role=img]` with the Material font) |
+| `st.pills`, `st.segmented_control` (labels, also through `format_func`) | **Works** |
+| `st.button(":material/refresh: ...")` and `st.button(..., icon=":material/refresh:")` | **Works** |
+| `st.radio` labels (the sidebar menu) | **Works**; the option VALUE stays the plain text, only the label shown changes (`format_func`) |
+| `st.Page(..., icon=":material/leaderboard:")` in `st.navigation` | **Works** (the dashboard itself still uses a sidebar `st.radio`, not `st.navigation`) |
+
+`AppTest` lists the plain values of pills and segmented controls (not the labels from `format_func`); the radio shows the formatted labels. `st.html` drops inline `<svg>`, so the KPI chips and the WATCH/ALERT badges use small stroke icons drawn in `html_ui.ICONS` and embedded as `<img src="data:image/svg+xml;base64,...">` (no font, no network).
+
+**`[Kiểm tra]` tab motion.** In 1.67 `st.tabs` is react-aria: the DOM is `[data-testid="stTab"]` and `[data-testid="stTabPanel"]`; **only the selected panel is mounted** (`[data-baseweb="tab-panel"]` no longer exists). The rule `[data-testid="stTabPanel"] { animation: ll-tab-in 180ms }` (opacity 0 and 6 px down to rest), inside `@media (prefers-reduced-motion: no-preference)`, was counted with an `animationstart` listener:
+- one click on a tab: exactly **1** start; back to the first tab: 1 more (2 in total);
+- changing a selectbox or a pill inside the tab: **0** (the panel is not mounted again);
+- `reduced_motion="reduce"`: **0**.
+**The dashboard has no `st.tabs` at present**, so the rule has no effect there; it was verified on a probe page that loads the real `style.css`. Moving between sidebar pages and changing a filter animate nothing new.
+
+Pill, segment and menu item change fill in 150 ms (`background-color`, `color`, `border-color`: the one exception to "only transform and opacity", asked for). Menu, pill and button icons move up 2 px on hover (transform). Not checked in Chrome, Firefox or Safari.

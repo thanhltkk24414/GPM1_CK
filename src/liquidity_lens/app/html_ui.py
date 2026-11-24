@@ -108,6 +108,38 @@ def sparkline_img(values, color: str, cls: str = "", bars: bool = False, w: int 
     return f'<img class="{_e(c)}" src="{uri}" alt="" aria-hidden="true">' if uri else f'<span class="{_e(c)} ll-spark-empty"></span>'
 
 
+# ------------------------------------------------------------------------------------------------ icons as data-URI SVG images (no font, no network)
+# Simple outline icons drawn for this project on a 24 x 24 grid (stroke only), embedded as <img src="data:image/svg+xml;base64,...">, because st.html drops inline <svg>.
+# The colour comes from the tokens at the call site. The menu, pills and buttons use Streamlit's own :material/name: icons instead (view_logic.nav_label ...).
+ICONS = {
+    "coins": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M9.4 9.6h4.1a1.8 1.8 0 0 1 0 3.6h-3a1.8 1.8 0 0 0 0 3.6h4.3"/>',
+    "bell": '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2H4.4z"/><path d="M10 21a2 2 0 0 0 4 0"/>',
+    "bars": '<path d="M5 20v-8M12 20V4M19 20v-5"/>',
+    "spread": '<path d="M3.5 12h17M7 8l-3.5 4L7 16M17 8l3.5 4-3.5 4"/>',
+    "alert": '<path d="M12 4.2 21 19.8H3z"/><path d="M12 10v4.6M12 17.2v.3"/>',
+    "watch": '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+}
+
+
+def icon_uri(name: str, color: str) -> str:
+    """The icon `name` of ICONS as an SVG data URI, drawn in `color` (a token colour)."""
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="{color}" stroke-width="2" '
+           f'stroke-linecap="round" stroke-linejoin="round">{ICONS[name]}</svg>')
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+
+
+def icon_img(name: str, color: str, cls: str = "") -> str:
+    c = f' class="{_e(cls)}"' if cls else ""
+    return f'<img{c} src="{icon_uri(name, color)}" alt="" aria-hidden="true">'
+
+
+def severity_chip(sev: str, text: str) -> str:
+    """The WATCH / ALERT badge with its small icon (an eye, a triangle)."""
+    sev = "alert" if sev == "alert" else "watch"
+    color, name = (tokens.ALERT_FG, "alert") if sev == "alert" else (tokens.WATCH_FG, "watch")
+    return f'<span class="ll-chip ll-chip-{sev}">{icon_img(name, color, "ll-chip-ic")}{_e(text)}</span>'
+
+
 # ------------------------------------------------------------------------------------------------ brand, top bar, page title
 def logo_html() -> str:
     return ('<div class="ll-logo"><img class="ll-logo-mark" src="/app/static/logo.png" alt=""><div><div class="ll-logo-title">Liquidity Lens</div>'
@@ -148,6 +180,7 @@ class KpiSpec:
     bars: bool = False
     hero: bool = False
     progress: float | None = None
+    icon: str = ""                      # a key of ICONS: the round chip in the corner of the card
 
 
 def kpi_row_html(cards: list[KpiSpec], animate: bool = True) -> str:
@@ -156,8 +189,9 @@ def kpi_row_html(cards: list[KpiSpec], animate: bool = True) -> str:
     for c in cards:
         chips = "".join(f'<span class="ll-chip">{_e(x)}</span>' for x in c.chips)
         progress = (f'<div class="ll-progress"><span style="width:{max(0.0, min(c.progress, 1.0)) * 100:.0f}%"></span></div>' if c.progress is not None else "")
+        icon_chip = f'<span class="ll-k-icon">{icon_img(c.icon, tokens.TEAL_TEXT)}</span>' if c.icon in ICONS else ""
         out.append(
-            f'<div class="ll-kpi{" ll-kpi-hero" if c.hero else ""}"><div class="ll-k-label">{_e(c.label)}</div>'
+            f'<div class="ll-kpi{" ll-kpi-hero" if c.hero else ""}">{icon_chip}<div class="ll-k-label">{_e(c.label)}</div>'
             f'<div class="ll-k-value"><span>{_e(c.value)}</span><small>{_e(c.unit)}</small></div>'
             f'<div class="ll-chips">{chips}</div>{progress}<div class="ll-k-spark">{sparkline_img(c.series, c.color, bars=c.bars, w=140, h=44, draw=animate and not c.bars)}</div></div>')
     out.append("</div>")
@@ -175,13 +209,13 @@ def ranking_kpi_specs(ranking: pd.DataFrame, timeline: pd.DataFrame, n_alerts: i
     spread = ranking["spread_bps_median"].median() if not ranking.empty else None
     cum_volume = timeline["volume"].cumsum().tolist() if not timeline.empty else []
     return [
-        KpiSpec("GTGD khớp trong ngày (gồm ATO/ATC)", ty(trade_value), "tỷ", [f"{vi(n_traded)} mã có giao dịch"], ACCENT, cum_volume),
+        KpiSpec("GTGD khớp trong ngày (gồm ATO/ATC)", ty(trade_value), "tỷ", [f"{vi(n_traded)} mã có giao dịch"], ACCENT, cum_volume, icon="coins"),
         KpiSpec("Mã có cảnh báo thống kê", vi(n_alert_symbols), "mã", ["ngưỡng tạm thời", f"{vi(n_alert_level)} cảnh báo mức ALERT"], ALERT,
-                timeline["n_alerts"].tolist() if not timeline.empty else [], bars=True),
+                timeline["n_alerts"].tolist() if not timeline.empty else [], bars=True, icon="bell"),
         KpiSpec("Khối lượng khớp liên tục", vi(total_volume / 1e6, 1), "triệu cp", vol_chips, INK,
-                timeline["volume"].tolist() if not timeline.empty else [], hero=True, progress=hose_share),
+                timeline["volume"].tolist() if not timeline.empty else [], hero=True, progress=hose_share, icon="bars"),
         KpiSpec("Spread trung vị", vi(spread, 1), "bps", spread_chips, WATCH,
-                [float(x) for x in timeline["spread_median"].dropna()] if not timeline.empty else []),
+                [float(x) for x in timeline["spread_median"].dropna()] if not timeline.empty else [], icon="spread"),
     ]
 
 
@@ -239,7 +273,7 @@ def alert_card_html(episodes: pd.DataFrame, upto=None, limit: int = 8) -> str:
         sev = "alert" if r.peak_severity == "ALERT" else "watch"
         items.append(
             f'<div class="ll-alert-item"><div class="ll-alert-top"><b>{_e(r.symbol)}</b><span class="ll-alert-board">{_e(r.board)}</span>'
-            f'<span class="ll-chip ll-chip-{sev}">{_e(r.peak_severity)}</span></div>'
+            f'{severity_chip(sev, r.peak_severity)}</div>'
             f'<p>{_e(pos if r.peak_z >= 0 else neg)}: z = {z}, {when} ({_e(r.n_alerts)} cảnh báo)</p></div>')
     return f'<div class="ll-rail-card ll-alerts">{head}{"".join(items)}</div>'
 

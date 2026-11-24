@@ -292,6 +292,31 @@ PRESET_LABELS = {
     "volup": "Có volume tăng bất thường",
     "bars": "Nhiều thanh phút (>= 100)",
 }
+
+# Streamlit's own icons (:material/name:, Material Symbols served by Streamlit itself, no network) in front of the labels of the menu, the pills and the buttons.
+# Only the label shown changes (through format_func); the value the page reads stays the plain text.
+NAV_ICONS = {
+    "Xếp hạng thanh khoản": "leaderboard", "Chi tiết mã": "query_stats", "Cảnh báo": "notifications",
+    "Kiểm chứng dữ liệu": "fact_check", "Phương pháp & giới hạn": "menu_book",
+}
+BOARD_ICONS = {"Tất cả": "apps", "HOSE": "apartment", "HNX": "domain", "UPCOM": "storefront"}
+PRESET_ICONS = {"all": "select_all", "tight": "compress", "deep": "layers", "volup": "trending_up", "bars": "bar_chart"}
+
+
+def _with_icon(icon: str | None, text: str) -> str:
+    return f":material/{icon}: {text}" if icon else text
+
+
+def nav_label(page: str) -> str:
+    return _with_icon(NAV_ICONS.get(page), page)
+
+
+def board_pill_label(board: str) -> str:
+    return _with_icon(BOARD_ICONS.get(board), board)
+
+
+def preset_pill_label(key: str) -> str:
+    return _with_icon(PRESET_ICONS.get(key), PRESET_LABELS.get(key, key))
 TIGHT_SPREAD_BPS = 15.0
 DEEP_QUANTILE = 0.75
 MIN_BARS = 100

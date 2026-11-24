@@ -137,6 +137,18 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 [data-testid="stDataFrame"] .dvn-scroller::-webkit-scrollbar-thumb, .ll-table-wrap::-webkit-scrollbar-thumb { background: var(--teal); border-radius: 999px; border: 3px solid var(--line); }
 [data-testid="stDataFrame"] .dvn-scroller::-webkit-scrollbar-corner { background: var(--line); }
 
+/* ---- icons: the round chip in the corner of each KPI card, the small icon of the WATCH / ALERT badge (data-URI SVG images drawn in html_ui.ICONS), and the Streamlit
+   :material/...: icons of the menu, the pills and the buttons (spans with role="img", inline-block, so they can move) ---- */
+.ll-k-icon { align-self: flex-start; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; margin: 0 0 10px;
+  background: color-mix(in srgb, var(--aqua) 32%, var(--card)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--aqua) 55%, transparent); }
+.ll-k-icon img { display: block; width: 18px; height: 18px; }
+.ll-chip.ll-chip-alert, .ll-chip.ll-chip-watch { display: inline-flex; align-items: center; gap: 5px; }
+.ll-chip-ic { width: 13px; height: 13px; display: block; flex: none; }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] span[role="img"] { font-size: 1.3em; vertical-align: middle; }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] p { display: flex; align-items: center; gap: 8px; }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] span[role="img"], button span[role="img"] { color: var(--teal-text); }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] span[role="img"] { color: var(--ink); }
+
 /* ---- KPI row ---- */
 .ll-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 4px 0 18px; }
 .ll-kpi { position: relative; border-radius: 16px; padding: 18px 18px 12px; display: flex; flex-direction: column; min-height: 226px; }
@@ -246,6 +258,21 @@ button[data-variant][data-selected="true"] p { color: var(--ink); font-weight: 7
 
   /* replay chip: the dot pulses (only the replay chip has the dot; the same ring idea as lucian-uxui #238) */
   .ll-pulse::after { animation: ll-ring 1.6s ease-out infinite; }
+
+  /* tabs (st.tabs): the content of the tab just opened fades in and rises 6 px, once. Streamlit mounts only the selected panel, so a click on a tab mounts a new
+     panel (the animation runs), while a rerun caused by a filter keeps the same panel (it does not). Nothing else on the page is animated: not the sidebar
+     pages, not the filters. */
+  [data-testid="stTabPanel"] { animation: ll-tab-in 180ms ease-out; }
+  @keyframes ll-tab-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* pills, segments and buttons: the fill changes colour in 150 ms when selected or hovered (the one transition that is not transform/opacity: background-color) */
+  button[data-variant] { transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out; }
+  [data-testid="stSidebar"] label[data-testid="stRadioOption"] { transition: background-color 150ms ease-out; }
+
+  /* icons nudge up 2 px on hover (transform only) */
+  [data-testid="stSidebar"] label[data-testid="stRadioOption"] span[role="img"], button span[role="img"], .ll-k-icon img { transition: transform 150ms ease-out; }
+  [data-testid="stSidebar"] label[data-testid="stRadioOption"]:hover span[role="img"], button:hover span[role="img"] { transform: translateY(-2px); }
+  .ll-kpi:hover .ll-k-icon img { transform: translateY(-2px); }
 
   @keyframes ll-halo { from { opacity: 0.55; transform: scale(1); } to { opacity: 0; transform: scale(1.22); } }
   @keyframes ll-flow { to { background-position: -200% 0; } }

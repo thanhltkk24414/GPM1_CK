@@ -359,7 +359,7 @@ def page_ranking(path: str, day: date) -> None:
     main_col, rail = st.columns([2.7, 1], gap="medium")
     with rail:
         feed_slot = st.empty()
-        st.button("Xem tất cả cảnh báo →", on_click=_goto_alerts, key="goto_alerts")
+        st.button("Xem tất cả cảnh báo →", on_click=_goto_alerts, key="goto_alerts", icon=":material/notifications:")
         st.html(html_ui.board_value_card_html(trades))
         st.html(html_ui.note_card_html("Công cụ phân tích học thuật, không phải khuyến nghị đầu tư. OBI và z-score là chỉ báo mô tả, không dự báo giá; "
                                        "cảnh báo chỉ là bất thường thống kê so với chính mã đó."))
@@ -370,8 +370,8 @@ def page_ranking(path: str, day: date) -> None:
         table_slot = st.empty()                      # the table of the symbols as they stand at the replayed minute
         with st.container(key="filters"):
             st.markdown("**Bộ lọc thanh khoản đa tầng**")
-            board_label = st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter")
-            preset = st.pills("Bộ lọc nhanh", list(v.PRESET_LABELS), format_func=v.PRESET_LABELS.get, default="all", key="preset_filter") or "all"
+            board_label = st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter", format_func=v.board_pill_label)
+            preset = st.pills("Bộ lọc nhanh", list(v.PRESET_LABELS), format_func=v.preset_pill_label, default="all", key="preset_filter") or "all"
             f1, f2, f3 = st.columns(3)
             obi_label = f1.selectbox("Hướng OBI3", v.OBI_FILTERS, key="obi_filter")
             slip_label = f2.selectbox(f"Slippage mua {v.money_label(config.SLIPPAGE_NOTIONALS_VND[0])}", v.SLIPPAGE_FILTERS, key="slip_filter", help=v.SLIPPAGE_LABEL)
@@ -574,8 +574,8 @@ def main() -> None:
     with st.sidebar.expander("Nguồn dữ liệu"):
         path = st.text_input("Cơ sở dữ liệu SQLite (chỉ đọc)", value=str(config.DB_PATH))
     with nav_slot:
-        page = st.radio("Trang", PAGES, key="page", label_visibility="collapsed")
-        if st.button("Làm mới dữ liệu"):
+        page = st.radio("Trang", PAGES, key="page", label_visibility="collapsed", format_func=v.nav_label)
+        if st.button("Làm mới dữ liệu", icon=":material/refresh:"):
             da.clear()
             st.rerun()
 
@@ -609,7 +609,7 @@ def main() -> None:
         status_caption = _topbar(status_row, sample, day, replay=page == PAGES[0] and bool(st.session_state.get("replay_on")))
         board = None
         if page in (PAGES[1], PAGES[2]):                       # the ranking page has its own board filter inside the filter card; the last two pages need none
-            board = v.board_arg(st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter"))
+            board = v.board_arg(st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter", format_func=v.board_pill_label))
         notice = v.gap_notice(_call(path, "data_gaps", (day,)), day)
         if notice:
             st.warning(notice)
