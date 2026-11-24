@@ -313,6 +313,7 @@ def _replay_controls(timeline: pd.DataFrame) -> tuple[bool, int]:
         if st.session_state.get("replay_on") and v.replay_finished(st.session_state.get("replay_idx", 0), n):
             st.session_state["replay_idx"] = 0
         st.session_state.pop("replay_prev", None)
+        st.session_state.pop("replay_prev_rows", None)
 
     c1, c2 = st.columns([2, 3])
     with c1:
@@ -324,24 +325,16 @@ def _replay_controls(timeline: pd.DataFrame) -> tuple[bool, int]:
 
 
 def _replay_table(slot, bars: pd.DataFrame, alerts: pd.DataFrame, minute: pd.Timestamp) -> None:
-    """Fill `slot` with the symbols as they stand at the replayed minute (updated every second while the replay runs)."""
-    table = v.dash_columns(v.replay_table(bars, alerts, minute), {"spread_bps": 1, "obi3": 2}) if not bars.empty else v.replay_table(bars, alerts, minute)
+    """Fill `slot` with the symbols as they stand at the replayed minute (updated every second while the replay runs). An HTML table, so that what changed since
+    the previous minute can move (html_ui.replay_table_html); a jump or a seek clears the memory of the previous minute, so it does not flash everything."""
+    table = v.replay_table(bars, alerts, minute)
     with slot.container():
         st.subheader(f"Các mã đang chạy lúc {minute:%H:%M}")
-        if table.empty:
-            st.info("Chưa có mã nào có thanh phút đến thời điểm này.")
-            return
-        show = table.rename(columns={
-            "symbol": "Mã", "board": "Sàn", "spread_bps": "Spread (bps)", "obi3": "Mất cân bằng (OBI3)", "volume_minute": "KL phút",
-            "volume_cum": "KL lũy kế", "alerts_cum": "Cảnh báo lũy kế", "alerts_recent": "Cảnh báo 5 phút gần nhất", "last_bar": "Thanh cuối"})
-        _table(show, hide_index=True, width="stretch", height=420, column_config={
-            "Spread (bps)": st.column_config.TextColumn(help="Chênh lệch giá mua-bán tốt nhất, tính theo điểm cơ bản của giá giữa; — là chưa có số."),
-            "Mất cân bằng (OBI3)": st.column_config.TextColumn(help="Mất cân bằng 3 mức, trong [-1, 1]: chỉ báo mô tả, không dự báo giá."),
-            "KL phút": st.column_config.NumberColumn(format="%d"),
-            "KL lũy kế": st.column_config.ProgressColumn(format="%d", min_value=0, max_value=int(max(show["KL lũy kế"].max(), 1))),
-        })
+        st.html(html_ui.replay_table_html(table, st.session_state.get("replay_prev_rows")))
         st.caption("Mỗi dòng là một mã tại phút đang phát lại: thanh gần nhất đến phút đó (cột Thanh cuối), khối lượng cộng dồn từ đầu phiên và số cảnh báo "
-                   "thống kê đã xảy ra. Chỉ là phát lại dữ liệu đã lưu, không phải dữ liệu trực tiếp.")
+                   "thống kê đã xảy ra. Ô nhấp nháy là số vừa đổi so với phút trước; mã mới vào bảng hiện dần; thanh dài ra theo khối lượng cộng dồn. "
+                   "Chỉ là phát lại dữ liệu đã lưu, không phải dữ liệu trực tiếp.")
+    st.session_state["replay_prev_rows"] = html_ui.replay_snapshot(table)
 
 
 def _goto_alerts() -> None:
@@ -420,15 +413,18 @@ def page_ranking(path: str, day: date) -> None:
             if label in minutes:
                 st.session_state["replay_idx"] = minutes.index(label)
                 st.session_state.pop("replay_prev", None)
+                st.session_state.pop("replay_prev_rows", None)
 
         def _jump(delta: int) -> None:
             st.session_state["replay_idx"] = v.replay_seek(st.session_state.get("replay_idx", 0), delta, n)
             st.session_state.pop("replay_prev", None)
+            st.session_state.pop("replay_prev_rows", None)
 
         def _play_pause() -> None:
             if st.session_state.get("replay_paused") and v.replay_finished(st.session_state.get("replay_idx", 0), n):
                 st.session_state["replay_idx"] = 0                    # play at the end starts again from the first minute
                 st.session_state.pop("replay_prev", None)
+                st.session_state.pop("replay_prev_rows", None)
             st.session_state["replay_paused"] = not st.session_state.get("replay_paused", False)
             if v.replay_finished(st.session_state.get("replay_idx", 0), n) and not st.session_state["replay_paused"]:
                 st.session_state["replay_idx"] = 0

@@ -194,6 +194,18 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 .ll-lg { display: inline-flex; align-items: center; gap: 6px; }
 .ll-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
+/* ---- replay table: HTML so that it can move. Static look here; the motion is in the motion block (cell flash, row fade-in, volume bar growth) ---- */
+.ll-replay-wrap { max-height: 460px; }
+.ll-replay-table td.ll-vol { white-space: nowrap; min-width: 200px; }
+.ll-vbar-wrap { display: inline-block; width: 110px; height: 8px; margin-right: 10px; vertical-align: middle; border-radius: 999px; background: var(--tint); overflow: hidden; }
+.ll-vbar { display: block; width: 100%; height: 100%; border-radius: 999px; background: var(--teal); transform-origin: left; transform: scaleX(var(--to, 1)); }
+.ll-vnum { font-variant-numeric: tabular-nums; }
+.ll-chg { position: relative; }
+.ll-chg::before { content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.ll-chg-up::before { background: color-mix(in srgb, var(--aqua) 45%, transparent); }
+.ll-chg-alert::before { background: color-mix(in srgb, var(--alert-fg) 28%, transparent); }
+.ll-row-alert td:first-child { box-shadow: inset 3px 0 0 var(--alert-fg); }
+
 /* ---- KPI row ---- */
 .ll-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 4px 0 18px; }
 .ll-kpi { position: relative; border-radius: 16px; padding: 18px 18px 12px; display: flex; flex-direction: column; min-height: 226px; }
@@ -333,6 +345,14 @@ button[data-variant][data-selected="true"] span[role="img"] { color: var(--card)
   @keyframes ll-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   @keyframes ll-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
   @keyframes ll-pop { from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.9); } to { opacity: 1; transform: translateX(-50%); } }
+
+  /* replay table: a cell whose number moved flashes about a second, a symbol that enters fades in and rises, the volume bar grows to its new length (opacity and transform only) */
+  .ll-chg::before { animation: ll-cell-flash 900ms ease-out both; }
+  .ll-row-new td { animation: ll-row-in 420ms ease-out both; }
+  .ll-vbar { animation: ll-vbar-grow 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  @keyframes ll-cell-flash { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes ll-row-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes ll-vbar-grow { from { transform: scaleX(var(--from, 1)); } to { transform: scaleX(var(--to, 1)); } }
 
   @keyframes ll-halo { from { opacity: 0.55; transform: scale(1); } to { opacity: 0; transform: scale(1.22); } }
   @keyframes ll-flow { to { background-position: -200% 0; } }
