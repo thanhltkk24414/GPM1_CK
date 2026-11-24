@@ -102,7 +102,7 @@ def test_alert_page_tables_use_plain_terms(alerts_page):
     at.radio[0].set_value("Từng cảnh báo").run()
     assert not at.exception
     each = _grids(at)[-1]
-    assert list(each.columns) == ["Phút", "Mã", "Sàn", "Chỉ số", "Giá trị", "Độ lệch z", "Mức"]
+    assert list(each.columns) == ["Phút", "Mã", "Sàn", "Chỉ số", "Giá trị", "Độ lệch z", "Mức", v.SPACER_COLUMN]          # the last one is the blank spacer column
     assert set(each["Chỉ số"]) <= set(v.METRIC_LABELS.values()) and set(each["Mức"]) <= set(v.SEVERITY_LABELS.values())
     text = "\n".join([e.value for e in at.caption] + [e.value for e in at.markdown])
     assert "Shift" in text and "độ lệch chuẩn" in text                                    # how to read z, and how to scroll sideways
