@@ -114,10 +114,10 @@ def test_header_band_is_an_aqua_to_pale_aqua_gradient_with_ink_text():
 
 
 # ------------------------------------------------------------------------------------------ KPI cards
-def test_hero_card_is_a_gradient_from_aqua_to_the_blue_green_with_ink_text():
+def test_hero_card_is_a_pale_aqua_tint_like_the_other_cards_with_ink_text():
     hero = _rule(".ll-kpi-hero")
-    assert re.search(r"linear-gradient\([^)]*var\(--aqua\)[^)]*var\(--aqua-end\)", hero) and "color: var(--ink)" in hero
-    assert "aqua-soft" not in hero
+    assert re.search(r"linear-gradient\([^)]*var\(--side-bg\)[^)]*var\(--card\)", hero) and "color: var(--ink)" in hero           # a soft tint, not a strong fill
+    assert "aqua-end) 100%" not in hero and "aqua-soft" not in hero and not re.search(r"background:\s*linear-gradient\(135deg, var\(--aqua\)", hero)
 
 
 def test_cards_have_16px_corners_a_thin_gradient_border_and_a_bluish_soft_shadow():

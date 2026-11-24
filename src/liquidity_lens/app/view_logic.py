@@ -506,6 +506,14 @@ def md_escape(text) -> str:
 
 DEPTH_BILLION_FORMAT = "%.2f"
 
+TABLE_ROW_PX, SCROLLBAR_PX, TABLE_MAX_PX = 37, 16, 425      # row of st.dataframe (measured); 14 px of scrollbar + 2 px of border; the height Streamlit stops at (the card around the grid grows with it: style.css)
+
+
+def table_height(n_rows: int) -> int:
+    """Height in pixels of an st.dataframe with `n_rows` rows: header + rows + room for a horizontal scrollbar that stays on screen (Streamlit sizes the grid to the rows
+    exactly, so a classic scrollbar would otherwise take a strip of the last row and add a vertical bar), at most TABLE_MAX_PX."""
+    return min(TABLE_ROW_PX * (int(n_rows) + 1) + SCROLLBAR_PX, TABLE_MAX_PX)
+
 
 def with_depth_billion(table: pd.DataFrame) -> pd.DataFrame:
     """Copy of the ranking table with `depth_vnd3_ty`: the median 3-level depth (bid + ask) in billions of VND (column depth_vnd3_median is in VND). Shown with two decimals."""

@@ -123,10 +123,19 @@ h2, h3 { color: var(--ink); font-weight: 700; letter-spacing: -0.2px; }
 [data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [data-testid="stExpander"] {
   border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-blue); padding: 8px; overflow: hidden;
 }
+/* a table card is as high as its grid (Streamlit gives the card the same fixed height as the grid, so the padding of the card pushed the horizontal scrollbar out of view) */
+[data-testid="stDataFrame"] { height: auto !important; }
 [data-testid="stMetric"] { border-radius: 20px; padding: 14px 18px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
 [data-testid="stAlert"] { border-radius: 18px; }
 div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
-[data-testid="stDataFrame"] .dvn-scroller { scrollbar-color: var(--teal) var(--line); scrollbar-width: auto; }
+/* tables: a classic scrollbar, always on screen (vertical and horizontal), so wide tables can be read to their last column. The ::-webkit-scrollbar pieces are used
+   on purpose. Streamlit's own stylesheet sets `* { scrollbar-width: thin; scrollbar-color: transparent transparent }` (a bar that shows only on hover); Chromium then ignores
+   the ::-webkit-scrollbar pieces, so both are reset to auto here. The page gives each table the room for the bar (view_logic.table_height). */
+[data-testid="stDataFrame"] .dvn-scroller, .ll-table-wrap { scrollbar-width: auto; scrollbar-color: auto; }
+[data-testid="stDataFrame"] .dvn-scroller::-webkit-scrollbar, .ll-table-wrap::-webkit-scrollbar { width: 14px; height: 14px; }
+[data-testid="stDataFrame"] .dvn-scroller::-webkit-scrollbar-track, .ll-table-wrap::-webkit-scrollbar-track { background: var(--line); border-radius: 999px; }
+[data-testid="stDataFrame"] .dvn-scroller::-webkit-scrollbar-thumb, .ll-table-wrap::-webkit-scrollbar-thumb { background: var(--teal); border-radius: 999px; border: 3px solid var(--line); }
+[data-testid="stDataFrame"] .dvn-scroller::-webkit-scrollbar-corner { background: var(--line); }
 
 /* ---- KPI row ---- */
 .ll-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 4px 0 18px; }
@@ -150,8 +159,8 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 .ll-progress span { display: block; height: 100%; border-radius: 999px; background: var(--ink); }
 .ll-k-spark { margin-top: auto; padding-top: 10px; }
 .ll-spark { display: block; width: 100%; height: 44px; }
-.ll-kpi-hero { background: linear-gradient(135deg, var(--aqua) 0%, var(--aqua-end) 100%); color: var(--ink); border-color: transparent; box-shadow: var(--shadow-blue); }
-.ll-kpi-hero .ll-k-label, .ll-kpi-hero .ll-k-value small, .ll-kpi-hero .ll-k-value span { color: var(--ink); }
+/* the highlighted card: the same white card with a pale aqua tint, so it sits with the other three (the strong aqua fill looked out of place) */
+.ll-kpi-hero { background: linear-gradient(135deg, var(--side-bg), var(--card)) padding-box, linear-gradient(135deg, var(--aqua), var(--aqua-end) 45%, var(--line) 100%) border-box; color: var(--ink); }
 .ll-kpi-hero .ll-chip { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
 
 /* the replay cards (queries.market_timeline) keep the older markup: label, value, sub */
@@ -172,9 +181,10 @@ button[data-variant][data-selected="true"] p { color: var(--ink); font-weight: 7
 .st-key-filters [data-testid="stButtonGroup"] button { border-radius: 999px; }
 
 /* ---- ranking table ---- */
-.ll-table-wrap { border-radius: 16px; padding: 6px 8px 8px; overflow-x: auto; margin-bottom: 18px; }
+/* the ranking table scrolls inside its card (at most 70% of the window high), so its horizontal scrollbar is always in view, not at the bottom of a 50-row page; the header row stays on top */
+.ll-table-wrap { border-radius: 16px; padding: 6px 8px 8px; overflow: auto; max-height: 70vh; margin-bottom: 18px; }
 .ll-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; color: var(--ink); }
-.ll-table th { text-align: left; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--muted); padding: 14px 8px 10px; line-height: 1.25; border-bottom: 1px solid var(--line); }
+.ll-table th { text-align: left; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--muted); padding: 14px 8px 10px; line-height: 1.25; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; background: var(--card); }
 .ll-table td { padding: 11px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
 .ll-table tr:last-child td { border-bottom: 0; }
 .ll-table tbody tr:hover { background: var(--hover-row); }

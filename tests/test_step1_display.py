@@ -241,3 +241,35 @@ def test_design_md_has_the_new_plan_and_the_current_numbers():
 def test_config_comment_has_the_new_plan():
     src = (ROOT / "src" / "liquidity_lens" / "config.py").read_text(encoding="utf-8")
     assert "18, 19, 23, 25/11" in src and "days after 24/11" not in src
+
+
+# ------------------------------------------------------------------------------------------ tables keep a visible horizontal scrollbar
+def test_table_height_leaves_room_for_the_horizontal_scrollbar():
+    assert v.TABLE_ROW_PX == 37 and v.table_height(4) == 37 * 5 + v.SCROLLBAR_PX                  # header + rows + the bar, so a small table gets no vertical bar
+    assert v.table_height(0) == 37 + v.SCROLLBAR_PX and v.table_height(10_000) == v.TABLE_MAX_PX
+
+
+def test_every_dataframe_of_the_dashboard_goes_through_the_height_helper():
+    src = (APP / "dashboard.py").read_text(encoding="utf-8")
+    assert src.count("st.dataframe(") == 1 and "def _table(" in src                                # one place calls st.dataframe, with the height
+    assert "v.table_height" in src
+
+
+def test_tables_have_a_classic_always_visible_scrollbar_in_the_stylesheet():
+    css = (APP / "static" / "style.css").read_text(encoding="utf-8")
+    for sel in ('[data-testid="stDataFrame"] .dvn-scroller::-webkit-scrollbar', ".ll-table-wrap::-webkit-scrollbar"):
+        assert sel in css, sel
+    assert "::-webkit-scrollbar-thumb" in css and "::-webkit-scrollbar-track" in css
+
+
+def test_ranking_table_scrolls_inside_its_card_with_a_sticky_header():
+    css = re.sub(r"/[*].*?[*]/", "", (APP / "static" / "style.css").read_text(encoding="utf-8"), flags=re.S)
+    wrap = re.search(r"(?m)^[.]ll-table-wrap [{]([^}]*)[}]", css).group(1)
+    assert "max-height: 70vh" in wrap and "overflow: auto" in wrap                                  # the horizontal bar is at the bottom of what is on screen
+    th = re.search(r"(?m)^[.]ll-table th [{]([^}]*)[}]", css).group(1)
+    assert "position: sticky" in th and "top: 0" in th and "background: var(--card)" in th
+
+
+def test_the_table_card_grows_with_its_grid_so_the_scrollbar_is_not_clipped():
+    css = re.sub(r"/[*].*?[*]/", "", (APP / "static" / "style.css").read_text(encoding="utf-8"), flags=re.S)
+    assert re.search(r'(?m)^\[data-testid="stDataFrame"\] [{][^}]*height: auto !important', css)

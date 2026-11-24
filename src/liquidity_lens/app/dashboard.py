@@ -60,6 +60,12 @@ def _status(path: str) -> pd.DataFrame:
         conn.close()
 
 
+def _table(df: pd.DataFrame, **kwargs):
+    """The one place that draws a table: st.dataframe with a height that leaves room for the horizontal scrollbar (see view_logic.table_height) unless one is given."""
+    kwargs.setdefault("height", v.table_height(len(df)))
+    return st.dataframe(df, **kwargs)
+
+
 def _times(df: pd.DataFrame, cols: tuple[str, ...], fmt: str = "%H:%M") -> pd.DataFrame:
     out = df.copy()
     for c in cols:
@@ -106,7 +112,7 @@ def page_validation() -> None:
         if df is None or df.empty:
             st.caption("(không có dữ liệu)")
         else:
-            st.dataframe(df, hide_index=True, width="stretch")
+            _table(df, hide_index=True, width="stretch")
 
     st.subheader("1. Độ phủ theo phút theo phiên và sàn")
     st.caption("Độ phủ = số thanh phút có snapshot dùng được / số phút khớp liên tục của sàn (HOSE 225, HNX 240, UPCOM 270 phút), chỉ tính mã có ít nhất một thanh. "
@@ -243,7 +249,7 @@ def _symbol_detail(path: str, day: date, symbol: str, key: str) -> None:
     with left:
         st.plotly_chart(_book_figure(book), width="stretch", key=f"book_{key}")
     with right:
-        st.dataframe(book[["level", "bid_price", "bid_qty", "ask_price", "ask_qty"]].rename(columns={
+        _table(book[["level", "bid_price", "bid_qty", "ask_price", "ask_qty"]].rename(columns={
             "level": "Mức", "bid_price": "Giá bid", "bid_qty": "KL bid", "ask_price": "Giá ask", "ask_qty": "KL ask"}),
             width="stretch", hide_index=True)
     st.caption(f"Snapshot cuối cùng được lưu trước thời điểm chọn (khung trùng không được lưu). Chuỗi có dữ liệu từ "
@@ -259,7 +265,7 @@ def _symbol_detail(path: str, day: date, symbol: str, key: str) -> None:
             "Slippage (bps)": [v.dash_if_missing(x, 1) for x in slip["slippage_bps"]],
             "Ghi chú": slip["reason"],
         })
-        st.dataframe(table, hide_index=True, width="stretch")           # text cells: a missing number shows "—" with its reason, never None
+        _table(table, hide_index=True, width="stretch")           # text cells: a missing number shows "—" with its reason, never None
     st.caption(v.SLIPPAGE_LABEL + " Slippage mua = (VWAP - mid) / mid x 10.000; bán = (mid - VWAP) / mid x 10.000; để trống khi ba mức không đủ độ sâu.")
 
 
@@ -323,7 +329,7 @@ def _replay_table(slot, bars: pd.DataFrame, alerts: pd.DataFrame, minute: pd.Tim
         show = table.rename(columns={
             "symbol": "Mã", "board": "Sàn", "spread_bps": "Spread (bps)", "obi3": "Mất cân bằng (OBI3)", "volume_minute": "KL phút",
             "volume_cum": "KL lũy kế", "alerts_cum": "Cảnh báo lũy kế", "alerts_recent": "Cảnh báo 5 phút gần nhất", "last_bar": "Thanh cuối"})
-        st.dataframe(show, hide_index=True, width="stretch", height=420, column_config={
+        _table(show, hide_index=True, width="stretch", height=420, column_config={
             "Spread (bps)": st.column_config.TextColumn(help="Chênh lệch giá mua-bán tốt nhất, tính theo điểm cơ bản của giá giữa; — là chưa có số."),
             "Mất cân bằng (OBI3)": st.column_config.TextColumn(help="Mất cân bằng 3 mức, trong [-1, 1]: chỉ báo mô tả, không dự báo giá."),
             "KL phút": st.column_config.NumberColumn(format="%d"),
@@ -456,7 +462,7 @@ def page_ranking(path: str, day: date) -> None:
         with st.expander("Bảng đầy đủ: chọn một dòng để mở chi tiết mã"):
             depth_max = v.scale_max(pd.concat([shown["depth_bid3_median"], shown["depth_ask3_median"]]))
             full = v.with_depth_billion(shown)
-            event = st.dataframe(
+            event = _table(
                 full, hide_index=True, width="stretch", key="rank_table", on_select="rerun", selection_mode="single-row",
                 column_order=["rank", "symbol", "board", "spread_bps_median", "spread_ticks_median", "spread_trend", "depth_vnd3_ty", "depth_bid3_median", "depth_ask3_median",
                               "slip_buy_1b_median", "slip_buy_100m_median", "depth_ok_1b_pct", "volume_total", "volume_trend", "n_bars"],
@@ -508,7 +514,7 @@ def page_alerts(path: str, day: date, board: str | None, symbol: str | None) -> 
         shown_thresholds = thresholds[["metric", "watch", "alert", "n_obs"]].rename(columns={
             "metric": "Chỉ số", "watch": "Ngưỡng Theo dõi (p95 của |z|)", "alert": "Ngưỡng Cảnh báo mạnh (p99 của |z|)", "n_obs": "Số quan sát"})
         shown_thresholds["Chỉ số"] = shown_thresholds["Chỉ số"].map(lambda m: v.METRIC_LABELS.get(m, m))
-        st.dataframe(shown_thresholds, width="stretch", hide_index=True)
+        _table(shown_thresholds, width="stretch", hide_index=True)
 
     alerts = _alerts(path, day, board, symbol)
     episodes = _episodes(path, day, board, symbol)
@@ -545,7 +551,7 @@ def page_alerts(path: str, day: date, board: str | None, symbol: str | None) -> 
 
     view = st.radio("Hiển thị", ("Theo đợt", "Từng cảnh báo"), horizontal=True)
     shown = v.episodes_table(episodes) if view == "Theo đợt" else v.alerts_table(alerts)
-    st.dataframe(shown, width="stretch", hide_index=True, column_config={
+    _table(shown, width="stretch", hide_index=True, column_config={
         "Độ lệch z": st.column_config.NumberColumn(format="%+.2f", help=v.Z_HELP),
         "Độ lệch z lớn nhất": st.column_config.NumberColumn(format="%+.2f", help=v.Z_HELP),
         "Giá trị": st.column_config.NumberColumn(format="%.4g")})
