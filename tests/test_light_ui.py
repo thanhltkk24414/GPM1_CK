@@ -250,7 +250,7 @@ def _html(at):
 
 def test_page_structure_topbar_kpis_table_and_rail(page):
     h = _html(page)
-    assert h.count('class="ll-topbar"') == 1 and "Phiên " in h
+    assert h.count('class="ll-topbar"') == 1 and "phiên " in h
     assert 'class="ll-kpi-row"' in h and h.count('class="ll-kpi ll-kpi-hero"') == 1
     assert "ll-table" in h and "ll-rail-card ll-alerts" in h and "GTGD theo sàn" in h
     assert len(page.title) == 0 and len(page.metric) == 0

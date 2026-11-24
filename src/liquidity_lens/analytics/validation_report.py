@@ -218,19 +218,62 @@ def run_all(conn: sqlite3.Connection, out_dir: Path, root: Path = ROOT, run_test
     return written
 
 
+MISSING = "—"
+
+ZSCORE_SCOPE_VI = {"all": "Tất cả", "obi3": "OBI3", "spread_bps": "Spread (bps)", "volume": "Khối lượng"}
+ZSCORE_MEASURE_VI = {
+    "alerts": "Số cảnh báo", "ALERT": "Số cảnh báo mức ALERT", "WATCH": "Số cảnh báo mức WATCH", "episodes": "Số đợt cảnh báo", "symbols_with_alert": "Số mã có cảnh báo",
+    "watch_p95": "Ngưỡng WATCH (p95 của |z|)", "alert_p99": "Ngưỡng ALERT (p99 của |z|)", "max_abs_z": "|z| lớn nhất", "bars_abs_z_gt_50": "Số thanh phút có |z| > 50",
+    "n_z": "Số thanh phút có z",
+}
+ZSCORE_VARIANT_VI = {"0": "(0) Cũ, trước Task 3", "a": "(a) z chuẩn, chưa có sàn mới", "b": "(b) z vững (trung vị/MAD)", "c": "(c) z chuẩn, sàn mới"}
+ZSCORE_LEGEND = (
+    "(0) Cũ: trạng thái trước Task 3 (z chuẩn, mọi lần vượt ngưỡng đều là cảnh báo, chưa có điều kiện 2 phút liên tiếp và GTGD tối thiểu).",
+    "(a) z chuẩn như cũ, chưa có sàn mẫu số mới (chỉ có sàn spread 10% từ trước).",
+    "(b) z vững: trung vị và MAD thay cho trung bình và độ lệch chuẩn (không dùng mặc định vì MAD gần 0 trên chuỗi thưa làm z nổ).",
+    "(c) z chuẩn kèm sàn mẫu số mới. Cột (c) của bảng này là c với sàn spread p10, số liệu lịch sử của ngày 23/11; phương pháp chính thức hiện nay là c với sàn bước giá "
+    "(spread không nhỏ hơn 1 bước giá), nên số cảnh báo của trang Cảnh báo khác cột này.",
+)
+
+
+def zscore_vietnamese(df: pd.DataFrame) -> pd.DataFrame:
+    """The z-score comparison table with Vietnamese column names and labels (scope, measure, variants 0/a/b/c); names already translated are left as they are."""
+    out = df.copy()
+    out.columns = [ZSCORE_VARIANT_VI.get(str(c), {"scope": "Phạm vi", "measure": "Chỉ tiêu", "day": "Ngày"}.get(str(c), c)) for c in out.columns]
+    if "Phạm vi" in out:
+        out["Phạm vi"] = out["Phạm vi"].map(lambda x: ZSCORE_SCOPE_VI.get(x, x))
+    if "Chỉ tiêu" in out:
+        out["Chỉ tiêu"] = out["Chỉ tiêu"].map(lambda x: ZSCORE_MEASURE_VI.get(x, x))
+    return out
+
+
+def _cell(x, ints: bool) -> str:
+    if pd.isna(x):
+        return MISSING
+    if isinstance(x, str):
+        return x if x != "" else MISSING
+    return f"{int(x)}" if float(x) == int(x) else f"{x:.2f}"
+
+
 def _display(df: pd.DataFrame) -> pd.DataFrame:
-    """For the page: floats to two decimals, an empty text cell shows as an empty string (not None)."""
+    """For the page: floats to two decimals; every missing value (None, NaN, empty text) shows as a dash "—", never as None or an empty cell. A numeric column
+    that has a missing value becomes text (whole numbers without decimals, the others with two), because a number column cannot hold a dash; a complete one stays numeric."""
     df = df.round(2)
     for c in df.columns:
-        if df[c].dtype == object or df[c].isna().all():
-            df[c] = df[c].astype(object).where(df[c].notna(), "")
+        col = df[c]
+        if not pd.api.types.is_numeric_dtype(col) or col.isna().all():
+            df[c] = col.astype(object).map(lambda x: _cell(x, False))
+        elif col.isna().any():
+            ints = bool(((col.dropna() % 1) == 0).all())
+            df[c] = col.astype(object).map(lambda x, ints=ints: _cell(x, ints))
     return df
 
 
 def load_report(out_dir: Path = REPORT_DIR) -> tuple[dict[str, pd.DataFrame], dict]:
     """The tables written by run_all (display-ready, Vietnamese headers) and validation_meta.json; ({}, {}) when the directory has no report."""
     out_dir = Path(out_dir)
-    frames = {name: _display(pd.read_csv(out_dir / fn, encoding="utf-8-sig")) for name, fn in FILES.items() if (out_dir / fn).is_file()}
+    frames = {name: _display(zscore_vietnamese(pd.read_csv(out_dir / fn, encoding="utf-8-sig")) if name == "zscore" else pd.read_csv(out_dir / fn, encoding="utf-8-sig"))
+              for name, fn in FILES.items() if (out_dir / fn).is_file()}
     meta_path = out_dir / "validation_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
     return frames, meta

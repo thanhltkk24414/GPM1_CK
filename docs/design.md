@@ -114,7 +114,7 @@ Hạn chế đã biết: một ngày có 1517 mã sẽ cho hàng triệu snapsho
 
 **Thiết kế (đã cài đặt, `analytics/calibration.py`):** `scripts/materialize.py` tính `metrics_1m`, rồi `calibrate_thresholds` lấy |z| của các ngày trong `config.CALIBRATION_DATES` để ra ngưỡng từng chỉ số, rồi `rebuild_alerts` ghi lại `alerts` của ngày đó từ z đã lưu. Công thức z-score không đổi. Hiệu chỉnh và đánh giá trên cùng dữ liệu luôn cho đúng 5% / 1% theo cấu trúc (p99 của một mẫu bị chính mẫu đó vượt 1%), nên báo cáo gắn nhãn `in-sample` / `out-of-sample` và chỉ các ngày ngoài mẫu mới kiểm tra được ngưỡng.
 
-**Trạng thái: ngưỡng tạm thời, hiệu chỉnh trong mẫu** (mới có phiên 18/11). Chốt lại khi có từ `THRESHOLD_FINAL_MIN_SESSIONS` = 4 phiên: dự kiến hiệu chỉnh 18, 19, 23, 24/11 (20/11 là phiên một phần, không dùng; mục 12) và báo tỷ lệ cảnh báo ngoài mẫu trên các ngày sau 24/11. Ngưỡng tạm thời tính trên 18/11:
+**Trạng thái: ngưỡng tạm thời, hiệu chỉnh trong mẫu** (mới có phiên 18/11). Chốt lại khi có từ `THRESHOLD_FINAL_MIN_SESSIONS` = 4 phiên: hiệu chỉnh chính thức trên các phiên 18, 19, 23 và 25/11 (24/11 là ngày nghỉ lễ; 20/11 là phiên một phần, không dùng; mục 12) và báo tỷ lệ cảnh báo ngoài mẫu từ 26/11. Ngưỡng tạm thời tính trên 18/11:
 
 | Chỉ số | WATCH (p95) | ALERT (p99) | số bar có z |
 |---|---|---|---|
@@ -222,10 +222,23 @@ ACV (23/11): OBI3 lúc 09:16, 09:17, 09:18, 09:19, 09:20 có z = 25,9, 5,7, 3,3,
 
 **Vì sao chọn (c).** (1) z chuẩn có sàn giữ thang z quen thuộc (ngưỡng p95/p99 cỡ 2,5 / 4 đến 8), nên p95/p99 của chỉ số khác nhau vẫn so sánh được. (2) Sàn mới chỉ cắt đúng chỗ z nổ vì σ nhỏ: |z| lớn nhất của OBI3 giảm từ 71,2 xuống 18,6 và số bar |z| > 50 của OBI3 và volume từ 1 xuống 0 và từ 14 xuống 8; các chỉ số khác không đổi (sàn spread_bps không cắt vì thấp hơn sàn tương đối). (3) Số cảnh báo, đợt và mã có cảnh báo của (c) gần (a) (23/11: 4.952 / 2.809 / 260 so với 4.789 / 2.770 / 261), nên sàn không làm mất cảnh báo có nghĩa. (4) Các trường hợp như ACV (OBI3 lúc mở cửa) đã ra z hợp lý, trong khi (b) cho ACV 5 phút ALERT liên tiếp với z từ 137 xuống 52. Ba phương án đều không làm nhỏ đi volume z cực đoan của chính các phiên đột biến thật (HUT 13:33: 251): đó là giá trị của z chuẩn, không phải lỗi.
 
+**Phương pháp chính thức (chủ dự án, 24/11/2026): variant c với sàn bước giá** (z chuẩn; σ_eff của spread_bps = max(σ, 10% × |trung bình|, k × tick_bps) với k = 1; sàn OBI3 0,05829; sàn volume 10% + 1.000 cp; N = 8; ALERT cần 2 phút liên tiếp; không cảnh báo khi GTGD lũy kế dưới 0,5 tỷ). Đây là trạng thái của `metrics_1m` và `alerts` trong DB chính (ghi lần cuối 23/11 23:24-23:28, log `reports/spread_tickfloor_materialize_main_*`; bản sao lưu trước đó `metrics_alerts_before_spread_tickfloor_20261123.db`). Số liệu hiện tại, tính từ bảng `alerts` (đợt = cảnh báo cùng mã và cùng chỉ số cách nhau tối đa 5 phút), đặt cạnh báo cáo cuối ngày 23/11 chạy trên phương pháp cũ ("Cũ" = trạng thái trước Task 3, lấy từ `liquidity_lens_20261123_before_task2.db`); số thanh phút `metrics_1m` không đổi:
+
+| Phiên | Cảnh báo cũ (ALERT / WATCH) | Cảnh báo nay (ALERT / WATCH) | Đợt cũ → nay | Mã có cảnh báo nay | Thanh phút |
+|---|---|---|---|---|---|
+| 18/11 | 6.549 (1.311 / 5.238) | 4.863 (278 / 4.585) | 3.717 → 2.650 | 286 | 68.502 |
+| 19/11 | 6.417 (1.222 / 5.195) | 4.897 (305 / 4.592) | 3.654 → 2.584 | 274 | 67.717 |
+| 20/11 | 3.810 (732 / 3.078) | 2.648 (179 / 2.469) | 2.223 → 1.414 | 235 | 47.417 |
+| 23/11 | 6.047 (1.186 / 4.861) | **4.848 (360 / 4.488)** | 3.516 → **2.558** | 262 | 65.060 |
+
+Ngưỡng hiện hành (tính lúc chạy từ |z| lưu trong `metrics_1m` của `config.CALIBRATION_DATES` = 18/11; 46.034 quan sát cho OBI3 và spread_bps, 38.885 cho volume, vì mỗi mã cần ít nhất 15 thanh trong cửa sổ 30 thanh và volume cần thêm quy tắc N = 8): OBI3 2,5105 / 3,9647; spread_bps 1,4429 / 2,4558; volume 2,5060 / 7,8358 (WATCH = p95 / ALERT = p99). Ngưỡng của báo cáo cuối ngày 23/11 (2,620 / 4,270; 2,170 / 5,295; 2,681 / 8,521) tính trên z của phương pháp cũ, nên khác.
+
+**Dòng lịch sử:** variant c với sàn spread p10 (trước khi đổi sang sàn bước giá, bảng trên) cho 23/11 là 4.952 cảnh báo / 2.809 đợt / 260 mã, ALERT 234. Số 4.848 / 2.558 ở trên thay cho số đó.
+
 **Hạn chế.**
-- Điều kiện ≥ 2 phút liên tiếp nghĩa là một đột biến chỉ xảy ra ở phút cuối của buổi (11:29, 14:59) hoặc chỉ kéo dài một phút luôn là WATCH, không bao giờ là ALERT: phút cuối chỉ có thể là ALERT khi phút liền trước nó cũng vượt p99. Cảnh báo ALERT cũng ít hơn nhiều so với trước (23/11: 234 so với 1.186), một phần vì điều kiện này và một phần vì điều kiện thanh khoản.
+- Điều kiện ≥ 2 phút liên tiếp nghĩa là một đột biến chỉ xảy ra ở phút cuối của buổi (11:29, 14:59) hoặc chỉ kéo dài một phút luôn là WATCH, không bao giờ là ALERT: phút cuối chỉ có thể là ALERT khi phút liền trước nó cũng vượt p99. Cảnh báo ALERT cũng ít hơn nhiều so với trước (23/11: 360 so với 1.186 của báo cáo cũ; 234 với sàn spread p10), một phần vì điều kiện này và một phần vì điều kiện thanh khoản.
 - Ngưỡng p95/p99 vẫn hiệu chỉnh và đánh giá trong mẫu (18/11): tỷ lệ cảnh báo trong mẫu theo cấu trúc, chưa phải kết quả kiểm định ngoài mẫu.
-- Sàn σ của OBI3 và spread_bps lấy từ một phiên (18/11); phải tính lại khi hiệu chỉnh chính thức sau phiên 24/11.
+- Sàn σ của OBI3 và spread_bps lấy từ một phiên (18/11); phải tính lại khi hiệu chỉnh chính thức trên các phiên 18, 19, 23 và 25/11 (sàn spread_bps nay theo bước giá nên không còn phụ thuộc phiên nào).
 - Ngày lễ không được biết: được coi là ngày giao dịch ở trạng thái kết nối.
 
 ## 3. Quy tắc nghiệp vụ
@@ -292,7 +305,7 @@ Mục này mô tả cách chạy cho một phiên giao dịch. Các điểm đá
 
 - **z của volume: ĐÃ làm (N = 8, mục 13).** Còn lại: z của log(1 + volume) là hướng phát triển [Kiểm tra].
 - **Sàn theo tick cho spread**: bảng bước giá đã xác minh (mục 16); chưa dùng làm sàn σ.
-- **Ngưỡng cuối** sau 4 phiên (18, 19, 23, 24/11), đánh giá ngoài mẫu trên 25-27/11 (mục 2.1, mục 12).
+- **Ngưỡng cuối** trên 4 phiên (18, 19, 23 và 25/11; 24/11 là ngày nghỉ lễ), đánh giá ngoài mẫu từ 26/11 (mục 2.1, mục 12).
 - **Hợp nhất `collector-watchdog` vào `main`** sau khi được duyệt, và chạy lại `materialize` 20/11 trên DB chính với quy tắc cờ BREAK kẹt sau khi được duyệt (mục 12).
 
 ## 10. Đối chiếu khối lượng với `securitiesSummary` (Task 15, mới có hàm và test, CHƯA gọi API thật)
@@ -333,7 +346,7 @@ Một lệnh sinh 12 bảng CSV (UTF-8 có BOM, tiêu đề tiếng Việt) và 
 
 **Giới hạn tần suất của `securitiesSummary`.** Chạy đối chiếu 20/11 gặp HTTP 429 ("Too many requests") sau khoảng 5 lần gọi dù `X-RateLimit-Remaining` còn 19. Giới hạn "5 yêu cầu mỗi giây" là của NEO API theo đề thi; với SSI, tài liệu (`docs/ssi`) chỉ có `X-RateLimit-Limit` = 20. Giả thuyết SSI cũng giới hạn theo giây vẫn là [Kiểm tra]. `scripts/reconcile_run.py` nay nghỉ tối thiểu `config.RECONCILE_MIN_INTERVAL_S` = 1,5 giây giữa hai lượt gọi (`--min-interval`) và thử lại khi gặp 429 sau 2, 4, 8 giây (`config.RECONCILE_429_WAITS_S`); hết lượt thử thì dừng như trước.
 
-**Kế hoạch hiệu chỉnh ngưỡng chính thức: dời sang tối 24/11.** Dùng các phiên **18, 19, 23 và 24/11** (đủ `THRESHOLD_FINAL_MIN_SESSIONS` = 4); **20/11 không dùng** vì là phiên một phần. Đánh giá ngoài mẫu trên các ngày sau 24/11 (25-27/11) [Giả định]. `config.CALIBRATION_DATES` **không đổi** (vẫn `("2026-11-18",)`) cho đến lúc đó; ngưỡng vẫn là "tạm thời, hiệu chỉnh trong mẫu".
+**Kế hoạch hiệu chỉnh ngưỡng chính thức (cập nhật 24/11/2026: 24/11 là ngày nghỉ lễ, không có phiên).** Dùng các phiên **18, 19, 23 và 25/11** (đủ `THRESHOLD_FINAL_MIN_SESSIONS` = 4); **20/11 không dùng** vì là phiên một phần. Đánh giá ngoài mẫu từ 26/11 [Giả định]. `config.CALIBRATION_DATES` **không đổi** (vẫn `("2026-11-18",)`) cho đến lúc đó; ngưỡng vẫn là "tạm thời, hiệu chỉnh trong mẫu".
 
 **Gói nộp và `data_sample/`.** `scripts/make_submission.py` tạo `K244141644_LeTranKimThanh_SSI_FinTech.zip` ngoài thư mục dự án và quét khóa; `data_sample/` là DB trích từ dữ liệu thu thật 18-19/11/2026 (40 mã, `scripts/build_data_sample.py`). Giới hạn kích thước mặc định của mẫu là 200 MB [Giả định] (đề thi không nêu giới hạn dung lượng nộp bài; bản hiện tại 114,9 MB giải nén, zip khoảng 18 MB). DB mẫu có thêm bảng `data_sample_info` (chỉ trong DB mẫu, schema dự án không đổi) để dashboard hiện dòng nhãn "Đang xem dữ liệu mẫu trích ..." và ghi "DB mẫu: không có luồng trực tiếp" thay cho trạng thái kết nối.
 
@@ -374,7 +387,7 @@ Tổng cảnh báo mỗi ngày: 6.916 → 6.549 (18/11), 6.764 → 6.417 (19/11)
 
 **Đuôi dày của khối lượng.** Khối lượng khớp có phân phối đuôi dày: |z| lớn không tự nó là lỗi, và ngay với N = 8 vẫn còn thanh |z| vài trăm. Quy tắc N chỉ loại các cửa sổ quá thưa, không nén đuôi. Dùng z của log(1 + volume) là hướng phát triển [Kiểm tra], chưa làm và chưa đo.
 
-**Ngưỡng.** Vẫn tạm thời, hiệu chỉnh trong mẫu trên 18/11 (mục 2.1, mục 12); hiệu chỉnh chính thức dời sang tối 24/11 với các ngày 18, 19, 23, 24/11, dùng quy tắc N = 8.
+**Ngưỡng.** Vẫn tạm thời, hiệu chỉnh trong mẫu trên 18/11 (mục 2.1, mục 12); hiệu chỉnh chính thức trên các ngày 18, 19, 23 và 25/11 (24/11 nghỉ lễ), đánh giá ngoài mẫu từ 26/11, dùng quy tắc N = 8.
 
 **Bảng báo cáo.** `export_report_tables.py` thêm bảng 10 (độ nhạy z volume) và ghi chú "phiên có gián đoạn ... không được điền bù; không dùng để so sánh giữa các ngày" vào các bảng của ngày có gián đoạn (mất kết nối trong giờ giao dịch hoặc phút cả thị trường không có snapshot), trừ bảng 2 (cờ phiên).
 

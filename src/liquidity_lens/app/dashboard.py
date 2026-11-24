@@ -69,7 +69,7 @@ def _times(df: pd.DataFrame, cols: tuple[str, ...], fmt: str = "%H:%M") -> pd.Da
 
 def _topbar(status_row: pd.DataFrame, sample: dict | None, day: date | None, replay: bool = False) -> str:
     """Top bar (session and connection status, last update) and the sample banner. Returns the status caption for the methods expander."""
-    cs = v.connection_status(status_row, datetime.now(config.TZ), sample=bool(sample))
+    cs = v.connection_status(status_row, datetime.now(config.TZ), sample=bool(sample), day=day)
     last = status_row.iloc[0]["last_received_at"]
     st.html(html_ui.topbar_html(day, cs.level, cs.label, None if pd.isna(last) else last, replay=replay))
     st.html(html_ui.app_header_html(v.PRODUCT_GOAL, v.PRODUCT_AUDIENCE))
@@ -98,7 +98,7 @@ def page_validation() -> None:
     if not frames:
         st.info("Chưa có báo cáo kiểm chứng. Chạy `python scripts/run_validation.py` (sau 15:00, ngoài giờ thu; mất vài phút) để tạo các bảng trong docs/validation/.")
         return
-    st.caption(f"Báo cáo tạo lúc {meta.get('generated_at', '?')} từ {meta.get('database', '?')}; các ngày: {', '.join(meta.get('days', []))}. "
+    st.caption(f"Báo cáo tạo lúc {v.md_escape(meta.get('generated_at', '?'))} từ {v.md_escape(meta.get('database', '?'))}; các ngày: {v.md_escape(', '.join(meta.get('days', [])))}. "
                "Đọc từ docs/validation/, tạo bằng scripts/run_validation.py; trang này không tính lại.")
 
     def show(key: str, frame: pd.DataFrame | None = None) -> None:
@@ -138,11 +138,11 @@ def page_validation() -> None:
     show("ticks")
     show("ticks_raw")
     st.subheader("5. So sánh 3 phương án z-score")
-    st.caption("(0) trước Task 3; (a) z chuẩn không sàn mới; (b) z vững (trung vị/MAD); (c) z chuẩn có sàn mới (phương án đã chọn, trước khi đổi sàn spread sang bước giá). "
-               "Số cảnh báo, số đợt, số ALERT, số mã, |z| lớn nhất và số bar |z| > 50 theo chỉ số.")
+    st.caption("Số cảnh báo, số đợt, số ALERT, số mã, ngưỡng, |z| lớn nhất và số thanh phút có |z| > 50 theo chỉ số, của 3 phương án (a, b, c) và trạng thái cũ (0):")
+    st.markdown("\n".join(f"- {line}" for line in vr.ZSCORE_LEGEND))
     show("zscore")
     st.subheader("6. Kiểm thử")
-    st.caption(f"Số test thu thập được: {meta.get('tests_collected', 0)}; kết quả lần chạy gần nhất: {meta.get('tests_result') or '(chưa chạy trong lần xuất này)'}.")
+    st.caption(f"Số test thu thập được: {v.md_escape(meta.get('tests_collected', 0))}; kết quả lần chạy gần nhất: {v.md_escape(meta.get('tests_result') or '(chưa chạy trong lần xuất này)')}.")
     show("tests")
     st.markdown("**Hàm tính toán công khai và test nhắc tới chúng**")
     show("functions")
@@ -153,7 +153,7 @@ def page_methods(path: str, status_caption: str | None = None) -> None:
     st.markdown(f"**Mục tiêu.** {v.PRODUCT_GOAL}")
     st.markdown(f"**Đối tượng.** {v.PRODUCT_AUDIENCE}")
     if status_caption:
-        st.caption(status_caption + " Múi giờ Asia/Ho_Chi_Minh.")
+        st.caption(v.md_escape(status_caption) + " Múi giờ Asia/Ho_Chi_Minh.")
     st.markdown(v.methods_markdown(v.volume_sentence(_call(path, "volume_reconcile")), v.late_alert_sentence(_call(path, "alert_rates_halfhour"))))
     st.caption(v.DISCLAIMER)
 
@@ -174,7 +174,12 @@ def _series_figure(series: pd.DataFrame, symbol: str, alerts: pd.DataFrame | Non
     fig.update_xaxes(rangebreaks=[{"bounds": [11.5, 13], "pattern": "hour"}])          # no empty space for the lunch break
     marked = _add_alert_markers(fig, series, alerts)
     fig.update_layout(showlegend=marked)
-    return charts.style_fig(fig, f"{symbol}: diễn biến theo phút", height=600)
+    charts.style_fig(fig, f"{symbol}: diễn biến theo phút", height=600)
+    # three lines above the plot, none on top of another: the title (top left), then the legend (left), then the subplot titles that sit on the plot; the modebar
+    # (top right, appears on hover) has nothing under it
+    fig.update_layout(margin={**charts.MARGIN, "t": 120}, title={"yref": "container", "y": 1, "yanchor": "top", "pad": {"t": 10}},
+                      legend={"orientation": "h", "x": 0, "xanchor": "left", "y": 1.09, "yanchor": "bottom"})
+    return fig
 
 
 def _add_alert_markers(fig: go.Figure, series: pd.DataFrame, alerts: pd.DataFrame | None) -> bool:
@@ -232,8 +237,8 @@ def _symbol_detail(path: str, day: date, symbol: str, key: str) -> None:
         st.info("Chưa có snapshot sổ lệnh của mã này đến thời điểm đã chọn.")
         return
     snap = book.iloc[0]
-    st.write(f"Snapshot lúc **{snap['snapshot_ts']:%H:%M:%S}**, cờ phiên hiệu lực của sàn: **{snap['session_flag'] or 'không xác định'}**"
-             + (f", cờ chất lượng: {snap['quality_flags']}" if snap["quality_flags"] else ""))
+    st.write(f"Snapshot lúc **{snap['snapshot_ts']:%H:%M:%S}**, cờ phiên hiệu lực của sàn: **{v.md_escape(snap['session_flag'] or 'không xác định')}**"
+             + (f", cờ chất lượng: {v.md_escape(snap['quality_flags'])}" if snap["quality_flags"] else ""))
     left, right = st.columns([3, 2])
     with left:
         st.plotly_chart(_book_figure(book), width="stretch", key=f"book_{key}")
@@ -285,12 +290,7 @@ def _draw_charts(ordered: pd.DataFrame, shown: pd.DataFrame, sort_label: str) ->
     scatter = shown.assign(depth_total=shown["depth_vnd3_median"] / 1e9)
     scatter = scatter[(scatter["depth_total"] > 0) & scatter["spread_bps_median"].notna()]
     if not scatter.empty:
-        fig2 = px.scatter(scatter, x="spread_bps_median", y="depth_total", size="volume_total", color="board", hover_name="symbol",
-                          log_x=True, log_y=True, size_max=30, color_discrete_sequence=charts.COLORWAY,
-                          labels={"spread_bps_median": "Spread trung vị (bps, log)", "depth_total": "Độ sâu 3 mức giá, bid + ask (tỷ đồng, log)",
-                                  "board": "Sàn", "volume_total": "Khối lượng"})
-        fig2.update_layout(hovermode="closest")
-        st.plotly_chart(charts.style_fig(fig2, "Spread và độ sâu 3 mức giá (kích thước = khối lượng khớp liên tục)", height=420), width="stretch")
+        st.plotly_chart(charts.bubble_figure(scatter), width="stretch")
 
 
 # ------------------------------------------------------------------------------------------ page 1
@@ -441,7 +441,7 @@ def page_ranking(path: str, day: date) -> None:
         st.html(f'<div class="ll-rail-head" style="margin:6px 4px 8px"><h3>Xếp hạng thanh khoản</h3></div>' + html_ui.rank_table_html(listed))
         st.caption(v.rows_caption(len(listed), len(shown), capped))
         st.caption(v.slippage_note())
-        st.caption("# là thứ tự trong bảng theo cách sắp xếp đang chọn (mặc định: trung vị slippage mua 1 tỷ tăng dần; mã có dưới "
+        st.caption("Cột \\# là thứ tự trong bảng theo cách sắp xếp đang chọn (mặc định: trung vị slippage mua 1 tỷ tăng dần; mã có dưới "
                    f"{config.SLIPPAGE_MIN_DEPTH_SHARE_PCT:.0f}% số phút đủ độ sâu xếp cuối), sau các bộ lọc kể cả GTGD tối thiểu. Giá cuối và GTGD lấy từ trade_tick "
                    "(giá cuối là lần khớp cuối cùng trong ngày, gồm khớp định kỳ ATO/ATC; GTGD là tổng giá x khối lượng của mọi lần khớp, gồm ATO/ATC). "
                    f"Cột slippage mua: {v.SLIPPAGE_LABEL} Mỗi phút lấy từ snapshot dùng cho phút đó, rồi lấy trung vị theo mã trong khung giờ đang chọn.")
@@ -455,10 +455,10 @@ def page_ranking(path: str, day: date) -> None:
 
         with st.expander("Bảng đầy đủ: chọn một dòng để mở chi tiết mã"):
             depth_max = v.scale_max(pd.concat([shown["depth_bid3_median"], shown["depth_ask3_median"]]))
-            full = shown
+            full = v.with_depth_billion(shown)
             event = st.dataframe(
                 full, hide_index=True, width="stretch", key="rank_table", on_select="rerun", selection_mode="single-row",
-                column_order=["rank", "symbol", "board", "spread_bps_median", "spread_ticks_median", "spread_trend", "depth_vnd3_median", "depth_bid3_median", "depth_ask3_median",
+                column_order=["rank", "symbol", "board", "spread_bps_median", "spread_ticks_median", "spread_trend", "depth_vnd3_ty", "depth_bid3_median", "depth_ask3_median",
                               "slip_buy_1b_median", "slip_buy_100m_median", "depth_ok_1b_pct", "volume_total", "volume_trend", "n_bars"],
                 column_config={
                     "rank": st.column_config.NumberColumn("Hạng", format="%d", width="small"),
@@ -469,7 +469,7 @@ def page_ranking(path: str, day: date) -> None:
                         help="Thanh dài = spread rộng hơn (kém thanh khoản hơn). Thang cắt ở trung vị của các mã đang hiển thị."),
                     "spread_ticks_median": st.column_config.NumberColumn("Spread (số bước giá)", format="%.1f"),
                     "spread_trend": st.column_config.LineChartColumn("Xu hướng spread (30 phút)"),
-                    "depth_vnd3_median": st.column_config.NumberColumn("Độ sâu 3 mức (đồng)", format="%d"),
+                    "depth_vnd3_ty": st.column_config.NumberColumn("Độ sâu 3 mức (tỷ đồng)", format=v.DEPTH_BILLION_FORMAT, help="Trung vị của độ sâu 3 mức mua và bán, tính bằng tỷ đồng."),
                     "depth_bid3_median": st.column_config.ProgressColumn("Độ sâu bid 3 mức (cp)", format="%d", min_value=0, max_value=depth_max),
                     "depth_ask3_median": st.column_config.ProgressColumn("Độ sâu ask 3 mức (cp)", format="%d", min_value=0, max_value=depth_max),
                     "slip_buy_1b_median": st.column_config.NumberColumn("Slippage mua 1 tỷ (trung vị, bps)", format="%.1f", help=v.SLIPPAGE_LABEL),
@@ -574,7 +574,7 @@ def main() -> None:
         status_row = _status(path)
     except q.DatabaseUnavailable as exc:
         st.title(v.PRODUCT_NAME)
-        st.error(f"Không mở được cơ sở dữ liệu: {exc}. Kiểm tra đường dẫn ở thanh bên (hoặc biến môi trường LL_DB_PATH). "
+        st.error(f"Không mở được cơ sở dữ liệu: {v.md_escape(exc)}. Kiểm tra đường dẫn ở thanh bên (hoặc biến môi trường LL_DB_PATH). "
                  "Không có số liệu nào được hiển thị.")
         return
 
@@ -626,7 +626,7 @@ def main() -> None:
         elif page == PAGES[3]:
             page_validation()
     except q.DatabaseUnavailable as exc:
-        st.error(f"Lỗi khi đọc cơ sở dữ liệu: {exc}. Không có số liệu nào được hiển thị.")
+        st.error(f"Lỗi khi đọc cơ sở dữ liệu: {v.md_escape(exc)}. Không có số liệu nào được hiển thị.")
         return
     if page == PAGES[4]:
         page_methods(path, status_caption)

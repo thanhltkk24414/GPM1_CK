@@ -12,9 +12,9 @@ baseFontSize = 17
 baseRadius = "large"
 
 [theme.sidebar]
-backgroundColor = "#0B2B2F"
-secondaryBackgroundColor = "#14393E"
-textColor = "#E6F4F2"
+backgroundColor = "#E6F8F5"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0B2B2F"
 
 [server]
 enableStaticServing = true

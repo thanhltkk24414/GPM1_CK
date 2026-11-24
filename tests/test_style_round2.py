@@ -59,39 +59,58 @@ def ratio(a: str, b: str) -> float:
 # ------------------------------------------------------------------------------------------ tokens and contrast
 def test_new_tokens_exist_once_in_root():
     t = tokens.load()
-    assert t["aqua-end"] == "#3DC6F0" and t["on-ink"] == "#E6F4F2" and t["on-ink-muted"] == "#A9CFCB" and t["ink-raised"] == "#14393E"
+    assert t["aqua-end"] == "#3DC6F0" and t["side-bg"] == "#E6F8F5" and t["side-line"] == "#CDEFEA" and t["side-hover"] == "#D4F3EE"
+    assert "on-ink" not in t and "on-ink-muted" not in t and "ink-raised" not in t                      # tokens of the old dark sidebar are gone
+    assert "on-ink" not in CSS and "ink-raised" not in CSS
     rest = "\n".join(f"{p}{{{b}}}" for p, b in _blocks(CSS) if p.strip() != ":root")
     assert not HEX.findall(re.sub(r"url\([^)]*\)|U\+[0-9A-Fa-f,\-U+ ?]+", "", rest))
 
 
-def test_contrast_of_the_dark_sidebar_and_of_both_ends_of_the_kpi_gradient(capsys):
+def sidebar_pairs():
     t = tokens.load()
-    pairs = [("sidebar text on the dark sidebar", t["on-ink"], t["ink"]), ("sidebar secondary text on the dark sidebar", t["on-ink-muted"], t["ink"]),
-             ("sidebar text on raised sidebar surface", t["on-ink"], t["ink-raised"]), ("sidebar secondary text on raised surface", t["on-ink-muted"], t["ink-raised"]),
-             ("ink on the aqua end of the KPI gradient", t["ink"], t["aqua"]), ("ink on the blue-green end of the KPI gradient", t["ink"], t["aqua-end"]),
-             ("ink on the selected pill (aqua) in the sidebar", t["ink"], t["aqua"]), ("aqua accent on the dark sidebar", t["aqua"], t["ink"])]
+    return [("sidebar text (ink) on the sidebar", t["ink"], t["side-bg"]), ("sidebar secondary text (muted) on the sidebar", t["muted"], t["side-bg"]),
+            ("sidebar text (ink) on the hover fill", t["ink"], t["side-hover"]), ("sidebar secondary text (muted) on the hover fill", t["muted"], t["side-hover"]),
+            ("sidebar text (ink) on a white widget (input, expander)", t["ink"], t["card"]), ("sidebar secondary text (muted) on a white widget", t["muted"], t["card"]),
+            ("ink on the selected pill (aqua)", t["ink"], t["aqua"]), ("ink on the aqua end of the header band", t["ink"], t["aqua"]),
+            ("ink on the light end of the header band", t["ink"], t["side-bg"]), ("ink on the aqua end of the KPI gradient", t["ink"], t["aqua"]),
+            ("ink on the blue-green end of the KPI gradient", t["ink"], t["aqua-end"])]
+
+
+def test_contrast_of_the_light_sidebar_the_header_band_and_the_kpi_gradient(capsys):
+    pairs = sidebar_pairs()
     with capsys.disabled():
-        print("\n  Contrast of the second style round:")
+        print("\n  Contrast of the light sidebar (WCAG 2.x, text on background):")
         for name, fg, bg in pairs:
-            print(f"  {name:52} {fg} on {bg}  {ratio(fg, bg):5.2f}:1")
+            print(f"  {name:56} {fg} on {bg}  {ratio(fg, bg):5.2f}:1")
     assert all(ratio(fg, bg) >= 4.5 for _, fg, bg in pairs)
 
 
 def test_streamlit_sidebar_theme_equals_the_tokens():
     cfg = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))["theme"]["sidebar"]
     t = tokens.load()
-    assert cfg["backgroundColor"].upper() == t["ink"] and cfg["textColor"].upper() == t["on-ink"] and cfg["secondaryBackgroundColor"].upper() == t["ink-raised"]
+    assert cfg["backgroundColor"].upper() == t["side-bg"] and cfg["textColor"].upper() == t["ink"] and cfg["secondaryBackgroundColor"].upper() == t["card"]
 
 
-# ------------------------------------------------------------------------------------------ dark sidebar
-def test_sidebar_is_dark_and_every_widget_text_is_light():
-    assert "var(--ink)" in _rule('[data-testid="stSidebar"]')
-    for sel in ('[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p', '[data-testid="stSidebar"] [data-testid="stCaptionContainer"]', ".ll-logo-title",
-                '[data-testid="stSidebar"] label[data-testid="stRadioOption"]', '[data-testid="stSidebar"] [data-testid="stExpander"] summary'):
-        assert "var(--on-ink" in _rule(sel), sel                         # on-ink or on-ink-muted, never the dark ink
-    assert "var(--ink-raised)" in _rule('[data-testid="stSidebar"] [data-testid="stExpander"]')
+# ------------------------------------------------------------------------------------------ light sidebar (plan A)
+def test_sidebar_is_light_with_a_pale_aqua_background_a_thin_right_border_and_ink_text():
+    side = _rule('[data-testid="stSidebar"]')
+    assert "background: var(--side-bg)" in side and "border-right: 1px solid var(--side-line)" in side
+    for sel in ('[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p', ".ll-logo-title", '[data-testid="stSidebar"] label[data-testid="stRadioOption"]',
+                '[data-testid="stSidebar"] [data-testid="stExpander"] summary'):
+        assert "color: var(--ink)" in _rule(sel), sel
+    assert "color: var(--muted)" in _rule('[data-testid="stSidebar"] [data-testid="stCaptionContainer"]') and "color: var(--muted)" in _rule(".ll-logo-sub")
+    assert "var(--side-hover)" in _rule('[data-testid="stSidebar"] label[data-testid="stRadioOption"]:hover')
     pill = _rule('[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"]')
-    assert "var(--aqua)" in pill and "var(--ink)" in pill                 # selected pill: aqua with ink text
+    assert "var(--aqua)" in pill and "var(--ink)" in pill and "border-radius" in _rule('[data-testid="stSidebar"] label[data-testid="stRadioOption"]')   # selected pill: aqua with ink text
+    widgets = _rule('[data-testid="stSidebar"] [data-testid="stExpander"]')
+    assert "var(--card)" in widgets and "var(--side-line)" in widgets and "ink-raised" not in widgets                                                     # white widget, pale border
+
+
+def test_header_band_is_an_aqua_to_pale_aqua_gradient_with_ink_text():
+    band = _rule(".ll-topbar")
+    assert "var(--ink)" in band and "alert-bg" not in band and "alert-bg" not in _rule(".ll-topbar::before")
+    grad = _rule(".ll-topbar::before")
+    assert re.search(r"linear-gradient\([^;]*var\(--aqua\)[^;]*var\(--side-bg\)", grad) and "pink" not in CSS.lower().split(":root")[0]
 
 
 # ------------------------------------------------------------------------------------------ KPI cards

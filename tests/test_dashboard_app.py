@@ -56,7 +56,7 @@ def test_ranking_page_renders_with_required_content(sample_path):
     text = _text(at)
     assert 'class="ll-topbar"' in text and "Liquidity Lens" in text                       # top bar (session, status, last update) and the logo in the sidebar
     assert "Mục tiêu" in text and "Đối tượng" in text                                       # inside the expander at the bottom
-    assert "Phiên 18/11/2026" in text and "Cập nhật gần nhất" in text
+    assert "phiên 18/11/2026" in text and "Dữ liệu lịch sử" in text and "Cập nhật gần nhất" in text
     assert _cards(at) >= 3                                       # aggregate KPI cards (HTML)
     assert len(at.get("plotly_chart")) >= 2
     assert len(at.get("button_group")) == 2                      # board segmented control and quick-filter pills

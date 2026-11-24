@@ -31,10 +31,10 @@
   --alert-bg: #FFD6E3;    --alert-fg: #B4234A;     /* ALERT badge, alert colour of charts */
   --watch-bg: #FFFBDD;    --watch-fg: #7A5A00;     /* WATCH badge, note cards */
   --teal: #0E8F7E;        /* chart lines, icons, large accents (4.0:1 on white: not for small text) */
-  --ink: #0B2B2F;         /* main text; also the background of the sidebar */
-  --ink-raised: #14393E;  /* a surface one step above the ink: inputs and the expander of the dark sidebar */
-  --on-ink: #E6F4F2;      /* text on the dark sidebar (13.3:1) */
-  --on-ink-muted: #A9CFCB; /* secondary text on the dark sidebar (8.9:1) */
+  --ink: #0B2B2F;         /* main text, also on the sidebar */
+  --side-bg: #E6F8F5;     /* light sidebar and the pale end of the header band; ink on it is 13.6:1, muted text 6.1:1 */
+  --side-line: #CDEFEA;   /* thin right border of the sidebar and the border of its widgets */
+  --side-hover: #D4F3EE;  /* hover fill of a sidebar item; ink on it is 12.8:1, muted text 5.7:1 */
   --aqua-end: #3DC6F0;    /* blue-green end of the KPI gradient (aqua -> this): ink on it is 7.5:1, ink on aqua 9.5:1 */
   /* derived so that small text reaches 4.5:1 */
   --teal-text: #0A6F62;   /* accent text on white and on the beige page */
@@ -69,33 +69,34 @@ h2, h3 { color: var(--ink); font-weight: 700; letter-spacing: -0.2px; }
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- sidebar: dark ink panel, brand, pages as pills; every text on it is light (var(--on-ink)) ---- */
-[data-testid="stSidebar"] { background: var(--ink); border-right: 1px solid var(--ink-raised); }
-[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p { color: var(--on-ink); font-weight: 600; }
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { color: var(--on-ink-muted); }
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: var(--on-ink); }
+/* ---- sidebar: light panel (pale aqua), brand, pages as pills; text is ink, secondary text is muted (6.1:1), widgets are white ---- */
+[data-testid="stSidebar"] { background: var(--side-bg); border-right: 1px solid var(--side-line); }
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p { color: var(--ink); font-weight: 600; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { color: var(--muted); }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: var(--ink); }
 .ll-logo { display: flex; align-items: center; gap: 12px; padding: 6px 4px 14px; }
-.ll-logo-mark { width: 42px; height: 42px; border-radius: 14px; object-fit: cover; box-shadow: 0 0 0 1px var(--ink-raised); flex: none; }
-.ll-logo-title { white-space: nowrap; font-weight: 800; font-size: 1rem; color: var(--on-ink); line-height: 1.15; }
-.ll-logo-sub { font-size: 0.8rem; color: var(--on-ink-muted); }
-[data-testid="stSidebar"] label[data-testid="stRadioOption"] { border-radius: 14px; padding: 11px 14px; margin-bottom: 6px; width: 100%; color: var(--on-ink); background: transparent; }
-[data-testid="stSidebar"] label[data-testid="stRadioOption"] p { color: var(--on-ink); }
+.ll-logo-mark { width: 42px; height: 42px; border-radius: 14px; object-fit: cover; box-shadow: 0 0 0 1px var(--side-line); flex: none; }
+.ll-logo-title { white-space: nowrap; font-weight: 800; font-size: 1rem; color: var(--ink); line-height: 1.15; }
+.ll-logo-sub { font-size: 0.8rem; color: var(--muted); }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] { border-radius: 14px; padding: 11px 14px; margin-bottom: 6px; width: 100%; color: var(--ink); background: transparent; }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] p { color: var(--ink); }
 [data-testid="stSidebar"] label[data-testid="stRadioOption"] > div > div:first-child { display: none; }
-[data-testid="stSidebar"] label[data-testid="stRadioOption"]:hover { background: var(--ink-raised); }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"]:hover { background: var(--side-hover); }
 [data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] { background: var(--aqua); color: var(--ink); box-shadow: var(--shadow); border: 1px solid var(--aqua); }
 [data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] p { color: var(--ink); font-weight: 800; }
-[data-testid="stSidebar"] button { border-radius: 12px; background: transparent; color: var(--on-ink); border: 1px solid var(--on-ink-muted); }
-[data-testid="stSidebar"] button p { color: var(--on-ink); }
+[data-testid="stSidebar"] button { border-radius: 12px; background: var(--card); color: var(--ink); border: 1px solid var(--teal); }
+[data-testid="stSidebar"] button p { color: var(--ink); }
+[data-testid="stSidebar"] button:hover { background: var(--side-hover); }
 [data-baseweb="select"] > div { border-radius: 12px; }
-[data-testid="stSidebar"] [data-testid="stExpander"] { border-radius: 14px; background: var(--ink-raised); border: 1px solid var(--on-ink-muted); box-shadow: none; padding: 0; }
-[data-testid="stSidebar"] [data-testid="stExpander"] summary { color: var(--on-ink); }
-[data-testid="stSidebar"] [data-testid="stExpander"] summary p { color: var(--on-ink); }
+[data-testid="stSidebar"] [data-testid="stExpander"] { border-radius: 14px; background: var(--card); border: 1px solid var(--side-line); box-shadow: none; padding: 0; }
+[data-testid="stSidebar"] [data-testid="stExpander"] summary { color: var(--ink); }
+[data-testid="stSidebar"] [data-testid="stExpander"] summary p { color: var(--ink); }
 
-/* ---- top band (pink, chips centred) and page head ---- */
-.ll-topbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; margin-bottom: 14px; padding: 10px 12px; border-radius: 22px; background: var(--alert-bg); color: var(--ink); }
-/* the band behind the chips: a gradient 300% wide whose first and last stop are equal (after lucian-uxui #263, MIT); it only moves in the motion block */
+/* ---- top band (aqua to pale aqua, chips centred) and page head ---- */
+.ll-topbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; margin-bottom: 14px; padding: 10px 12px; border-radius: 22px; background: linear-gradient(90deg, var(--aqua), var(--side-bg)); color: var(--ink); }
+/* the band behind the chips: aqua to pale aqua (the picture at rest), a gradient 200% wide whose first and last stop are equal (after lucian-uxui #263, MIT); it only moves in the motion block */
 .ll-topbar { position: relative; overflow: hidden; isolation: isolate; }
-.ll-topbar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--alert-bg), color-mix(in srgb, var(--aqua) 24%, var(--alert-bg)), var(--alert-bg), color-mix(in srgb, var(--aqua-end) 20%, var(--alert-bg)), var(--alert-bg)); background-size: 300% 100%; }
+.ll-topbar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--aqua), var(--side-bg), var(--aqua)); background-size: 200% 100%; }
 .ll-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; font-size: 0.92rem; font-weight: 600; background: var(--card); color: var(--ink); max-width: 100%; white-space: nowrap; }
 .ll-st { font-weight: 800; }
 .ll-pill-ok .ll-st { color: var(--pos); } .ll-pill-warn .ll-st { color: var(--watch-fg); } .ll-pill-error .ll-st { color: var(--alert-fg); }
@@ -237,7 +238,7 @@ button[data-variant][data-selected="true"] p { color: var(--ink); font-weight: 7
   .ll-pulse::after { animation: ll-ring 1.6s ease-out infinite; }
 
   @keyframes ll-halo { from { opacity: 0.55; transform: scale(1); } to { opacity: 0; transform: scale(1.22); } }
-  @keyframes ll-flow { to { background-position: -300% 0; } }
+  @keyframes ll-flow { to { background-position: -200% 0; } }
   @keyframes ll-flash { from { opacity: 1; } to { opacity: 0; } }
   @keyframes ll-flash-b { from { opacity: 1; } to { opacity: 0; } }
   @keyframes ll-ring { 0% { opacity: 0.7; transform: scale(1); } 100% { opacity: 0; transform: scale(2.6); } }

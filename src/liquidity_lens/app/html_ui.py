@@ -120,7 +120,9 @@ def topbar_html(day: date | None, level: str, label: str, last, replay: bool = F
     shown = "chưa có" if not _ok(last) else f"{last:%Y-%m-%d %H:%M:%S}"
     session = "Chưa có phiên" if day is None else f"Phiên {day:%d/%m/%Y}"
     lead = '<span class="ll-pulse"></span>Đang phát lại · ' if replay else ""
-    return (f'<div class="ll-topbar"><span class="ll-pill ll-pill-{_e(level)}">{lead}{_e(session)} · <span class="ll-st">{_e(label.split(" (")[0])}</span></span>'
+    text = label.split(" (")[0]
+    head = "" if day is not None and f"{day:%d/%m/%Y}" in text else f"{_e(session)} · "          # the label of a collected day already names the session
+    return (f'<div class="ll-topbar"><span class="ll-pill ll-pill-{_e(level)}">{lead}{head}<span class="ll-st">{_e(text)}</span></span>'
             f'<span class="ll-pill ll-pill-time">Cập nhật gần nhất {_e(shown)}</span></div>')
 
 

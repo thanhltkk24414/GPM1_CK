@@ -106,7 +106,7 @@ def pairs() -> list[tuple[str, str, str]]:
     return [
         ("main text on card (white)", ink, white), ("main text on page (sand)", ink, sand),
         ("text on aqua (logo tile, HNX badge only)", ink, aqua), ("text on soft aqua: hero card, selected pill", ink, t["aqua-soft"]),
-        ("text on the pink top band", ink, t["alert-bg"]), ("muted text on soft aqua", t["muted"], t["aqua-soft"]),
+        ("text on the aqua end of the top band", ink, aqua), ("muted text on soft aqua", t["muted"], t["aqua-soft"]),
         ("muted text on card", t["muted"], white), ("muted text on page", t["muted"], sand),
         ("accent text (teal-text) on card", t["teal-text"], white), ("accent text (teal-text) on page", t["teal-text"], sand),
         ("ALERT badge", t["alert-fg"], t["alert-bg"]), ("WATCH badge and note card", t["watch-fg"], t["watch-bg"]),
@@ -136,7 +136,7 @@ def test_text_on_aqua_is_the_ink_colour_never_white():
     # second style round: the hero card is a gradient aqua -> blue-green and the selected pill of the dark sidebar is aqua; both carry the ink colour
     for sel in (".ll-kpi-hero", '[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"]'):
         assert sel in body and "var(--aqua)" in body[sel] and "var(--ink)" in body[sel], sel
-    assert "var(--alert-bg)" in body[".ll-topbar"] and "var(--ink)" in body[".ll-topbar"]
+    assert "var(--ink)" in body[".ll-topbar"] and "alert-bg" not in body[".ll-topbar"]
 
 
 # ------------------------------------------------------------------------------------------ motion
@@ -238,9 +238,9 @@ def _rules():
     return {pre: b for pre, b in _blocks(CSS)}
 
 
-def test_top_band_is_pink_and_centred():
+def test_top_band_is_aqua_and_centred():
     band = _merged(CSS)[".ll-topbar"]
-    assert "var(--alert-bg)" in band and "justify-content: center" in band
+    assert "var(--ink)" in band and "justify-content: center" in band
 
 
 def test_rail_header_chip_is_one_centred_line():

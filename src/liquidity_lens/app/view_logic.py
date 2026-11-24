@@ -59,9 +59,13 @@ def sample_banner(info: dict | None) -> str | None:
     return f"Đang xem dữ liệu mẫu trích ({info['n_symbols']} mã{when}), không phải toàn thị trường."
 
 
-def connection_status(status: pd.DataFrame, now: datetime, sample: bool = False) -> ConnectionStatus:
+def connection_status(status: pd.DataFrame, now: datetime, sample: bool = False, day: date | None = None) -> ConnectionStatus:
     """Connection status from queries.data_status (one row) and the current time. `sample`: the database is the submission's data_sample,
-    whose raw_message is empty by design, so there is no live stream to report."""
+    whose raw_message is empty by design, so there is no live stream to report.
+
+    `day` is the day the dashboard is VIEWING (None: judge by the current clock only, as before). A viewed day that is in config.MARKET_HOLIDAYS is a holiday;
+    any other viewed day before today is a collected, finished session ("Dữ liệu lịch sử"), whatever today is (a holiday today does not make 23/11 a holiday);
+    only the viewed day = today gets the live states (receiving, lost, lunch, closed)."""
     row = status.iloc[0]
     if sample and (int(row["frames_total"]) == 0 or pd.isna(row["last_received_at"])):
         return ConnectionStatus("idle", "DB mẫu: không có luồng trực tiếp", "raw_message của DB mẫu để trống; các trang bên dưới đọc dữ liệu đã trích.")
@@ -72,10 +76,18 @@ def connection_status(status: pd.DataFrame, now: datetime, sample: bool = False)
     last = pd.Timestamp(row["last_received_at"]).tz_convert(config.TZ) if pd.notna(row["last_received_at"]) else None
     when = f"Khung cuối lúc {last:%Y-%m-%d %H:%M:%S}" if last is not None else "Chưa có khung nào"
     ago = f"{age:.0f} giây" if age < 120 else f"{age / 60:.0f} phút" if age < 7200 else f"{age / 3600:.0f} giờ"
+    today = now.astimezone(config.TZ).date()
+    if day is not None and day.isoformat() in config.MARKET_HOLIDAYS:
+        return ConnectionStatus("idle", "Ngày nghỉ lễ, thị trường không giao dịch",
+                                f"{config.MARKET_HOLIDAYS[day.isoformat()]}: không có dữ liệu giao dịch ngày {day:%d/%m/%Y} là bình thường, không phải sự cố. "
+                                f"{when} (cách đây {ago}); collector có thể vẫn ghi sự kiện kết nối nhưng không có khung dữ liệu.")
+    if day is not None and day < today:
+        return ConnectionStatus("idle", f"Dữ liệu lịch sử · phiên {day:%d/%m/%Y}",
+                                f"Phiên {day:%d/%m/%Y} đã thu xong; các trang đọc dữ liệu đã lưu, không kiểm tra luồng trực tiếp. {when} (cách đây {ago}).")
     phase = market_phase(now)
     if phase == "holiday":
         return ConnectionStatus("idle", "Ngày nghỉ lễ, thị trường không giao dịch",
-                                f"{config.MARKET_HOLIDAYS[now.astimezone(config.TZ).date().isoformat()]}: không có dữ liệu giao dịch hôm nay là bình thường, không phải sự cố. "
+                                f"{config.MARKET_HOLIDAYS[today.isoformat()]}: không có dữ liệu giao dịch hôm nay là bình thường, không phải sự cố. "
                                 f"{when} (cách đây {ago}); collector có thể vẫn ghi sự kiện kết nối nhưng không có khung dữ liệu.")
     if phase == "closed":
         return ConnectionStatus("idle", "Ngoài giờ giao dịch / phiên đã đóng", f"{when} (cách đây {ago}). Không kiểm tra luồng dữ liệu ngoài giờ giao dịch.")
@@ -181,7 +193,7 @@ chưa khớp tổng cộng 0,5 tỷ đồng trong ngày (tính đến hết phú
 thành một đợt khi hiển thị.
 
 **Giới hạn đã biết.**
-- Ngưỡng hiện là tạm thời, hiệu chỉnh và đánh giá trên cùng dữ liệu (xem nhãn ở trang Cảnh báo); chưa có kiểm định ngoài mẫu. Ngưỡng sẽ được hiệu chỉnh chính thức sau phiên 24/11 (dự kiến trên các phiên 18, 19, 23 và 24/11) và đánh giá ngoài mẫu từ 25/11.
+- Ngưỡng hiện là tạm thời, hiệu chỉnh và đánh giá trên cùng dữ liệu (xem nhãn ở trang Cảnh báo); chưa có kiểm định ngoài mẫu. Ngưỡng sẽ được hiệu chỉnh chính thức trên các phiên 18, 19, 23 và 25/11 (24/11 là ngày nghỉ lễ) và đánh giá ngoài mẫu từ 26/11.
 - Ngày nghỉ lễ không có phiên giao dịch: các ngày trong `config.MARKET_HOLIDAYS` (hiện có 24/11/2026, Ngày Văn hóa Việt Nam, theo chủ dự án) được báo là ngày nghỉ lễ chứ không phải mất kết nối; ngày lễ khác chưa có trong danh sách sẽ bị coi là ngày giao dịch.
 - Mới có ít phiên dữ liệu; khối lượng chỉ được đối chiếu với `securitiesSummary` cho một số mã mỗi ngày (xem dòng `volume` ở trên).
 - Cờ phiên UPCOM đến trễ khoảng 1 giây ở một số mốc đổi phiên nên một ít snapshot đầu phiên bị loại.
@@ -476,6 +488,30 @@ def slippage_note() -> str:
 
 
 SLIPPAGE_LABEL = "Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo."
+
+
+_MD_SPECIAL = re.compile(r"([\\`*_\[\]#~$<>|])")
+_MD_LINE_START = re.compile(r"(?m)^(\s*)([-+])(?=\s)")
+
+
+def md_escape(text) -> str:
+    """Text safe to pass to st.markdown, st.caption, st.info, st.warning, st.error or st.write: Markdown characters are escaped with a backslash, so a leading '#' is
+    not a heading, '_' and '*' do not italicise and '[a](b)' is not a link; a '-' or '+' that starts a line is not a list item. None gives ''. Use it for every
+    string that comes from the database, a file or an exception (the fixed texts of the page are written as Markdown on purpose)."""
+    if text is None:
+        return ""
+    escaped = _MD_SPECIAL.sub(lambda m: "\\" + m.group(1), str(text))
+    return _MD_LINE_START.sub(lambda m: m.group(1) + "\\" + m.group(2), escaped)
+
+
+DEPTH_BILLION_FORMAT = "%.2f"
+
+
+def with_depth_billion(table: pd.DataFrame) -> pd.DataFrame:
+    """Copy of the ranking table with `depth_vnd3_ty`: the median 3-level depth (bid + ask) in billions of VND (column depth_vnd3_median is in VND). Shown with two decimals."""
+    out = table.copy()
+    out["depth_vnd3_ty"] = out["depth_vnd3_median"] / 1e9
+    return out
 
 
 def dash_if_missing(x: float | None, digits: int = 1) -> str:
