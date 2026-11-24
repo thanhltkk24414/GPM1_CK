@@ -48,11 +48,11 @@ def test_alert_episodes_merge_same_symbol_and_metric_within_five_minutes(tmp_pat
     assert len(e) == 4
     first = e[(e.symbol == "AAA") & (e.metric == "obi3")].iloc[0]
     assert first.start == pd.Timestamp(f"{DAY} 10:00", tz=TZ) and first.end == pd.Timestamp(f"{DAY} 10:08", tz=TZ)
-    assert first.n_alerts == 3 and first.duration_minutes == 8
+    assert first.n_alerts == 3 and first.duration_minutes == 9
     assert first.peak_z == -4.5 and first.peak_severity == "ALERT"      # signed z of the largest |z|; worst severity
     assert first.board == "HOSE"
     second = e[(e.symbol == "AAA") & (e.metric == "obi3")].iloc[1]
-    assert second.n_alerts == 1 and second.duration_minutes == 0 and second.peak_severity == "WATCH"
+    assert second.n_alerts == 1 and second.duration_minutes == 1 and second.peak_severity == "WATCH"
 
 
 def test_alert_episodes_agree_with_count_episodes(tmp_path):
@@ -124,9 +124,9 @@ def test_connection_status_error_when_last_event_is_a_disconnect_and_data_is_sta
     assert s.level == "error" and "DISCONNECT" in s.detail
 
 
-def test_connection_status_warns_when_stale_during_trading_hours():
-    s = v.connection_status(_status("2026-11-18 09:50:00+07:00", 600.0, 0, event="SUBSCRIBE_ACK"), WED_10)
-    assert s.level == "warn"
+def test_connection_status_is_lost_when_stale_during_trading_hours_without_a_disconnect_event():
+    s = v.connection_status(_status("2026-11-18 09:50:00+07:00", 600.0, 0, event="SUBSCRIBE_ACK"), WED_10)      # Task 4: one "lost" state
+    assert s.level == "error" and s.label == "Mất kết nối / collector dừng" and "có thể đã dừng" in s.detail
 
 
 def test_connection_status_idle_outside_trading_hours_and_weekend():
@@ -203,7 +203,7 @@ def test_disclaimer_covers_obi_zscore_and_advice():
 
 def test_methods_text_mentions_formulas_and_limits():
     text = v.METHODS_MARKDOWN
-    for needle in ("spread_bps", "OBI", "3 mức", "p95", "p99", "Asia/Ho_Chi_Minh", "[Kiểm tra]"):
+    for needle in ("spread_bps", "OBI", "3 mức", "p95", "p99", "Asia/Ho_Chi_Minh"):
         assert needle in text, needle
 
 

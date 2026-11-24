@@ -31,6 +31,51 @@ def spread_bps(b: BookSnapshot) -> float | None:
     return spread / mid * 10000
 
 
+def tick_size(price: float | None, exchange: str | None, symbol: str | None = None) -> int | None:
+    """Price step (VND) of a stock quote at `price` on `exchange`, or None when the board is not HOSE, HNX or UPCOM or the price is not positive.
+
+    Table (verified by the project owner from HDBS "Hướng dẫn GD CKCS" 11/2025 and DNSE "Cập nhật quy định giao dịch sau KRX"; to be re-checked
+    against the regulation in force when it changes):
+      HOSE, shares and closed-end funds: price < 10,000 -> 10; 10,000 <= price < 50,000 -> 50 (the last quote of the band is 49,950); price >= 50,000 -> 100.
+      HOSE, ETF and covered warrants: 10 at every price. A symbol that is not three characters long is treated as one of them
+      (Vietnamese stock codes have exactly three characters; docs/design.md, section on limits).
+      HNX and UPCOM, continuous matching of shares: 100.
+    Evaluated at the mid price, so a quote that straddles a band edge can give a spread that is not a whole number of ticks.
+    """
+    if price is None or not price > 0 or exchange not in ("HOSE", "HNX", "UPCOM"):
+        return None
+    if exchange != "HOSE":
+        return 100
+    if symbol is not None and len(symbol) != 3:
+        return 10
+    return 10 if price < 10_000 else 50 if price < 50_000 else 100
+
+
+def ticks_between(bid: float | None, ask: float | None, exchange: str | None, symbol: str | None = None) -> float | None:
+    """Number of price steps between `bid` and `ask`, counted on the price grid: when the two prices lie in different step bands (HOSE shares: edges at
+    10,000 and 50,000) the steps of each band are added. Example: bid 49,550 and ask 52,900 on HOSE -> 450 / 50 + 2,900 / 100 = 9 + 29 = 38.
+    Inside one band this is (ask - bid) / step, as before. A price that is not on the grid gives a fraction (the integrity check looks for those).
+    None when a price is missing, ask <= bid, or the exchange is not HOSE, HNX or UPCOM. The step table and its sources: tick_size."""
+    if bid is None or ask is None or not ask > bid or tick_size(bid, exchange, symbol) is None:
+        return None
+    if exchange != "HOSE" or (symbol is not None and len(symbol) != 3):
+        return (ask - bid) / tick_size(bid, exchange, symbol)
+    total, lo = 0.0, float(bid)
+    for edge, step in ((10_000, 10), (50_000, 50)):               # bands: < 10,000 step 10; < 50,000 step 50; above step 100
+        if lo < edge:
+            top = min(float(ask), edge)
+            total += (top - lo) / step
+            lo = top
+        if lo >= ask:
+            return total
+    return total + (float(ask) - lo) / 100
+
+
+def depth_vnd_3(b: BookSnapshot) -> int:
+    """Value in VND of the best three levels of both sides: sum(price x quantity) over 3 bid levels plus 3 ask levels."""
+    return depth_value(b, "bid", 3) + depth_value(b, "ask", 3)
+
+
 def spread_ticks(b: BookSnapshot, tick: int) -> float | None:
     spread = spread_abs(b)
     if spread is None or tick <= 0:

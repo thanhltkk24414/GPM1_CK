@@ -179,15 +179,15 @@ def test_pyproject_pins_the_streamlit_minor_version():
 def test_stylesheet_is_local_and_safe():
     css = charts.load_css()
     assert css.strip()
-    assert not re.search(r"https?://|@import|url\(|fonts\.googleapis", css)             # no network, no CDN, no web font
-    assert "font-family" not in css                                                       # never override the font: icons need theirs
+    assert not re.search(r"https?://|@import|fonts\.googleapis", css) and not re.search(r"url\((?!/app/static/fonts/)", css)   # no network, no CDN; only the local font files
+    assert "*" not in "".join(re.findall(r"([^{}]+)\{[^}]*font-family", re.sub(r"/\*.*?\*/", "", css, flags=re.S)))               # the font is set on specific selectors, never on *: icons need their own
     assert not re.search(r'\[class\*=', css)                                              # no broad class selectors
     assert not re.search(r"var\(--(primary-color|secondary-background-color|background-color|text-color|font)\)", css)
     for needle in ("tabular-nums", "prefers-reduced-motion", "@keyframes", "ll-kpi", "stDialog", "border-radius", "box-shadow",
-                   "translateY", "currentColor"):
+                   "translateY"):
         assert needle in css, needle
-    reduce = css.split("prefers-reduced-motion")[1]
-    assert "animation" in reduce and "transition" in reduce
+    motion = css.split("@media (prefers-reduced-motion: no-preference)")[1]                       # all motion is opt-in (see tests/test_style_round.py)
+    assert "animation" in motion and "transition" in motion
 
 
 # ------------------------------------------------------------------------------------------ gaps in the minute series

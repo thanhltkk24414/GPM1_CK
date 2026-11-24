@@ -1,0 +1,41 @@
+﻿symbol,board,last_price,spread_bps_median,spread_ticks_median,slippage_buy_bps,depth_vnd3_ty,gtgd_ty,bang,thu_tu
+DIG,HOSE,9880,10.096,1.0,5.043,0.823,30.024,"cu: spread bps, khong loc",1
+NVL,HOSE,9890,10.199,1.0,5.099,3.19,93.198,"cu: spread bps, khong loc",2
+NAF,HOSE,48250,10.411,1.0,5.179,3.839,16.554,"cu: spread bps, khong loc",3
+VPL,HOSE,96000,10.422,1.0,5.184,2.32,50.56,"cu: spread bps, khong loc",4
+VIP,HOSE,9650,10.422,1.0,,0.056,0.183,"cu: spread bps, khong loc",5
+REE,HOSE,46500,10.828,1.0,16.346,2.634,48.622,"cu: spread bps, khong loc",6
+HHV,HOSE,9210,10.923,1.0,5.414,0.737,21.027,"cu: spread bps, khong loc",7
+FPT,HOSE,46850,10.947,1.0,5.345,10.652,778.256,"cu: spread bps, khong loc",8
+VAB,HOSE,9000,11.154,1.0,11.123,1.664,3.263,"cu: spread bps, khong loc",9
+SAB,HOSE,43000,11.772,1.0,12.905,2.172,18.676,"cu: spread bps, khong loc",10
+SIP,HOSE,42400,11.855,1.0,,0.434,4.36,"cu: spread bps, khong loc",11
+VIC,HOSE,245700,12.308,3.0,2.045,6.153,324.261,"cu: spread bps, khong loc",12
+DGW,HOSE,38750,12.995,1.0,25.845,0.972,29.57,"cu: spread bps, khong loc",13
+CTD,HOSE,73200,13.918,1.0,27.36,1.477,38.062,"cu: spread bps, khong loc",14
+BCM,HOSE,36150,13.996,1.0,20.79,1.098,9.34,"cu: spread bps, khong loc",15
+FRT,HOSE,148000,14.055,2.0,22.275,1.106,53.269,"cu: spread bps, khong loc",16
+MWG,HOSE,70900,14.174,1.0,9.04,11.627,172.735,"cu: spread bps, khong loc",17
+GAS,HOSE,69300,14.358,1.0,,1.842,26.475,"cu: spread bps, khong loc",18
+MSH,HOSE,34800,14.42,1.0,14.265,0.798,6.166,"cu: spread bps, khong loc",19
+MSN,HOSE,69100,14.461,1.0,7.21,5.719,131.985,"cu: spread bps, khong loc",20
+VIC,HOSE,245700,12.308,3.0,2.045,6.153,324.261,"moi: slippage mua 100tr, GTGD>=1 ty",1
+DIG,HOSE,9880,10.096,1.0,5.043,0.823,30.024,"moi: slippage mua 100tr, GTGD>=1 ty",2
+NVL,HOSE,9890,10.199,1.0,5.099,3.19,93.198,"moi: slippage mua 100tr, GTGD>=1 ty",3
+NAF,HOSE,48250,10.411,1.0,5.179,3.839,16.554,"moi: slippage mua 100tr, GTGD>=1 ty",4
+VPL,HOSE,96000,10.422,1.0,5.184,2.32,50.56,"moi: slippage mua 100tr, GTGD>=1 ty",5
+FPT,HOSE,46850,10.947,1.0,5.345,10.652,778.256,"moi: slippage mua 100tr, GTGD>=1 ty",6
+HHV,HOSE,9210,10.923,1.0,5.414,0.737,21.027,"moi: slippage mua 100tr, GTGD>=1 ty",7
+PPC,HOSE,8100,36.878,3.0,6.177,0.176,1.452,"moi: slippage mua 100tr, GTGD>=1 ty",8
+SCS,HOSE,39000,25.608,2.0,6.406,0.362,3.31,"moi: slippage mua 100tr, GTGD>=1 ty",9
+MSN,HOSE,69100,14.461,1.0,7.21,5.719,131.985,"moi: slippage mua 100tr, GTGD>=1 ty",10
+MCP,HOSE,31300,16.0,1.0,7.981,0.661,1.353,"moi: slippage mua 100tr, GTGD>=1 ty",11
+DGC,HOSE,30550,16.353,1.0,8.15,2.202,8.652,"moi: slippage mua 100tr, GTGD>=1 ty",12
+VHM,HOSE,61500,16.598,1.0,8.163,10.246,245.378,"moi: slippage mua 100tr, GTGD>=1 ty",13
+CTG,HOSE,30350,16.764,1.0,8.258,10.421,137.54,"moi: slippage mua 100tr, GTGD>=1 ty",14
+BID,HOSE,30100,16.736,1.0,8.285,5.107,99.736,"moi: slippage mua 100tr, GTGD>=1 ty",15
+VPI,HOSE,58100,17.256,1.0,8.613,6.143,79.943,"moi: slippage mua 100tr, GTGD>=1 ty",16
+TCX,HOSE,27800,18.034,1.0,8.937,2.8,49.506,"moi: slippage mua 100tr, GTGD>=1 ty",17
+GVR,HOSE,27850,18.034,1.0,9.001,1.712,18.125,"moi: slippage mua 100tr, GTGD>=1 ty",18
+MWG,HOSE,70900,14.174,1.0,9.04,11.627,172.735,"moi: slippage mua 100tr, GTGD>=1 ty",19
+VCK,HOSE,26500,18.957,1.0,9.39,4.122,61.25,"moi: slippage mua 100tr, GTGD>=1 ty",20

@@ -80,8 +80,8 @@ AUCTION_WINDOWS_BY_BOARD = {                                       # phase name 
 # arbitrary constants: WATCH at the 95th percentile, ALERT at the 99th, computed separately for obi3, spread_bps and
 # volume and pooled over the three boards (alert rates per board were within a similar range on 2026-11-18).
 # Calibration sessions are listed here, not hardcoded in code. Thresholds are PROVISIONAL (calibrated in sample) until
-# at least THRESHOLD_FINAL_MIN_SESSIONS calibration sessions have stored z-scores. Plan (docs/design.md section 12): calibrate on 18, 19, 23, 24/11
-# (20/11 is a partial session) and report the alert rate out of sample on the days after 24/11. [Giả định] dates below are what exists today.
+# at least THRESHOLD_FINAL_MIN_SESSIONS calibration sessions have stored z-scores. Plan (docs/design.md section 12): calibrate on 18, 19, 23, 25/11
+# (20/11 is a partial session, 24/11 is a market holiday) and report the alert rate out of sample from 26/11. [Giả định] dates below are what exists today.
 CALIBRATION_DATES = ("2026-11-18",)
 ALERT_WATCH_PERCENTILE = 0.95
 ALERT_ALERT_PERCENTILE = 0.99
@@ -97,3 +97,61 @@ SPREAD_SIGMA_FLOOR_REL = 0.10
 
 # Rehearsal session (collector started late, a test of the pipeline): left out of the report tables by default.
 REHEARSAL_DATES = ("2026-11-17",)
+
+
+# Days with known lost data, shown as the note of the volume reconciliation table (analytics/validation.py).
+# Source: docs/design.md section 12 (incident 2026-11-20: 0 frames from 13:00 to 14:17 on a socket that looked open).
+KNOWN_DATA_LOSS = {"2026-11-20": "mất dữ liệu 13:00–14:18"}
+
+
+# Ranking by slippage (app/view_logic.py): a symbol whose share of minute bars WITH a slippage number (three levels deep enough for the amount) is
+# under this percentage is ranked last and shows "không đủ độ sâu", so a thin book cannot look good from the few minutes in which it happened to be deep.
+SLIPPAGE_MIN_DEPTH_SHARE_PCT = 50.0
+
+
+# ---------------------------------------------------------------------------------------------------- z-score method and alert rules (Task 3)
+# Method of the rolling z-score of materialize: "standard" = (x - mean) / std (decision of the project owner, 23/11/2026, after comparing the three variants of
+# docs/validation/zscore_methods_comparison.csv); "robust" = (x - median) / (1.4826 x MAD) over the same 30-bar window and 15-observation minimum is kept as an
+# option: on a sparse series the MAD is almost 0 and robust z explodes (docs/design.md section 2.3). The name is ZSCORE_METHOD.
+ZSCORE_METHOD = "standard"
+
+# Floor of the divisor for volume, like SPREAD_SIGMA_FLOOR_REL for spread: sigma_eff = max(sigma, VOLUME_SIGMA_FLOOR_REL x |median|, VOLUME_SIGMA_FLOOR_ABS).
+# A thin symbol trades a few hundred shares a minute with almost no spread around that, so a sigma of a few shares makes any trade look enormous.
+# The relative floor scales with the symbol; the absolute floor (shares) is the size under which a change is within the lot granularity (100 shares)
+# and the noise of a thin symbol: 1,000 shares = 10 round lots (a lot is 100 shares), the table of docs/design.md section 2.3 shows its effect.
+VOLUME_SIGMA_FLOOR_REL = 0.10
+VOLUME_SIGMA_FLOOR_ABS = 1000.0
+
+# Absolute floors of the divisor for OBI3 and spread_bps: the 10th percentile of the ROLLING sigma (sample std of the 30-bar window, at least 15 observations,
+# same groups as the z-score) of the calibration session. Computed by scripts/compute_sigma_floors.py on 2026-11-23 from the session 2026-11-18
+# (46,145 windows per metric). The spread floor is applied with the relative one: sigma_eff = max(sigma, SPREAD_SIGMA_FLOOR_REL x |mean|, this value).
+SIGMA_FLOOR_SOURCE = {"computed_on": "2026-11-23", "session": "2026-11-18", "percentile": 0.10, "window": 30, "min_periods": 15}
+OBI3_SIGMA_FLOOR_ABS = 0.05829
+# Spread_bps: the p10 floor (0.01508 bps) was far under the relative floor (3 bps at a 30 bps spread) and 8.5% of the windows had sigma = 0, so p10 meant nothing.
+# It is replaced (decision of the project owner, 23/11/2026) by a floor in price steps: sigma_eff = max(sigma, SPREAD_SIGMA_FLOOR_REL x |mean|, k x tick_bps) with
+# tick_bps = tick_size(mid, board) / mid x 10^4 of the bar itself and k = SPREAD_SIGMA_FLOOR_TICKS. The spread moves in whole ticks, so z is about the number of ticks
+# the spread widened against its usual level. docs/design.md section 2.3.
+SPREAD_SIGMA_FLOOR_ABS_BPS = 0.0
+SPREAD_SIGMA_FLOOR_TICKS = 1.0
+
+# An ALERT needs |z| at or above the ALERT threshold in this many consecutive minutes of the same symbol and metric; a single minute is only a WATCH.
+ALERT_MIN_CONSECUTIVE_MINUTES = 2
+
+# No alert at all (neither WATCH nor ALERT) while the cumulative traded value of the symbol in the session, up to the end of the alert minute, is under
+# this many VND (ATO and ATC included, like the "GTGD" of the dashboard): below it a z-score of a thin symbol says little.
+ALERT_MIN_CUM_TRADE_VALUE_VND = 500_000_000
+
+
+# ---------------------------------------------------------------------------------------------------- connection status of the dashboard (Task 4)
+# Local hours (Monday to Friday) of the status "Đang nhận dữ liệu / Mất kết nối" (morning and afternoon), the lunch break lies between the two. A public holiday is not
+# known and counts as a trading day. 09:00 is the start of the ATO of HOSE and of the session of HNX and UPCOM; 15:00 is the end of the UPCOM and HNX sessions.
+STATUS_SESSIONS = ((time(9, 0), time(11, 30)), (time(13, 0), time(15, 0)))
+# The newest frame of raw_message older than this many seconds, inside a session, means the connection is lost or the collector has stopped. On the 4 collected days
+# every minute of 09:00-11:30 and 13:00-14:45 had frames (the quietest, 14:37 of 23/11, had 733) except 13:00-14:17 of 20/11, the incident of docs/design.md section 12.
+STATUS_STALE_SECONDS = 60
+
+
+# Days on which the exchanges are closed although it is a weekday. The dashboard shows "Ngày nghỉ lễ, thị trường không giao dịch" instead of "Mất kết nối / collector dừng".
+# Source of 2026-11-24, Ngày Văn hóa Việt Nam: given by the project owner on 2026-11-24 (the DB of that day holds only collector events, no frame). There is no official
+# holiday calendar in this repository: add other days here; a holiday that is not listed is treated as a trading day.
+MARKET_HOLIDAYS = {"2026-11-24": "Ngày Văn hóa Việt Nam"}

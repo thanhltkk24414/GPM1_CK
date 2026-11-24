@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from liquidity_lens.analytics.alerts import AlertRules
 from liquidity_lens.analytics.materialize import materialize_metrics
 from liquidity_lens.collector.pipeline import Pipeline
 from liquidity_lens.config import TZ
@@ -73,6 +74,7 @@ def build_sample_db(path: Path) -> Path:
         t += timedelta(minutes=1)
         i += 1
     p.flush()
-    materialize_metrics(conn, DAY, window=10, min_periods=5, watch=2.0, alert=3.0)
+    materialize_metrics(conn, DAY, window=10, min_periods=5, watch=2.0, alert=3.0, zscore_method="standard", volume_sigma_floor_rel=0.0,
+                        volume_sigma_floor_abs=0.0, alert_rules=AlertRules())    # the rules before Task 3: the sample data trades far less than 0.5 billion VND
     conn.close()
     return path

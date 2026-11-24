@@ -115,5 +115,5 @@ def test_ranking_page_has_the_slippage_column_when_it_is_fast_enough(tmp_path, m
     path = S.build_sample_db(tmp_path / "ui2.db")
     at = _page(path)
     assert not at.exception
-    assert "slippage_buy_bps" in at.dataframe[0].value.columns
+    assert {"slip_buy_1b_median", "slip_buy_100m_median", "depth_ok_1b_pct"} <= set(at.dataframe[0].value.columns)     # median over the minute bars
     assert v.SLIPPAGE_LABEL in _text(at)

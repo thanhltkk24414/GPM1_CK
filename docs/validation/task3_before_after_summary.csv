@@ -1,0 +1,5 @@
+﻿day,alerts_before,episodes_before,ALERT_before,WATCH_before,symbols_with_alert_before,max_abs_z_before,alerts_after,episodes_after,ALERT_after,WATCH_after,symbols_with_alert_after,max_abs_z_after
+2026-11-18,6549,3717,1311,5238,445,360.441,5408,2168,593,4815,272,780.675
+2026-11-19,6417,3654,1222,5195,436,250.318,5444,2075,722,4722,258,773.05
+2026-11-20,3810,2223,732,3078,416,106.356,2799,1164,323,2476,223,321.058
+2026-11-23,6047,3516,1186,4861,406,251.146,4933,1948,662,4271,251,2400.0

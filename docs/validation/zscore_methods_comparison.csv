@@ -1,0 +1,249 @@
+﻿variant,day,scope,measure,value
+0,2026-11-18,all,alerts,6549.0
+0,2026-11-18,all,episodes,3717.0
+0,2026-11-18,all,ALERT,1311.0
+0,2026-11-18,all,WATCH,5238.0
+0,2026-11-18,all,symbols_with_alert,445.0
+0,2026-11-18,obi3,n_z,46034.0
+0,2026-11-18,obi3,max_abs_z,63.66
+0,2026-11-18,obi3,bars_abs_z_gt_50,1.0
+0,2026-11-18,spread_bps,n_z,46034.0
+0,2026-11-18,spread_bps,max_abs_z,78.59
+0,2026-11-18,spread_bps,bars_abs_z_gt_50,1.0
+0,2026-11-18,volume,n_z,38885.0
+0,2026-11-18,volume,max_abs_z,360.44
+0,2026-11-18,volume,bars_abs_z_gt_50,7.0
+0,2026-11-19,all,alerts,6417.0
+0,2026-11-19,all,episodes,3654.0
+0,2026-11-19,all,ALERT,1222.0
+0,2026-11-19,all,WATCH,5195.0
+0,2026-11-19,all,symbols_with_alert,436.0
+0,2026-11-19,obi3,n_z,45057.0
+0,2026-11-19,obi3,max_abs_z,72.01
+0,2026-11-19,obi3,bars_abs_z_gt_50,1.0
+0,2026-11-19,spread_bps,n_z,45057.0
+0,2026-11-19,spread_bps,max_abs_z,176.26
+0,2026-11-19,spread_bps,bars_abs_z_gt_50,1.0
+0,2026-11-19,volume,n_z,39599.0
+0,2026-11-19,volume,max_abs_z,250.32
+0,2026-11-19,volume,bars_abs_z_gt_50,17.0
+0,2026-11-20,all,alerts,3810.0
+0,2026-11-20,all,episodes,2223.0
+0,2026-11-20,all,ALERT,732.0
+0,2026-11-20,all,WATCH,3078.0
+0,2026-11-20,all,symbols_with_alert,416.0
+0,2026-11-20,obi3,n_z,29472.0
+0,2026-11-20,obi3,max_abs_z,28.78
+0,2026-11-20,obi3,bars_abs_z_gt_50,0.0
+0,2026-11-20,spread_bps,n_z,29472.0
+0,2026-11-20,spread_bps,max_abs_z,40.59
+0,2026-11-20,spread_bps,bars_abs_z_gt_50,0.0
+0,2026-11-20,volume,n_z,24887.0
+0,2026-11-20,volume,max_abs_z,106.36
+0,2026-11-20,volume,bars_abs_z_gt_50,9.0
+0,2026-11-23,all,alerts,6047.0
+0,2026-11-23,all,episodes,3516.0
+0,2026-11-23,all,ALERT,1186.0
+0,2026-11-23,all,WATCH,4861.0
+0,2026-11-23,all,symbols_with_alert,406.0
+0,2026-11-23,obi3,n_z,43249.0
+0,2026-11-23,obi3,max_abs_z,71.19
+0,2026-11-23,obi3,bars_abs_z_gt_50,1.0
+0,2026-11-23,spread_bps,n_z,43249.0
+0,2026-11-23,spread_bps,max_abs_z,49.84
+0,2026-11-23,spread_bps,bars_abs_z_gt_50,0.0
+0,2026-11-23,volume,n_z,37336.0
+0,2026-11-23,volume,max_abs_z,251.15
+0,2026-11-23,volume,bars_abs_z_gt_50,14.0
+0,calibration 2026-11-18,obi3,watch_p95,2.62
+0,calibration 2026-11-18,obi3,alert_p99,4.27
+0,calibration 2026-11-18,spread_bps,watch_p95,2.17
+0,calibration 2026-11-18,spread_bps,alert_p99,5.295
+0,calibration 2026-11-18,volume,watch_p95,2.681
+0,calibration 2026-11-18,volume,alert_p99,8.521
+a,2026-11-18,all,alerts,5236.0
+a,2026-11-18,all,episodes,2957.0
+a,2026-11-18,all,ALERT,200.0
+a,2026-11-18,all,WATCH,5036.0
+a,2026-11-18,all,symbols_with_alert,284.0
+a,2026-11-18,obi3,n_z,46034.0
+a,2026-11-18,obi3,max_abs_z,63.66
+a,2026-11-18,obi3,bars_abs_z_gt_50,1.0
+a,2026-11-18,spread_bps,n_z,46034.0
+a,2026-11-18,spread_bps,max_abs_z,78.59
+a,2026-11-18,spread_bps,bars_abs_z_gt_50,1.0
+a,2026-11-18,volume,n_z,38885.0
+a,2026-11-18,volume,max_abs_z,360.44
+a,2026-11-18,volume,bars_abs_z_gt_50,7.0
+a,2026-11-19,all,alerts,5147.0
+a,2026-11-19,all,episodes,2871.0
+a,2026-11-19,all,ALERT,178.0
+a,2026-11-19,all,WATCH,4969.0
+a,2026-11-19,all,symbols_with_alert,271.0
+a,2026-11-19,obi3,n_z,45057.0
+a,2026-11-19,obi3,max_abs_z,72.01
+a,2026-11-19,obi3,bars_abs_z_gt_50,1.0
+a,2026-11-19,spread_bps,n_z,45057.0
+a,2026-11-19,spread_bps,max_abs_z,176.26
+a,2026-11-19,spread_bps,bars_abs_z_gt_50,1.0
+a,2026-11-19,volume,n_z,39599.0
+a,2026-11-19,volume,max_abs_z,250.32
+a,2026-11-19,volume,bars_abs_z_gt_50,17.0
+a,2026-11-20,all,alerts,2813.0
+a,2026-11-20,all,episodes,1603.0
+a,2026-11-20,all,ALERT,109.0
+a,2026-11-20,all,WATCH,2704.0
+a,2026-11-20,all,symbols_with_alert,233.0
+a,2026-11-20,obi3,n_z,29472.0
+a,2026-11-20,obi3,max_abs_z,28.78
+a,2026-11-20,obi3,bars_abs_z_gt_50,0.0
+a,2026-11-20,spread_bps,n_z,29472.0
+a,2026-11-20,spread_bps,max_abs_z,40.59
+a,2026-11-20,spread_bps,bars_abs_z_gt_50,0.0
+a,2026-11-20,volume,n_z,24887.0
+a,2026-11-20,volume,max_abs_z,106.36
+a,2026-11-20,volume,bars_abs_z_gt_50,9.0
+a,2026-11-23,all,alerts,4789.0
+a,2026-11-23,all,episodes,2770.0
+a,2026-11-23,all,ALERT,210.0
+a,2026-11-23,all,WATCH,4579.0
+a,2026-11-23,all,symbols_with_alert,261.0
+a,2026-11-23,obi3,n_z,43249.0
+a,2026-11-23,obi3,max_abs_z,71.19
+a,2026-11-23,obi3,bars_abs_z_gt_50,1.0
+a,2026-11-23,spread_bps,n_z,43249.0
+a,2026-11-23,spread_bps,max_abs_z,49.84
+a,2026-11-23,spread_bps,bars_abs_z_gt_50,0.0
+a,2026-11-23,volume,n_z,37336.0
+a,2026-11-23,volume,max_abs_z,251.15
+a,2026-11-23,volume,bars_abs_z_gt_50,14.0
+a,calibration 2026-11-18,obi3,watch_p95,2.62
+a,calibration 2026-11-18,obi3,alert_p99,4.27
+a,calibration 2026-11-18,spread_bps,watch_p95,2.17
+a,calibration 2026-11-18,spread_bps,alert_p99,5.295
+a,calibration 2026-11-18,volume,watch_p95,2.681
+a,calibration 2026-11-18,volume,alert_p99,8.521
+b,2026-11-18,all,alerts,5408.0
+b,2026-11-18,all,episodes,2168.0
+b,2026-11-18,all,ALERT,593.0
+b,2026-11-18,all,WATCH,4815.0
+b,2026-11-18,all,symbols_with_alert,272.0
+b,2026-11-18,obi3,n_z,46024.0
+b,2026-11-18,obi3,max_abs_z,138.69
+b,2026-11-18,obi3,bars_abs_z_gt_50,30.0
+b,2026-11-18,spread_bps,n_z,46034.0
+b,2026-11-18,spread_bps,max_abs_z,140.57
+b,2026-11-18,spread_bps,bars_abs_z_gt_50,93.0
+b,2026-11-18,volume,n_z,38885.0
+b,2026-11-18,volume,max_abs_z,780.67
+b,2026-11-18,volume,bars_abs_z_gt_50,163.0
+b,2026-11-19,all,alerts,5444.0
+b,2026-11-19,all,episodes,2075.0
+b,2026-11-19,all,ALERT,722.0
+b,2026-11-19,all,WATCH,4722.0
+b,2026-11-19,all,symbols_with_alert,258.0
+b,2026-11-19,obi3,n_z,45055.0
+b,2026-11-19,obi3,max_abs_z,173.12
+b,2026-11-19,obi3,bars_abs_z_gt_50,35.0
+b,2026-11-19,spread_bps,n_z,45057.0
+b,2026-11-19,spread_bps,max_abs_z,176.37
+b,2026-11-19,spread_bps,bars_abs_z_gt_50,58.0
+b,2026-11-19,volume,n_z,39599.0
+b,2026-11-19,volume,max_abs_z,773.05
+b,2026-11-19,volume,bars_abs_z_gt_50,175.0
+b,2026-11-20,all,alerts,2799.0
+b,2026-11-20,all,episodes,1164.0
+b,2026-11-20,all,ALERT,323.0
+b,2026-11-20,all,WATCH,2476.0
+b,2026-11-20,all,symbols_with_alert,223.0
+b,2026-11-20,obi3,n_z,29438.0
+b,2026-11-20,obi3,max_abs_z,86.45
+b,2026-11-20,obi3,bars_abs_z_gt_50,32.0
+b,2026-11-20,spread_bps,n_z,29472.0
+b,2026-11-20,spread_bps,max_abs_z,196.31
+b,2026-11-20,spread_bps,bars_abs_z_gt_50,23.0
+b,2026-11-20,volume,n_z,24887.0
+b,2026-11-20,volume,max_abs_z,321.06
+b,2026-11-20,volume,bars_abs_z_gt_50,108.0
+b,2026-11-23,all,alerts,4933.0
+b,2026-11-23,all,episodes,1948.0
+b,2026-11-23,all,ALERT,662.0
+b,2026-11-23,all,WATCH,4271.0
+b,2026-11-23,all,symbols_with_alert,251.0
+b,2026-11-23,obi3,n_z,43225.0
+b,2026-11-23,obi3,max_abs_z,137.16
+b,2026-11-23,obi3,bars_abs_z_gt_50,38.0
+b,2026-11-23,spread_bps,n_z,43249.0
+b,2026-11-23,spread_bps,max_abs_z,187.71
+b,2026-11-23,spread_bps,bars_abs_z_gt_50,31.0
+b,2026-11-23,volume,n_z,37336.0
+b,2026-11-23,volume,max_abs_z,2400.0
+b,2026-11-23,volume,bars_abs_z_gt_50,140.0
+b,calibration 2026-11-18,obi3,watch_p95,5.583
+b,calibration 2026-11-18,obi3,alert_p99,13.127
+b,calibration 2026-11-18,spread_bps,watch_p95,10.011
+b,calibration 2026-11-18,spread_bps,alert_p99,20.094
+b,calibration 2026-11-18,volume,watch_p95,9.452
+b,calibration 2026-11-18,volume,alert_p99,30.016
+c,2026-11-18,all,alerts,5311.0
+c,2026-11-18,all,episodes,2994.0
+c,2026-11-18,all,ALERT,216.0
+c,2026-11-18,all,WATCH,5095.0
+c,2026-11-18,all,symbols_with_alert,285.0
+c,2026-11-18,obi3,n_z,46034.0
+c,2026-11-18,obi3,max_abs_z,24.67
+c,2026-11-18,obi3,bars_abs_z_gt_50,0.0
+c,2026-11-18,spread_bps,n_z,46034.0
+c,2026-11-18,spread_bps,max_abs_z,78.59
+c,2026-11-18,spread_bps,bars_abs_z_gt_50,1.0
+c,2026-11-18,volume,n_z,38885.0
+c,2026-11-18,volume,max_abs_z,171.78
+c,2026-11-18,volume,bars_abs_z_gt_50,6.0
+c,2026-11-19,all,alerts,5240.0
+c,2026-11-19,all,episodes,2906.0
+c,2026-11-19,all,ALERT,182.0
+c,2026-11-19,all,WATCH,5058.0
+c,2026-11-19,all,symbols_with_alert,271.0
+c,2026-11-19,obi3,n_z,45057.0
+c,2026-11-19,obi3,max_abs_z,17.77
+c,2026-11-19,obi3,bars_abs_z_gt_50,0.0
+c,2026-11-19,spread_bps,n_z,45057.0
+c,2026-11-19,spread_bps,max_abs_z,176.26
+c,2026-11-19,spread_bps,bars_abs_z_gt_50,1.0
+c,2026-11-19,volume,n_z,39599.0
+c,2026-11-19,volume,max_abs_z,224.98
+c,2026-11-19,volume,bars_abs_z_gt_50,13.0
+c,2026-11-20,all,alerts,2839.0
+c,2026-11-20,all,episodes,1602.0
+c,2026-11-20,all,ALERT,124.0
+c,2026-11-20,all,WATCH,2715.0
+c,2026-11-20,all,symbols_with_alert,233.0
+c,2026-11-20,obi3,n_z,29472.0
+c,2026-11-20,obi3,max_abs_z,19.91
+c,2026-11-20,obi3,bars_abs_z_gt_50,0.0
+c,2026-11-20,spread_bps,n_z,29472.0
+c,2026-11-20,spread_bps,max_abs_z,40.59
+c,2026-11-20,spread_bps,bars_abs_z_gt_50,0.0
+c,2026-11-20,volume,n_z,24887.0
+c,2026-11-20,volume,max_abs_z,106.36
+c,2026-11-20,volume,bars_abs_z_gt_50,5.0
+c,2026-11-23,all,alerts,4952.0
+c,2026-11-23,all,episodes,2809.0
+c,2026-11-23,all,ALERT,234.0
+c,2026-11-23,all,WATCH,4718.0
+c,2026-11-23,all,symbols_with_alert,260.0
+c,2026-11-23,obi3,n_z,43249.0
+c,2026-11-23,obi3,max_abs_z,18.56
+c,2026-11-23,obi3,bars_abs_z_gt_50,0.0
+c,2026-11-23,spread_bps,n_z,43249.0
+c,2026-11-23,spread_bps,max_abs_z,49.84
+c,2026-11-23,spread_bps,bars_abs_z_gt_50,0.0
+c,2026-11-23,volume,n_z,37336.0
+c,2026-11-23,volume,max_abs_z,251.15
+c,2026-11-23,volume,bars_abs_z_gt_50,8.0
+c,calibration 2026-11-18,obi3,watch_p95,2.511
+c,calibration 2026-11-18,obi3,alert_p99,3.965
+c,calibration 2026-11-18,spread_bps,watch_p95,2.17
+c,calibration 2026-11-18,spread_bps,alert_p99,5.295
+c,calibration 2026-11-18,volume,watch_p95,2.506
+c,calibration 2026-11-18,volume,alert_p99,7.836

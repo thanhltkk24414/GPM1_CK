@@ -1,0 +1,34 @@
+Third-party material used in app/static/style.css
+=================================================
+
+1. Plus Jakarta Sans (fonts/): SIL Open Font License 1.1, see docs/ui_font_and_html.md.
+
+2. lucian-uxui-prompt, by Seokwoooo (MIT License)
+   Source: https://github.com/Seokwoooo/lucian-uxui-prompt (read at commit 8749838ddc0987a0f7356ba9e2968fe419e7e06a, 2026-11-23). Only CSS was taken; nothing was installed or executed.
+   - Element #238 "Status page with uptime bars": the pulse ring (a border ring that scales up while it fades out) is the idea of the halo of the ALERT chip and of the
+     dot of the replay chip (.ll-chip-alert::before, .ll-pulse::after). Slowed down, finite for the chip, scoped to our classes, colours from our tokens.
+   - Element #263 "Flowing gradient headline": a gradient 300% wide whose background-position runs once around is the idea of the slowly flowing top band (.ll-topbar::before),
+     with a 48 s period and our tokens.
+   Each ported block in style.css carries a comment with the element number. The rest of the interface (cards, tables, replay flash, hover lift) is our own CSS.
+
+   MIT License
+
+   Copyright (c) 2026 Seokwoooo
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.

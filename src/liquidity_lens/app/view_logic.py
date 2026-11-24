@@ -15,8 +15,6 @@ import pandas as pd
 
 from liquidity_lens import config
 
-STALE_SECONDS = 120   # [Giả định] no frame for 2 minutes = the feed is stale
-TRADING_HOURS = (time(9, 0), time(15, 0))   # [Giả định] Mon-Fri, local time; holidays are not considered
 DISCONNECT_EVENTS = frozenset({"DISCONNECT", "CONNECT_FAILED", "RECONNECT_WAIT"})
 STATUS_CAPTION = ("Trạng thái suy ra từ dữ liệu trong cơ sở dữ liệu (thời điểm khung cuối và sự kiện collector cuối), "
                   "không kiểm tra collector trực tiếp.")
@@ -30,9 +28,19 @@ class ConnectionStatus:
     caption: str = STATUS_CAPTION
 
 
-def _in_trading_hours(now: datetime) -> bool:
+def market_phase(now: datetime) -> str:
+    """"holiday" on a date of config.MARKET_HOLIDAYS (all day), "trading" inside a session of config.STATUS_SESSIONS (Monday to Friday), "lunch" between the morning and the afternoon session, else "closed"
+    (before the open, after the close, weekend). Public holidays are not known."""
     local = now.astimezone(config.TZ)
-    return local.weekday() < 5 and TRADING_HOURS[0] <= local.time() < TRADING_HOURS[1]
+    if local.date().isoformat() in config.MARKET_HOLIDAYS:
+        return "holiday"
+    if local.weekday() >= 5:
+        return "closed"
+    t = local.time()
+    (open_am, close_am), (open_pm, close_pm) = config.STATUS_SESSIONS
+    if open_am <= t < close_am or open_pm <= t < close_pm:
+        return "trading"
+    return "lunch" if close_am <= t < open_pm else "closed"
 
 
 def sample_banner(info: dict | None) -> str | None:
@@ -51,9 +59,13 @@ def sample_banner(info: dict | None) -> str | None:
     return f"Đang xem dữ liệu mẫu trích ({info['n_symbols']} mã{when}), không phải toàn thị trường."
 
 
-def connection_status(status: pd.DataFrame, now: datetime, sample: bool = False) -> ConnectionStatus:
+def connection_status(status: pd.DataFrame, now: datetime, sample: bool = False, day: date | None = None) -> ConnectionStatus:
     """Connection status from queries.data_status (one row) and the current time. `sample`: the database is the submission's data_sample,
-    whose raw_message is empty by design, so there is no live stream to report."""
+    whose raw_message is empty by design, so there is no live stream to report.
+
+    `day` is the day the dashboard is VIEWING (None: judge by the current clock only, as before). A viewed day that is in config.MARKET_HOLIDAYS is a holiday;
+    any other viewed day before today is a collected, finished session ("Dữ liệu lịch sử"), whatever today is (a holiday today does not make 23/11 a holiday);
+    only the viewed day = today gets the live states (receiving, lost, lunch, closed)."""
     row = status.iloc[0]
     if sample and (int(row["frames_total"]) == 0 or pd.isna(row["last_received_at"])):
         return ConnectionStatus("idle", "DB mẫu: không có luồng trực tiếp", "raw_message của DB mẫu để trống; các trang bên dưới đọc dữ liệu đã trích.")
@@ -61,19 +73,34 @@ def connection_status(status: pd.DataFrame, now: datetime, sample: bool = False)
         return ConnectionStatus("none", "Chưa có dữ liệu trong cơ sở dữ liệu", "raw_message trống.")
     age = float(row["age_seconds"])
     event = row["last_event"] if isinstance(row["last_event"], str) else None
-    if age <= STALE_SECONDS:
-        return ConnectionStatus(
-            "ok", "Đang nhận dữ liệu",
-            f"Khung cuối cách đây {age:.0f} giây; {int(row['frames_recent'])} khung trong {int(row['window_minutes'])} phút gần nhất.")
-    since = f"Khung cuối cách đây {age / 60:.0f} phút."
+    last = pd.Timestamp(row["last_received_at"]).tz_convert(config.TZ) if pd.notna(row["last_received_at"]) else None
+    when = f"Khung cuối lúc {last:%Y-%m-%d %H:%M:%S}" if last is not None else "Chưa có khung nào"
+    ago = f"{age:.0f} giây" if age < 120 else f"{age / 60:.0f} phút" if age < 7200 else f"{age / 3600:.0f} giờ"
+    today = now.astimezone(config.TZ).date()
+    if day is not None and day.isoformat() in config.MARKET_HOLIDAYS:
+        return ConnectionStatus("idle", "Ngày nghỉ lễ, thị trường không giao dịch",
+                                f"{config.MARKET_HOLIDAYS[day.isoformat()]}: không có dữ liệu giao dịch ngày {day:%d/%m/%Y} là bình thường, không phải sự cố. "
+                                f"{when} (cách đây {ago}); collector có thể vẫn ghi sự kiện kết nối nhưng không có khung dữ liệu.")
+    if day is not None and day < today:
+        return ConnectionStatus("idle", f"Dữ liệu lịch sử · phiên {day:%d/%m/%Y}",
+                                f"Phiên {day:%d/%m/%Y} đã thu xong; các trang đọc dữ liệu đã lưu, không kiểm tra luồng trực tiếp. {when} (cách đây {ago}).")
+    phase = market_phase(now)
+    if phase == "holiday":
+        return ConnectionStatus("idle", "Ngày nghỉ lễ, thị trường không giao dịch",
+                                f"{config.MARKET_HOLIDAYS[today.isoformat()]}: không có dữ liệu giao dịch hôm nay là bình thường, không phải sự cố. "
+                                f"{when} (cách đây {ago}); collector có thể vẫn ghi sự kiện kết nối nhưng không có khung dữ liệu.")
+    if phase == "closed":
+        return ConnectionStatus("idle", "Ngoài giờ giao dịch / phiên đã đóng", f"{when} (cách đây {ago}). Không kiểm tra luồng dữ liệu ngoài giờ giao dịch.")
+    if phase == "lunch":
+        return ConnectionStatus("idle", "Nghỉ trưa", f"{when} (cách đây {ago}). Phiên chiều bắt đầu lúc {config.STATUS_SESSIONS[1][0]:%H:%M}.")
+    if age <= config.STATUS_STALE_SECONDS:
+        return ConnectionStatus("ok", "Đang nhận dữ liệu",
+                                f"{when} (cách đây {age:.0f} giây); {int(row['frames_recent'])} khung trong {int(row['window_minutes'])} phút gần nhất.")
     if event in DISCONNECT_EVENTS:
-        return ConnectionStatus("error", "Mất kết nối (theo sự kiện collector cuối cùng)",
-                                f"{since} Sự kiện cuối: {event}.")
-    if _in_trading_hours(now):
-        return ConnectionStatus("warn", "Dữ liệu dừng cập nhật trong giờ giao dịch",
-                                f"{since} Sự kiện cuối: {event or 'không có'}.")
-    return ConnectionStatus("idle", "Không có dữ liệu mới (ngoài giờ giao dịch hoặc collector đã dừng)",
-                            f"{since} Sự kiện cuối: {event or 'không có'}.")
+        cause = f"Sự kiện collector cuối: {event}: collector đang mất kết nối hoặc thử kết nối lại."
+    else:
+        cause = f"Sự kiện collector cuối: {event or 'không có'}: không thấy dấu hiệu mất kết nối, collector có thể đã dừng."
+    return ConnectionStatus("error", "Mất kết nối / collector dừng", f"{when} (cách đây {ago}), quá {config.STATUS_STALE_SECONDS} giây trong giờ giao dịch. {cause}")
 
 
 def ranking_summary(ranking: pd.DataFrame) -> dict:
@@ -115,7 +142,7 @@ def threshold_banner(thresholds: pd.DataFrame) -> ThresholdBanner:
             f"ALERT = p{round(config.ALERT_ALERT_PERCENTILE * 100)}), hiệu chỉnh trên {int(row['n_sessions'])} phiên "
             f"({row['calibration_dates']}).")
     if bool(thresholds["provisional"].all()):
-        return ThresholdBanner(True, f"**ngưỡng tạm thời, hiệu chỉnh trong mẫu.** {base} Chốt lại khi có từ "
+        return ThresholdBanner(True, f"**ngưỡng tạm thời, hiệu chỉnh trong mẫu, cho đến khi hiệu chỉnh chính thức.** {base} Chốt lại khi có từ "
                                      f"{config.THRESHOLD_FINAL_MIN_SESSIONS} phiên; tỷ lệ cảnh báo trong mẫu bằng mục tiêu "
                                      "theo cấu trúc, chưa phải kết quả kiểm định.")
     return ThresholdBanner(False, base)
@@ -137,15 +164,15 @@ DISCLAIMER = (
 
 PRODUCT_NAME = "Liquidity Lens"
 PRODUCT_GOAL = (
-    "Giám sát thanh khoản và mất cân bằng sổ lệnh của cổ phiếu trên HOSE, HNX và UPCOM theo từng phút, dựa trên dữ liệu "
-    "sổ lệnh 3 mức và khớp lệnh thu từ SSI FastConnect Data (WebSocket)."
+    "Giám sát thanh khoản và mất cân bằng sổ lệnh của cổ phiếu HOSE, HNX và UPCOM theo từng phút, từ sổ lệnh 3 mức giá và khớp lệnh "
+    "thu từ SSI FastConnect Data."
 )
 PRODUCT_AUDIENCE = (
-    "Sinh viên, nhà nghiên cứu và nhà phân tích tài chính cần so sánh thanh khoản giữa các mã và sàn, và tìm các phút "
-    "có hoạt động bất thường để xem xét thêm. Không dành cho ra quyết định giao dịch tự động."
+    "Nhà đầu tư cá nhân, chuyên viên phân tích, sinh viên và nhà nghiên cứu cần so sánh thanh khoản giữa các mã và sàn, hoặc tìm các phút "
+    "có hoạt động bất thường để xem xét thêm. Công cụ mô tả, không đưa ra khuyến nghị giao dịch."
 )
 
-METHODS_MARKDOWN = """
+_METHODS_TEMPLATE = """
 **Nguồn và phạm vi.** Dữ liệu do collector thu từ SSI FastConnect Data qua WebSocket và lưu vào SQLite; dashboard chỉ đọc
 tệp này, không đăng nhập và không gọi mạng. Sổ lệnh chỉ có **3 mức giá tốt nhất** mỗi phía, nên mọi chỉ số phản ánh phần sổ
 nhìn thấy, không phải toàn bộ sổ lệnh. Giá là VND (số nguyên), thời gian theo Asia/Ho_Chi_Minh.
@@ -154,21 +181,106 @@ nhìn thấy, không phải toàn bộ sổ lệnh. Giá là VND (số nguyên),
 của chính sàn đó). Không lấy trung bình, không điền tiếp: phút mà sổ không đổi có thể không có thanh.
 - `spread_bps = (ask1 − bid1) / mid × 10.000`, `mid = (ask1 + bid1) / 2`.
 - `OBI3 = (ΣV_bid − ΣV_ask) / (ΣV_bid + ΣV_ask)` trên 3 mức tốt nhất; độ sâu 3 mức = tổng khối lượng 3 mức.
-- `volume` = tổng khối lượng khớp trong phút từ các lần khớp (mỗi bản tin trade là một lần khớp, không phải một lệnh đặt:
-  [Kiểm tra]); khớp mở cửa HOSE (ATO) bị loại, khớp định kỳ ATO/ATC chưa nằm trong chỉ số nào.
+- `volume` = tổng khối lượng khớp trong phút, cộng từ các bản tin trade (mỗi bản tin là một lần khớp, không phải một lệnh đặt). Khớp mở cửa
+  HOSE (ATO) không nằm trong chỉ số theo phút, và khớp định kỳ ATO/ATC chưa nằm trong chỉ số nào. {VOLUME_CHECK}
 
-**Z-score và cảnh báo.** `z = (x − μ) / σ` với μ, σ của tối đa 30 thanh (phút có thanh) trước đó (tối thiểu 15 quan sát) của cùng mã, cùng
-ngày, cùng buổi sáng hoặc chiều (bề rộng thực tế của 30 thanh: trung vị 31 phút, p90 67 phút, p99 119 phút). Riêng
-spread_bps, σ được đặt sàn ở 10% của |μ| để cửa sổ phẳng không cho z cực lớn; với OBI3 và volume σ = 0 thì không tính. Cảnh báo WATCH khi |z| đạt p95 và ALERT khi đạt p99 của phân phối |z|
-của từng chỉ số. Cảnh báo liên tiếp của cùng mã và chỉ số cách nhau tối đa 5 phút được gộp thành một đợt khi hiển thị.
+**Z-score và cảnh báo.** `z = (x − trung bình) / σ`, với trung bình và σ (mẫu) của tối đa 30 thanh (phút có thanh) trước đó, tối thiểu 15 quan sát, của cùng mã, cùng ngày,
+cùng buổi sáng hoặc chiều (bề rộng thực tế của 30 thanh: trung vị 31 phút, p90 67 phút, p99 119 phút). Mẫu số có sàn để cửa sổ phẳng không cho z cực lớn: spread_bps không nhỏ
+hơn 10% của |trung bình| và không nhỏ hơn {SPREAD_FLOOR} bước giá của chính phút đó (quy ra bps theo giá giữa; z gần bằng số bước giá spread nới rộng); OBI3 không nhỏ hơn {OBI3_FLOOR} (p10 của σ trượt trên phiên 18/11); volume không nhỏ hơn 10% của |trung bình| và không
+nhỏ hơn {VOLUME_FLOOR} cổ phiếu (10 lô chẵn). Z vững (trung vị và MAD) là một tùy chọn trong cấu hình, không dùng mặc định vì MAD gần 0 trên chuỗi thưa làm z nổ. Cảnh báo WATCH khi
+|z| đạt p95 và ALERT khi đạt p99 của phân phối |z| của từng chỉ số; ALERT cần |z| ở mức p99 trong ít nhất 2 phút liên tiếp của cùng mã và chỉ số, một phút đơn lẻ chỉ là WATCH; mã
+chưa khớp tổng cộng 0,5 tỷ đồng trong ngày (tính đến hết phút đó) thì không có cảnh báo nào. Cảnh báo liên tiếp của cùng mã và chỉ số cách nhau tối đa 5 phút được gộp
+thành một đợt khi hiển thị.
 
 **Giới hạn đã biết.**
-- Ngưỡng hiện là tạm thời, hiệu chỉnh và đánh giá trên cùng dữ liệu (xem nhãn ở trang Cảnh báo); chưa có kiểm định ngoài mẫu.
-- Mới có ít phiên dữ liệu; chưa đối chiếu khối lượng với `securitiesSummary`.
+- Ngưỡng hiện là tạm thời, hiệu chỉnh và đánh giá trên cùng dữ liệu (xem nhãn ở trang Cảnh báo); chưa có kiểm định ngoài mẫu. Ngưỡng sẽ được hiệu chỉnh chính thức trên các phiên 18, 19, 23 và 25/11 (24/11 là ngày nghỉ lễ) và đánh giá ngoài mẫu từ 26/11.
+- Ngày nghỉ lễ không có phiên giao dịch: các ngày trong `config.MARKET_HOLIDAYS` (hiện có 24/11/2026, Ngày Văn hóa Việt Nam, theo chủ dự án) được báo là ngày nghỉ lễ chứ không phải mất kết nối; ngày lễ khác chưa có trong danh sách sẽ bị coi là ngày giao dịch.
+- Mới có ít phiên dữ liệu; khối lượng chỉ được đối chiếu với `securitiesSummary` cho một số mã mỗi ngày (xem dòng `volume` ở trên).
 - Cờ phiên UPCOM đến trễ khoảng 1 giây ở một số mốc đổi phiên nên một ít snapshot đầu phiên bị loại.
-- Tỷ lệ cảnh báo cuối phiên chiều (14:00-14:29) cao hơn giữa buổi, chưa rõ nguyên nhân: [Kiểm tra].
+- {LATE_ALERTS}
 - Mã không có trong bảng `symbol_board` không có cờ phiên và không có thanh phút.
+- Vì ALERT cần ít nhất 2 phút liên tiếp, một đột biến chỉ ở phút cuối của buổi (11:29, 14:59) luôn là WATCH, không thể là ALERT; phút cuối chỉ có thể là ALERT khi phút liền trước cũng vượt p99.
 """
+
+
+NO_RECONCILE_DATA = "Cơ sở dữ liệu này chưa có dữ liệu đối chiếu securitiesSummary."
+NO_ALERT_RATE_DATA = "Chưa đủ dữ liệu để so sánh tỷ lệ cảnh báo cuối phiên chiều với giữa buổi."
+
+
+def _vi_floor(x: float, digits: int) -> str:
+    return f"{x:.{digits}f}".replace(".", ",")
+
+
+def methods_markdown(volume_check: str = NO_RECONCILE_DATA, late_alerts: str = NO_ALERT_RATE_DATA) -> str:
+    """The methods text with the two evidence sentences filled in (computed from the database by volume_sentence and late_alert_sentence)."""
+    text = _METHODS_TEMPLATE.replace("{VOLUME_CHECK}", volume_check).replace("{LATE_ALERTS}", late_alerts)
+    for token, value in (("{SPREAD_FLOOR}", _vi_floor(config.SPREAD_SIGMA_FLOOR_TICKS, 0)), ("{OBI3_FLOOR}", _vi_floor(config.OBI3_SIGMA_FLOOR_ABS, 3)),
+                         ("{VOLUME_FLOOR}", f"{config.VOLUME_SIGMA_FLOOR_ABS:,.0f}".replace(",", "."))):
+        text = text.replace(token, value)
+    return text
+
+
+METHODS_MARKDOWN = methods_markdown()
+
+
+def _dm(day: str) -> str:
+    return f"{day[8:10]}/{day[5:7]}"
+
+
+def _join_vi(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " và " + items[-1]
+
+
+def volume_sentence(table: pd.DataFrame) -> str:
+    """Reconciliation of the whole-day tick quantity with totalMatch of securitiesSummary, from validation.volume_reconcile_table."""
+    if table is None or table.empty:
+        return NO_RECONCILE_DATA
+    full = table[(table["n_total"] > 0) & (table["n_match"] == table["n_total"])]
+    rest = table[~table["day"].isin(full["day"])]
+    n = int(table["n_total"].max())
+    out = "Đối chiếu tổng cả ngày (gồm ATO/ATC) với totalMatch của securitiesSummary: "
+    out += f"{n}/{n} mã khớp đúng ở các phiên {_join_vi([_dm(d) for d in full['day']])}." if len(full) else "không phiên nào khớp hết."
+    for r in rest.itertuples():
+        out += (f" Phiên {_dm(r.day)} không khớp do {r.note}." if r.note else f" Phiên {_dm(r.day)} lệch ({int(r.n_match)}/{int(r.n_total)} mã khớp, chưa giải thích được).")
+    return out + f" Các mã ngoài {n} mã đối chiếu mỗi ngày chưa được kiểm chứng."
+
+
+def _pct(x: float) -> str:
+    return f"{x:.1f}".replace(".", ",") + "%"
+
+
+def late_alert_sentence(rates: pd.DataFrame, exclude_days=None) -> str:
+    """14:00-14:29 against 10:00-11:29: the share of minute bars with an alert, per day (validation.alert_rate_by_halfhour). A day whose 14:00 bin has
+    under half of the usual number of bars, and every day of config.KNOWN_DATA_LOSS (lost data), is left out."""
+    skip = set(config.KNOWN_DATA_LOSS if exclude_days is None else exclude_days)
+    mid_bins, late_bin = ("10:00", "10:30", "11:00"), "14:00"
+    days = []
+    for day, g in (rates.groupby("day") if rates is not None and not rates.empty else []):
+        g = g.set_index("bin")
+        if day in skip or late_bin not in g.index or not all(b in g.index for b in mid_bins):
+            continue
+        mid = g.loc[list(mid_bins)]
+        if g.loc[late_bin, "n_bars"] < 0.5 * mid["n_bars"].mean():
+            continue
+        days.append((day, float(g.loc[late_bin, "rate"]), float(mid["rate"].min()), float(mid["rate"].max())))
+    if not days:
+        return NO_ALERT_RATE_DATA
+
+    def desc(d):
+        return f"{_dm(d[0])} ({_pct(d[1])} so với {_pct(d[2])[:-1]}–{_pct(d[3])})"
+
+    higher = [d for d in days if d[1] > d[3]]
+    other = [d for d in days if d[1] <= d[3]]
+    out = []
+    if higher:
+        out.append(f"Tỷ lệ phút có cảnh báo ở 14:00–14:29 cao hơn giữa buổi (10:00–11:29) ở {_join_vi([desc(d) for d in higher])}.")
+    if other and higher:
+        detail = desc(other[0])[len(_dm(other[0][0])) + 1:] if len(other) == 1 else "; ".join(desc(d) for d in other)
+        out.append(f"Ở {_join_vi([_dm(d[0]) for d in other])} thì không cao hơn {detail if len(other) == 1 else '(' + detail + ')'}.")
+    elif other:
+        out.append(f"Tỷ lệ phút có cảnh báo ở 14:00–14:29 không cao hơn giữa buổi (10:00–11:29) ở {_join_vi([desc(d) for d in other])}.")
+    out.append(f"Chênh lệch nhỏ, mới có {len(days)} phiên, nguyên nhân chưa kiểm chứng.")
+    return " ".join(out)
 
 
 # ------------------------------------------------------------------------------------------------ quick filters
@@ -196,8 +308,9 @@ def apply_preset(ranking: pd.DataFrame, preset: str, volume_alert_symbols: "set[
         return ranking
     if preset == "tight":
         return ranking[ranking["spread_bps_median"] < TIGHT_SPREAD_BPS]
-    if preset == "deep":
-        depth = ranking["depth_bid3_median"].fillna(0) + ranking["depth_ask3_median"].fillna(0)
+    if preset == "deep":     # value in VND when the table has it (shares of different prices do not compare), else shares
+        depth = (ranking["depth_vnd3_median"].fillna(0) if "depth_vnd3_median" in ranking
+                 else ranking["depth_bid3_median"].fillna(0) + ranking["depth_ask3_median"].fillna(0))
         return ranking[depth >= depth.quantile(DEEP_QUANTILE)]
     if preset == "volup":
         return ranking[ranking["symbol"].isin(volume_alert_symbols)]
@@ -254,14 +367,13 @@ def flash_class(previous: float | None, current: float | None) -> str:
     return ""
 
 
-def kpi_cards_html(cards: Sequence[KpiCard], previous: Mapping[str, float | None], tick: int = 0, fade: bool = True) -> str:
+def kpi_cards_html(cards: Sequence[KpiCard], previous: Mapping[str, float | None], tick: int = 0) -> str:
     """KPI cards as HTML for st.markdown(unsafe_allow_html=True). Every text is escaped. A card gets a flash class only when its
-    value differs from `previous[key]`; `tick` alternates a second class so the animation restarts on consecutive changes.
-    fade=False drops the fade-in (used while a replay re-renders the cards every second)."""
+    value differs from `previous[key]`; `tick` alternates a second class so the animation restarts on consecutive changes."""
     parts = ['<div class="ll-grid">']
     for c in cards:
         flash = flash_class(previous.get(c.key), c.value)
-        cls = "ll-kpi" + ("" if fade else " ll-nofade") + (f" {flash}" + (" ll-alt" if tick % 2 else "") if flash else "")
+        cls = "ll-kpi" + (f" {flash}" + (" ll-alt" if tick % 2 else "") if flash else "")
         parts.append(
             f'<div class="{cls}"><div class="ll-label">{html.escape(c.label)}</div>'
             f'<div class="ll-value">{html.escape(c.text)}</div><div class="ll-sub">{html.escape(c.sub)}</div></div>'
@@ -366,7 +478,48 @@ def alert_kpis(summary: dict) -> list[KpiCard]:
     ]
 
 
+SLIPPAGE_NOTE = ("Slippage mua = chi phí ước lượng khi mua 100 triệu hoặc 1 tỷ đồng qua 3 mức giá tốt nhất của sổ lệnh, so với giá giữa (bps); mỗi phút tính từ snapshot "
+                 "dùng cho phút đó, rồi lấy trung vị theo mã trên các phút có số (đủ độ sâu 3 mức). \"% phút đủ độ sâu 1 tỷ\" là tỷ lệ phút có số. Mã có dưới "
+                 "{pct:.0f}% số phút đủ độ sâu xếp cuối và ghi \"không đủ độ sâu\": trung vị của vài phút may mắn đủ sâu sẽ làm sổ mỏng trông tốt.")
+
+
+def slippage_note() -> str:
+    return SLIPPAGE_NOTE.format(pct=config.SLIPPAGE_MIN_DEPTH_SHARE_PCT)
+
+
 SLIPPAGE_LABEL = "Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo."
+
+
+_MD_SPECIAL = re.compile(r"([\\`*_\[\]#~$<>|])")
+_MD_LINE_START = re.compile(r"(?m)^(\s*)([-+])(?=\s)")
+
+
+def md_escape(text) -> str:
+    """Text safe to pass to st.markdown, st.caption, st.info, st.warning, st.error or st.write: Markdown characters are escaped with a backslash, so a leading '#' is
+    not a heading, '_' and '*' do not italicise and '[a](b)' is not a link; a '-' or '+' that starts a line is not a list item. None gives ''. Use it for every
+    string that comes from the database, a file or an exception (the fixed texts of the page are written as Markdown on purpose)."""
+    if text is None:
+        return ""
+    escaped = _MD_SPECIAL.sub(lambda m: "\\" + m.group(1), str(text))
+    return _MD_LINE_START.sub(lambda m: m.group(1) + "\\" + m.group(2), escaped)
+
+
+DEPTH_BILLION_FORMAT = "%.2f"
+
+TABLE_ROW_PX, SCROLLBAR_PX, TABLE_MAX_PX = 37, 16, 425      # row of st.dataframe (measured); 14 px of scrollbar + 2 px of border; the height Streamlit stops at (the card around the grid grows with it: style.css)
+
+
+def table_height(n_rows: int) -> int:
+    """Height in pixels of an st.dataframe with `n_rows` rows: header + rows + room for a horizontal scrollbar that stays on screen (Streamlit sizes the grid to the rows
+    exactly, so a classic scrollbar would otherwise take a strip of the last row and add a vertical bar), at most TABLE_MAX_PX."""
+    return min(TABLE_ROW_PX * (int(n_rows) + 1) + SCROLLBAR_PX, TABLE_MAX_PX)
+
+
+def with_depth_billion(table: pd.DataFrame) -> pd.DataFrame:
+    """Copy of the ranking table with `depth_vnd3_ty`: the median 3-level depth (bid + ask) in billions of VND (column depth_vnd3_median is in VND). Shown with two decimals."""
+    out = table.copy()
+    out["depth_vnd3_ty"] = out["depth_vnd3_median"] / 1e9
+    return out
 
 
 def dash_if_missing(x: float | None, digits: int = 1) -> str:
@@ -383,6 +536,90 @@ def money_label(q: int) -> str:
     if q % 1_000_000 == 0:
         return f"{q // 1_000_000} triệu"
     return f"{q:,}".replace(",", ".")
+
+
+SORT_OPTIONS = ("Slippage mua 1 tỷ (trung vị, mặc định)", "Slippage mua 100tr (trung vị)", "Spread (bps)", "Spread (số bước giá)", "GTGD")
+# label -> (column, ascending, name of the measure on the chart axis, column with the share of minutes with enough depth or None)
+SORT_SPEC = {
+    SORT_OPTIONS[0]: ("slip_buy_1b_median", True, "Slippage mua 1 tỷ (trung vị, bps)", "depth_ok_1b_pct"),
+    SORT_OPTIONS[1]: ("slip_buy_100m_median", True, "Slippage mua 100tr (trung vị, bps)", "depth_ok_100m_pct"),
+    SORT_OPTIONS[2]: ("spread_bps_median", True, "Spread trung vị (bps)", None),
+    SORT_OPTIONS[3]: ("spread_ticks_median", True, "Spread trung vị (số bước giá)", None),
+    SORT_OPTIONS[4]: ("trade_value", False, "GTGD (đồng)", None),
+}
+
+
+def plain_label(label: str) -> str:
+    """The sort label without the "(mặc định)" mark, for titles."""
+    return label.replace(", mặc định", "").replace(" (mặc định)", "")
+
+
+def thin_mask(table: pd.DataFrame, pct_column: str) -> pd.Series:
+    """True for the symbols whose share of minutes with enough depth is under config.SLIPPAGE_MIN_DEPTH_SHARE_PCT (or unknown)."""
+    if pct_column not in table:
+        return pd.Series(True, index=table.index)
+    return table[pct_column].isna() | (table[pct_column] < config.SLIPPAGE_MIN_DEPTH_SHARE_PCT)
+
+
+DEFAULT_MIN_TRADE_VALUE_TY = 1.0     # minimum traded value (billion VND) of the whole day; the sample database of the tests turns it off (tests/conftest.py)
+ROW_OPTIONS = ("20", "50", "100", "Tất cả")
+ALL_ROWS_CAP = 200          # "Tất cả" shows at most this many rows of the HTML table (see docs/ui_font_and_html.md for the measurement)
+
+
+def sort_table(table: pd.DataFrame, label: str) -> pd.DataFrame:
+    """Display order of the main table by the chosen measure (SORT_SPEC): median buy slippage of 1 billion or 100 million (smallest first), spread in bps or in
+    price steps (smallest first), traded value (biggest first). For a slippage sort, the symbols whose share of minutes with enough depth is under
+    config.SLIPPAGE_MIN_DEPTH_SHARE_PCT go after all the others. Missing numbers go last; equal values keep the earlier order (stable). An unknown label gives the default."""
+    column, ascending, _, pct = SORT_SPEC.get(label, SORT_SPEC[SORT_OPTIONS[0]])
+    t = table.copy()
+    t["_thin"] = thin_mask(t, pct).astype(int) if pct else 0
+    return t.sort_values(["_thin", column], ascending=[True, ascending], na_position="last", kind="stable").drop(columns="_thin").reset_index(drop=True)
+
+
+def with_display_rank(table: pd.DataFrame) -> pd.DataFrame:
+    """Copy whose `rank` column is the position in the displayed order, 1..n (the table is shown in the order of the chosen sort)."""
+    out = table.copy()
+    out["rank"] = range(1, len(out) + 1)
+    return out
+
+
+def filter_min_trade_value(table: pd.DataFrame, min_ty: float) -> pd.DataFrame:
+    """Keep symbols whose traded value of the day is at least `min_ty` billion VND (equal stays; no traded value = out). 0 or less: no filter."""
+    if table is None or table.empty or min_ty is None or min_ty <= 0:
+        return table
+    return table[table["trade_value"] >= min_ty * 1e9].reset_index(drop=True)
+
+
+def row_limit(label: str, total: int, cap: int = ALL_ROWS_CAP) -> tuple[int, bool]:
+    """(rows to show, whether "Tất cả" was cut at `cap`)."""
+    if label == ROW_OPTIONS[-1]:
+        return min(total, cap), total > cap
+    return min(int(label), total), False
+
+
+def rows_caption(shown: int, total: int, capped: bool) -> str:
+    text = f"Hiển thị {_vi_int(shown)} / tổng {_vi_int(total)} mã sau lọc"
+    return text + f" (giới hạn {_vi_int(shown)} dòng để trang không chậm; thu hẹp bằng bộ lọc để xem các mã còn lại)" if capped else text
+
+
+def filter_board(table: pd.DataFrame, board: str | None, rerank: bool = False) -> pd.DataFrame:
+    """Rows of one board from a result computed for all boards (what the board-specific query returns). With `rerank`, the `rank` column is
+    renumbered 1..n inside the board: the ranking order (spread, depth, symbol) is kept, so this equals queries.liquidity_ranking(board=...)."""
+    if board is None or table is None or table.empty:
+        return table
+    out = table[table["board"] == board].reset_index(drop=True)
+    if rerank and "rank" in out:
+        out["rank"] = range(1, len(out) + 1)
+    return out
+
+
+def dash_columns(table: pd.DataFrame, digits: dict[str, int]) -> pd.DataFrame:
+    """Copy of `table` where the listed numeric columns become text with the given decimals and a missing number becomes "—" (the canvas tables
+    show a missing number as None). These columns lose numeric sorting; use it only for display."""
+    out = table.copy()
+    for col, d in digits.items():
+        out[col] = [("—" if pd.isna(x) else f"{float(x):.{d}f}") for x in out[col]]
+    return out
 
 
 # ---- plain-word names for the alert tables (the data keeps the code names)
@@ -417,53 +654,6 @@ def episodes_table(episodes: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---- dark terminal: header bar, sparkline cards, alert feed, extra filters
-KPI_TONES = {"symbols": "#A855F7", "spread": "#F59E0B", "volume": "#10B981", "alerts": "#EC4899"}
-KPI_GLYPHS = {"symbols": "▣", "spread": "⇆", "volume": "▥", "alerts": "◆"}
-PRODUCT_SUBTITLE = "Giám sát thanh khoản và mất cân bằng sổ lệnh HOSE, HNX, UPCOM theo từng phút."
-
-
-def _rgba(hex_color: str, alpha: float) -> str:
-    h = hex_color.lstrip("#")
-    return f"rgba({int(h[0:2], 16)}, {int(h[2:4], 16)}, {int(h[4:6], 16)}, {alpha})"
-
-
-def header_html(status: "ConnectionStatus", last: "pd.Timestamp | None") -> str:
-    """One-line top bar: app name and a one-sentence subtitle on the left; on the right a pill with the connection status and one with the time
-    of the latest frame. Every text is escaped."""
-    shown = "chưa có" if last is None or pd.isna(last) else f"{last:%Y-%m-%d %H:%M:%S}"
-    return (
-        '<div class="ll-topbar"><div class="ll-brand"><span class="ll-title">' + html.escape(PRODUCT_NAME) + '</span>'
-        '<span class="ll-subtitle">' + html.escape(PRODUCT_SUBTITLE) + '</span></div><div class="ll-badges">'
-        f'<span class="ll-pill ll-pill-{html.escape(status.level)}" title="{html.escape(status.detail)}">'
-        f'<span class="ll-dot"></span>Kết nối dữ liệu: {html.escape(status.label.split(' (')[0])}</span>'
-        f'<span class="ll-pill ll-pill-time">Cập nhật gần nhất {html.escape(shown)}</span></div></div>')
-
-
-def sparkline_series(timeline: pd.DataFrame, key: str) -> list:
-    """Series behind the sparkline of a KPI card, one point per replay minute: symbols with a bar, median spread (minutes without one are
-    skipped), cumulative volume, cumulative alerts."""
-    if timeline.empty:
-        return []
-    if key == "symbols":
-        return timeline["n_bars"].tolist()
-    if key == "spread":
-        return [float(x) for x in timeline["spread_median"].dropna()]
-    if key == "volume":
-        return timeline["volume"].cumsum().tolist()
-    if key == "alerts":
-        return timeline["n_alerts"].cumsum().tolist()
-    raise ValueError(f"unknown sparkline {key!r}")
-
-
-def kpi_spark_html(card: "KpiCard", color: str) -> str:
-    """Text part of a sparkline KPI card (icon, label, value, sub); the sparkline itself is a Plotly chart under it."""
-    glyph = KPI_GLYPHS.get(card.key, "◆")
-    return (f'<div class="ll-kpi ll-kpi-spark" style="--tone:{html.escape(color)}"><div class="ll-kpi-head">'
-            f'<span class="ll-icon" style="background:{_rgba(color, 0.16)};color:{html.escape(color)}">{glyph}</span>'
-            f'<span class="ll-label">{html.escape(card.label)}</span></div>'
-            f'<div class="ll-value">{html.escape(card.text)}</div><div class="ll-sub">{html.escape(card.sub)}</div></div>')
-
-
 def alert_feed_episodes(episodes: pd.DataFrame, upto: "pd.Timestamp | None" = None, limit: int = 8) -> pd.DataFrame:
     """The newest alert episodes (latest end first), at most `limit`; with `upto` only those that have started by that minute (session replay)."""
     if episodes is None or episodes.empty:
@@ -472,24 +662,7 @@ def alert_feed_episodes(episodes: pd.DataFrame, upto: "pd.Timestamp | None" = No
     return e.sort_values(["end", "start"], ascending=False).head(limit).reset_index(drop=True)
 
 
-def alert_feed_html(episodes: pd.DataFrame, upto: "pd.Timestamp | None" = None, limit: int = 8) -> str:
-    """Recent-alerts feed as HTML: symbol, board, metric, peak z, a WATCH or ALERT badge and the end minute. Every text is escaped."""
-    rows = alert_feed_episodes(episodes, upto, limit)
-    if rows is None or rows.empty:
-        return '<div class="ll-feed"><div class="ll-feed-empty">Chưa có cảnh báo.</div></div>'
-    items = []
-    for r in rows.itertuples():
-        z = f"{r.peak_z:+.1f}".replace(".", ",")
-        sev = "alert" if r.peak_severity == "ALERT" else "watch"
-        items.append(
-            f'<div class="ll-feed-item"><div class="ll-feed-main"><span class="ll-sym">{html.escape(str(r.symbol))}</span>'
-            f'<span class="ll-meta">{html.escape(str(r.board))} · {html.escape(METRIC_LABELS_SHORT.get(str(r.metric), str(r.metric)))} · {r.end:%H:%M}</span></div>'
-            f'<div class="ll-feed-side"><span class="ll-badge ll-badge-{sev}">{html.escape(str(r.peak_severity))}</span>'
-            f'<span class="ll-z">z = {z}</span></div></div>')
-    return '<div class="ll-feed">' + "".join(items) + "</div>"
-
-
-OBI_FILTERS = ("Tất cả", "Áp lực mua > +0.3", "Áp lực bán < -0.3")
+OBI_FILTERS = ("Tất cả", "Sổ nghiêng về bên mua (OBI3 > +0,3)", "Sổ nghiêng về bên bán (OBI3 < -0,3)")      # descriptive: more depth on one side, no forecast
 SLIPPAGE_FILTERS = ("Tất cả", "< 10 bps", "< 25 bps")
 WINDOWS = {"Cả phiên": None, "Phiên sáng": ("09:00", "11:29"), "Phiên chiều": ("13:00", "14:59"), "Cuối phiên 14:00-14:29": ("14:00", "14:29")}
 OBI_THRESHOLD = 0.3
@@ -497,7 +670,7 @@ _SLIPPAGE_LIMITS = {"< 10 bps": 10.0, "< 25 bps": 25.0}
 
 
 def apply_obi_filter(table: pd.DataFrame, label: str, col: str = "obi3_median") -> pd.DataFrame:
-    """Symbols whose median OBI3 shows buy pressure (> +0.3) or sell pressure (< -0.3); a symbol without OBI3 never passes a directional filter."""
+    """Symbols whose median OBI3 shows more depth on the bid side (> +0.3) or on the ask side (< -0.3); a symbol without OBI3 never passes a directional filter."""
     if label == OBI_FILTERS[1]:
         return table[table[col] > OBI_THRESHOLD]
     if label == OBI_FILTERS[2]:
@@ -505,7 +678,7 @@ def apply_obi_filter(table: pd.DataFrame, label: str, col: str = "obi3_median") 
     return table
 
 
-def apply_slippage_filter(table: pd.DataFrame, label: str, col: str = "slippage_buy_bps") -> pd.DataFrame:
+def apply_slippage_filter(table: pd.DataFrame, label: str, col: str = "slip_buy_100m_median") -> pd.DataFrame:
     """Symbols whose buy slippage is below the limit; a symbol without a number (not deep enough) never passes."""
     limit = _SLIPPAGE_LIMITS.get(label)
     return table if limit is None else table[table[col] < limit]

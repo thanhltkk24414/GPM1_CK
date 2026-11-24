@@ -1,15 +1,23 @@
 # Liquidity Lens, Streamlit settings (read when `streamlit run` is started from the project root).
-# Dark terminal theme (violet). primaryColor #A855F7: contrast 4.5:1 on the page background #0B0A12 and 4.2:1 against white (WCAG 1.4.11 asks 3:1
-# for UI components).
+# Light theme: beige page, white cards, ink text; the five colours repeat the tokens of app/static/style.css (a test keeps them equal). primaryColor #0E8F7E: contrast 4.0:1 on white (WCAG 1.4.11 asks 3:1 for UI components),
+# a white label on a primary button is 4.0:1, a little under 4.5:1 for small text, so labels stay bold.
 [theme]
-base = "dark"
-primaryColor = "#A855F7"
-backgroundColor = "#0B0A12"
-secondaryBackgroundColor = "#151324"
-textColor = "#F8FAFC"
+base = "light"
+primaryColor = "#0E8F7E"
+backgroundColor = "#F4EBDC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0B2B2F"
 font = "sans serif"
-baseFontSize = 18                  # was 16: larger text everywhere (tables, labels, sidebar)
+baseFontSize = 17
 baseRadius = "large"
+
+[theme.sidebar]
+backgroundColor = "#E6F8F5"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0B2B2F"
+
+[server]
+enableStaticServing = true
 
 [client]
 toolbarMode = "minimal"

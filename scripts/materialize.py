@@ -17,6 +17,7 @@ from liquidity_lens import config
 from liquidity_lens.analytics.calibration import (
     AlertMismatch, alert_rates, calibrate_thresholds, format_sensitivity, format_thresholds, spread_sensitivity, verify_alerts,
 )
+from liquidity_lens.analytics.alerts import AlertRules
 from liquidity_lens.analytics.materialize import materialize_metrics
 from liquidity_lens.data.report import data_quality_report, format_report
 from liquidity_lens.data.store import init_db
@@ -80,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
             threshold_text += "\n\n" + format_sensitivity(
                 spread_sensitivity(conn, calib_dates, [day.isoformat()], floors, args.window, args.min_periods),
                 day.isoformat(), args.spread_floor)
-            threshold_text += "\n\n" + verify_alerts(conn, day, thresholds, symbols).message
+            threshold_text += "\n\n" + verify_alerts(conn, day, thresholds, symbols, AlertRules.from_config()).message
         else:
             threshold_text = ("Alert thresholds: FIXED watch 2.0 / alert 3.0 (not calibrated: calibration sessions "
                               f"{', '.join(calib_dates) or '(none)'} have no z-scores in metrics_1m, chưa có z-score). "

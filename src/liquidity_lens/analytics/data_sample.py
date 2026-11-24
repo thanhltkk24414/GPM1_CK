@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping, Sequence
 
+from liquidity_lens.analytics.materialize import ensure_metrics_columns
 from liquidity_lens.analytics import reconcile as rc
 from liquidity_lens.data import symbol_board as sb
 from liquidity_lens.data.store import init_db
@@ -98,6 +99,13 @@ Chạy dashboard với mẫu: đặt biến môi trường `LL_DB_PATH` trỏ t�
 """
 
 
+def _common_columns(conn: sqlite3.Connection, table: str) -> str:
+    """Columns that exist in both the sample table and the attached source table (the source may be older or newer than the sample schema)."""
+    mine = [r[1] for r in conn.execute(f"PRAGMA main.table_info({table})")]
+    theirs = {r[1] for r in conn.execute(f"PRAGMA src.table_info({table})")}
+    return ", ".join(c for c in mine if c in theirs)
+
+
 def build_data_sample(source: str | Path, out_dir: str | Path, days: Sequence[str] = ("2026-11-18", "2026-11-19"),
                       per_board: Mapping[str, int] = PER_BOARD, max_bytes: int = MAX_BYTES) -> SampleResult:
     """Cut `source` (opened read-only) into out_dir/SAMPLE_DB_NAME plus symbols.txt and README.md. Raises SampleTooLarge (nothing left) when
@@ -116,6 +124,7 @@ def build_data_sample(source: str | Path, out_dir: str | Path, days: Sequence[st
     finally:
         ro.close()
     prep = init_db(partial)                                     # the project schema, exactly as init_db creates it
+    ensure_metrics_columns(prep)                                # plus the slippage columns of metrics_1m that the dashboard reads
     prep.execute(sb.DDL)
     rc.ensure_daily_summary(prep)
     prep.close()
@@ -127,10 +136,12 @@ def build_data_sample(source: str | Path, out_dir: str | Path, days: Sequence[st
             conn.execute(f"INSERT INTO symbol_board SELECT * FROM src.symbol_board WHERE symbol IN ({marks})", symbols)
             for table, col in SYMBOL_TABLES:
                 clause, args = _day_clause(col, days)
-                conn.execute(f"INSERT INTO {table} SELECT * FROM src.{table} WHERE symbol IN ({marks}) AND {clause}", [*symbols, *args])
+                cols = _common_columns(conn, table)
+                conn.execute(f"INSERT INTO {table} ({cols}) SELECT {cols} FROM src.{table} WHERE symbol IN ({marks}) AND {clause}", [*symbols, *args])
             for table, col in DAY_TABLES:
                 clause, args = _day_clause(col, days)
-                conn.execute(f"INSERT INTO {table} SELECT * FROM src.{table} WHERE {clause}", args)
+                cols = _common_columns(conn, table)
+                conn.execute(f"INSERT INTO {table} ({cols}) SELECT {cols} FROM src.{table} WHERE {clause}", args)
             try:
                 clause, args = _day_clause("trading_date", days)
                 conn.execute(f"INSERT INTO daily_summary SELECT * FROM src.daily_summary WHERE {clause} AND "

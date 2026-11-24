@@ -1,5 +1,6 @@
 """Alert tables in plain words: friendly names instead of code names, no long text column that forces a horizontal scroll, and a visible scrollbar.
 SAMPLE DATA (tests/fixtures/sample_db.py) and tiny hand-made frames."""
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -57,14 +58,15 @@ def test_unknown_metric_or_level_is_shown_as_it_is():
     assert t.iloc[0]["Chỉ số"] == "new_metric" and t.iloc[0]["Mức"] == "X"
 
 
-def test_feed_uses_the_short_names():
-    ep = EPISODES.assign(metric=["spread_bps"])
-    html = v.alert_feed_html(ep)
-    assert "Spread" in html and "spread_bps" not in html
+
+
+_STRIPPED = re.sub(r"/[*].*?[*]/", "", CSS, flags=re.S)           # the stylesheet without its comments
 
 
 def test_stylesheet_gives_the_tables_a_visible_scrollbar():
-    assert "scrollbar-color" in CSS and "dvn-scroller" in CSS
+    assert "::-webkit-scrollbar-thumb" in CSS and "dvn-scroller" in CSS and "ll-table-wrap::-webkit-scrollbar" in CSS      # a classic bar that stays on screen (scrollbar-color would switch it off in Chromium)
+    reset = [b for pre, b in re.findall(r"([^{}]+)\{([^{}]*)\}", _STRIPPED) if pre.strip().startswith('[data-testid="stDataFrame"] .dvn-scroller, .ll-table-wrap')]
+    assert reset and "scrollbar-color: auto" in reset[0] and "scrollbar-width: auto" in reset[0]               # Streamlit's `* { scrollbar-color: transparent }` would hide the bar
 
 
 # ------------------------------------------------------------------------------------------ the page

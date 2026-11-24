@@ -49,7 +49,7 @@ Quy ước: **[Xác nhận]** = có trong tài liệu SSI đã đọc; **[Giả 
    - Khung giờ dự phòng khi snapshot chưa có `session_flag` nay **theo từng sàn** (`config.CONTINUOUS_WINDOWS_BY_BOARD`, `config.AUCTION_WINDOWS_BY_BOARD`); xem mục 1.1. `config.CONTINUOUS_WINDOWS` vẫn là khung của HOSE (09:15-11:30, 13:00-14:30) và không đổi.
    - **[Giả định, theo quan sát 2026-11-17]** Server không gửi `market.<mã>` nên không có `market_ref`/board theo mã. Collector/Pipeline (không đổi) coi mọi mã là `config.DEFAULT_BOARD = "HOSE"` khi gắn cờ nên cột `book_snapshot.session_flag` sai với HNX/UPCOM; lớp phân tích tự xác định board từ `symbol_board` (mục 1.1). Kiểm tra `OUT_OF_BAND` chỉ chạy khi có `market_ref`; số snapshot không có tham chiếu được báo trong `data_quality_report` (`snapshots_without_ref`). Cờ phiên chỉ được gửi khi đổi trạng thái nên được nạp lại từ SQLite khi collector khởi động lại.
 7. Chiều heartbeat: `docs/ssi/04` ghi server gửi `PING`, client trả `PONG` có `time`; SDK lại tự gửi `{"method":"PING_PONG","channel":"HEARTBEAT"}` từ client. Chưa biết cái nào đúng; ghi mọi frame `HEARTBEAT` thật vào `collector_events`. Smoke test 2026-11-16 17:34 (đã đóng cửa): 60 giây không có PING nào từ server.
-8. Bước giá (tick size) theo mức giá và sàn: lấy từ quy định sàn, không hardcode khi chưa xác minh.
+8. Bước giá (tick size) theo mức giá và sàn: **đã xác minh 23/11/2026** từ hai nguồn (mục 16), cài ở `finance.metrics.tick_size`.
 9. **Quy tắc phiên**: chỉ collector giữ token và kết nối WebSocket; dashboard Streamlit không bao giờ gọi `auth`; không chạy smoke test hay xin token thủ công khi collector đang chạy.
 10. Đơn vị giá thông điệp `quote`/`market`, số mức giá, snapshot hay delta, múi giờ của `t`: chỉ xác minh được bằng frame thật (không thay đổi so với trước).
 
@@ -100,11 +100,11 @@ Hạn chế đã biết: một ngày có 1517 mã sẽ cho hàng triệu snapsho
 
 ## 2. Công thức (đơn vị nội bộ: VND, số nguyên)
 
-- `mid = (ask1 + bid1)/2`; `spread = ask1 − bid1`; `spread_bps = spread/mid × 10000`; `spread_ticks = spread/tick`.
+- `mid = (ask1 + bid1)/2`; `spread = ask1 − bid1`; `spread_bps = spread/mid × 10000`; `spread_ticks = spread/tick_size(mid, sàn)` (bước giá theo mục 16).
 - `OBI_k = (ΣV_bid − ΣV_ask)/(ΣV_bid + ΣV_ask)` trên k mức tốt nhất, k = 1 và 3. Thuộc [−1, 1].
 - `depth_qty(side,k) = ΣV`; `depth_value(side,k) = ΣP×V` (VND).
 - Trượt giá mua khối lượng Q: duyệt các mức bán, `avg = Σ(P×Q_i)/Q`, `slippage_bps = (avg−mid)/mid × 10000`; nếu Q lớn hơn độ sâu k mức: không khớp hết, **không ngoại suy**.
-- Rolling Z-score: `z_t = (x_t − μ)/σ` với μ, σ (sample, ddof=1) tính trên tối đa `w` quan sát **trước** t, cùng nhóm (mã, ngày, AM/PM). Không đủ `min_periods` hoặc σ = 0 → không tính. Mặc định `w=30`, `min_periods=15` [Giả định, hiệu chỉnh theo dữ liệu]. **Cửa sổ là 30 thanh (bar), không phải 30 phút**: phút không có thanh (sổ không đổi, không có snapshot mới) bị bỏ qua nên cửa sổ thực tế rộng hơn (mục 2.2). Riêng `spread_bps` có **sàn σ tương đối**: `σ_eff = max(σ, 0,10 × |μ|)` (`config.SPREAD_SIGMA_FLOOR_REL`); OBI3 và volume giữ quy tắc cũ.
+- Rolling Z-score: `z_t = (x_t − μ)/σ` với μ, σ (sample, ddof=1) tính trên tối đa `w` quan sát **trước** t, cùng nhóm (mã, ngày, AM/PM). Không đủ `min_periods` hoặc σ = 0 → không tính. Mặc định `w=30`, `min_periods=15` [Giả định, hiệu chỉnh theo dữ liệu]. Từ 23/11/2026 có thêm sàn mẫu số cho OBI3 và volume, điều kiện ALERT ≥ 2 phút liên tiếp và điều kiện GTGD lũy kế (mục 2.3); z vững (median/MAD) chỉ là tùy chọn `config.ZSCORE_METHOD = "robust"`, mặc định vẫn là z chuẩn. **Cửa sổ là 30 thanh (bar), không phải 30 phút**: phút không có thanh (sổ không đổi, không có snapshot mới) bị bỏ qua nên cửa sổ thực tế rộng hơn (mục 2.2). Riêng `spread_bps` có **sàn σ tương đối**: `σ_eff = max(σ, 0,10 × |μ|)` (`config.SPREAD_SIGMA_FLOOR_REL`); OBI3 và volume giữ quy tắc cũ.
 - Ngưỡng cảnh báo hiệu chỉnh bằng phân vị phân phối |z| thực tế, không đặt tùy ý: **WATCH = p95, ALERT = p99, tính riêng cho từng chỉ số** (`obi3`, `spread_bps`, `volume`), gộp ba sàn. Tham số nằm ở `config.py` (`CALIBRATION_DATES`, `ALERT_WATCH_PERCENTILE`, `ALERT_ALERT_PERCENTILE`, `THRESHOLD_FINAL_MIN_SESSIONS`); chi tiết ở mục 2.1.
 - Mọi chỉ số chỉ trên phần sổ lệnh nhìn thấy (k mức), không phải toàn bộ sổ lệnh.
 
@@ -114,7 +114,7 @@ Hạn chế đã biết: một ngày có 1517 mã sẽ cho hàng triệu snapsho
 
 **Thiết kế (đã cài đặt, `analytics/calibration.py`):** `scripts/materialize.py` tính `metrics_1m`, rồi `calibrate_thresholds` lấy |z| của các ngày trong `config.CALIBRATION_DATES` để ra ngưỡng từng chỉ số, rồi `rebuild_alerts` ghi lại `alerts` của ngày đó từ z đã lưu. Công thức z-score không đổi. Hiệu chỉnh và đánh giá trên cùng dữ liệu luôn cho đúng 5% / 1% theo cấu trúc (p99 của một mẫu bị chính mẫu đó vượt 1%), nên báo cáo gắn nhãn `in-sample` / `out-of-sample` và chỉ các ngày ngoài mẫu mới kiểm tra được ngưỡng.
 
-**Trạng thái: ngưỡng tạm thời, hiệu chỉnh trong mẫu** (mới có phiên 18/11). Chốt lại khi có từ `THRESHOLD_FINAL_MIN_SESSIONS` = 4 phiên: dự kiến hiệu chỉnh 18, 19, 23, 24/11 (20/11 là phiên một phần, không dùng; mục 12) và báo tỷ lệ cảnh báo ngoài mẫu trên các ngày sau 24/11. Ngưỡng tạm thời tính trên 18/11:
+**Trạng thái: ngưỡng tạm thời, hiệu chỉnh trong mẫu** (mới có phiên 18/11). Chốt lại khi có từ `THRESHOLD_FINAL_MIN_SESSIONS` = 4 phiên: hiệu chỉnh chính thức trên các phiên 18, 19, 23 và 25/11 (24/11 là ngày nghỉ lễ; 20/11 là phiên một phần, không dùng; mục 12) và báo tỷ lệ cảnh báo ngoài mẫu từ 26/11. Ngưỡng tạm thời tính trên 18/11:
 
 | Chỉ số | WATCH (p95) | ALERT (p99) | số bar có z |
 |---|---|---|---|
@@ -151,6 +151,95 @@ Tổng cảnh báo cả ba chỉ số: 6.916 (trước sàn: 6.720); bar có ít
 **Bề rộng cửa sổ thực tế:** vì cửa sổ là 30 thanh chứ không phải 30 phút, bề rộng theo thời gian của 30 thanh có trung vị 31 phút, p90 67 phút, p99 119 phút trên các cửa sổ có z (42.109) và 118 phút trên mọi cửa sổ spread có đủ lịch sử (46.034, `scripts/export_report_tables.py`, bảng 7); mã thưa thanh có cửa sổ rất rộng.
 
 **Giới hạn còn lại:** sàn σ tương đối không giải quyết hết tính rời rạc của spread theo bước giá (spread chỉ nhảy theo bội của một tick; thay đổi một tick của spread hẹp luôn lớn so với μ). Hướng tốt hơn là sàn theo tick (σ_eff >= một tick quy ra bps) khi bảng bước giá được xác minh **[Kiểm tra]**. Ước lượng thử bước giá từ sổ lệnh đã thu (khoảng cách dương nhỏ nhất giữa các mức; 1.176/1.299 mã có) cho p95/p99 = 1,45 / 2,48 và chỉ giữ 31% cảnh báo cũ, nên chưa dùng.
+
+### 2.3 Z-score, sàn mẫu số, ALERT bền vững và điều kiện thanh khoản (Task 3, 23/11/2026)
+
+**Vì sao.** Phiên 23/11 (trạng thái cũ) có 6.047 cảnh báo, 3.516 đợt, 1.186 ALERT trên 406 mã. ACV lúc 14:59 có volume z = +69,4 và spread z = +39,6 vì σ của mã ít giao dịch rất nhỏ: spread đứng yên ở 27,4 bps cả buổi chiều rồi nhảy một phút lên 136 bps, và volume vài trăm cổ phiếu mỗi phút rồi một phút 150.000.
+
+**Quyết định của chủ dự án (23/11/2026): mặc định z chuẩn (standard) kèm sàn mẫu số mới; z vững (median/MAD) giữ làm tùy chọn.** Tên tham số là `config.ZSCORE_METHOD` (`"standard"` hoặc `"robust"`); code của z vững không bị xóa.
+
+**Cài đặt (`finance/zscore.py`, `analytics/alerts.py`, `analytics/materialize.py`; mọi tham số trong `config.py`).**
+1. Z chuẩn: `z = (x − trung bình)/σ`, σ mẫu (ddof = 1) của tối đa 30 thanh, tối thiểu 15 quan sát, cùng nhóm (mã, ngày, buổi). Z vững (tùy chọn): `z = (x − median)/(1,4826 × MAD)` trên cùng cửa sổ.
+2. Sàn mẫu số: `σ_eff = max(σ, rel × |tâm|, abs)`, tâm là trung bình (standard) hoặc trung vị (robust).
+   - **OBI3**: abs = 0,05829 (`OBI3_SIGMA_FLOOR_ABS`), không có sàn tương đối.
+   - **spread_bps**: `σ_eff = max(σ, 10% × |trung bình|, k × tick_bps)`, `tick_bps = tick_size(mid, sàn) / mid × 10⁴` của chính thanh phút đó, `k = SPREAD_SIGMA_FLOOR_TICKS = 1` (quyết định ngày 23/11/2026, thay sàn p10; xem dưới).
+   - **volume**: rel = 10% (`VOLUME_SIGMA_FLOOR_REL`) và abs = 1.000 cổ phiếu (`VOLUME_SIGMA_FLOOR_ABS`), tức 10 lô chẵn (lô 100 cổ phiếu): dưới cỡ này một thay đổi của khối lượng nằm trong độ thô của lô và nhiễu của mã mỏng.
+   - Cơ sở của sàn abs của OBI3: **p10 của phân phối σ trượt** (cửa sổ 30 thanh, ≥ 15 quan sát, cùng nhóm với z) trên phiên hiệu chỉnh 18/11 (46.145 cửa sổ), tính bằng `scripts/compute_sigma_floors.py` ngày 23/11/2026, ghi ở `config.SIGMA_FLOOR_SOURCE`. OBI3 không có cửa sổ nào σ = 0 (p5 = 0,0366; p10 = 0,0583; trung vị 0,193) nên p10 có ý nghĩa.
+   - **Vì sao spread_bps dùng sàn theo bước giá thay cho p10.** Với spread_bps 8,5% cửa sổ có σ = 0 (spread đứng yên), nên p10 của σ chỉ là 0,0151 bps, thấp hơn nhiều sàn tương đối (3 bps ở spread 30 bps), tức không có tác dụng. Spread nhảy theo bậc của bước giá: khi spread đứng yên ở 1 bước giá rồi nới thêm 1 bước thì chênh lệch đúng bằng 1 bước giá (`tick_bps`). Đặt sàn mẫu số bằng `k × tick_bps` làm z xấp xỉ **số bước giá spread nới rộng so với mức bình thường** (k = 1): nới 1 bước cho |z| ≤ 1; nới 5 bước cho |z| ≈ 5, bất kể mã giá thấp hay cao và bất kể spread bps của mã đó, nên thang z so sánh được giữa các mã có bước giá khác nhau. Bước giá lấy tại giá giữa của chính thanh phút (`finance.metrics.tick_size`, bảng ở mục 16).
+
+**Bảng nhạy của k (spread_bps; ngưỡng p95/p99 hiệu chỉnh trên 18/11; điều kiện 2 phút và 0,5 tỷ; `scripts/spread_floor_sensitivity.py`, `docs/validation/spread_floor_sensitivity.csv`; giá giữa của thanh suy ra từ spread_abs và spread_bps).**
+
+| Sàn | p95 / p99 | 18/11: ALERT / mã có cảnh báo / max \|z\| | 23/11: ALERT / mã có cảnh báo / max \|z\| | SIP 14:19 | ACV 14:59 |
+|---|---|---|---|---|---|
+| p10 (trước): 10% + 0,01508 bps | 2,17 / 5,30 | 69 / 241 / 78,6 | 49 / 224 / 49,8 | z 49,8 ALERT | z 39,6 WATCH |
+| k = 0,5 | 1,85 / 3,18 | 131 / 242 / 46,5 | 135 / 222 / 29,8 | z 10,0 ALERT | z 8,0 WATCH |
+| **k = 1** | 1,44 / 2,46 | 131 / 165 / 41,1 | 175 / 158 / 27,9 | z 5,0 ALERT | z 4,0 WATCH |
+| k = 2 | 1,07 / 1,95 | 118 / 118 / 20,5 | 134 / 124 / 13,9 | z 2,5 ALERT | z 2,0 WATCH |
+
+Đổi sang sàn theo bước giá làm z của spread thành "số bước giá": ngưỡng p95/p99 của spread giảm từ 2,17 / 5,30 xuống 1,44 / 2,46, |z| lớn nhất ngày 23/11 từ 49,8 xuống 27,9, và số mã có cảnh báo spread giảm (224 xuống 158) nhưng số ALERT spread tăng (49 xuống 175) vì ngưỡng thấp hơn và chuỗi 2 phút dễ đạt hơn. SIP 14:19 (z = 5,0, tức spread nới 5 bước giá) vẫn là ALERT; ACV 14:59 (z = 4,0) là WATCH vì chỉ một phút cuối buổi. Kết quả toàn bộ sau khi áp dụng k = 1 và tính lại DB chính (cảnh báo / đợt / ALERT / mã có cảnh báo): 18/11 4.863 / 2.650 / 278 / 286; 19/11 4.897 / 2.584 / 305 / 274; 20/11 2.648 / 1.414 / 179 / 235; 23/11 4.848 / 2.558 / 360 / 262 (trước khi đổi sàn spread: 5.311 / 2.994 / 216 / 285; 5.240 / 2.906 / 182 / 271; 2.839 / 1.602 / 124 / 233; 4.952 / 2.809 / 234 / 260). Các số của phương án (c) ở bảng so sánh phía dưới được tính với sàn p10 cũ của spread.
+3. ALERT bền vững (`ALERT_MIN_CONSECUTIVE_MINUTES = 2`): chỉ những phút nằm trong một chuỗi từ 2 phút liên tiếp trở lên (cùng mã, cùng chỉ số) có |z| ≥ ngưỡng p99 mới là ALERT; một phút đơn lẻ vượt p99 là WATCH (|z| và giá trị không đổi). Phút không có thanh ngắt chuỗi.
+4. Điều kiện thanh khoản (`ALERT_MIN_CUM_TRADE_VALUE_VND` = 0,5 tỷ): không phát cảnh báo nào (cả WATCH lẫn ALERT) khi GTGD lũy kế của mã trong ngày, tính đến hết phút cảnh báo (mọi tick, gồm ATO/ATC), chưa đạt mức này. Áp dụng trước điều kiện bền vững.
+5. Ngưỡng p95/p99 hiệu chỉnh trên toàn bộ |z| của các phiên hiệu chỉnh (không lọc theo GTGD), nay trên z chuẩn có sàn; vẫn là ngưỡng tạm thời, hiệu chỉnh trong mẫu trên 18/11; hiệu chỉnh chính thức sau phiên 24/11. `verify_alerts` kiểm tra bảng `alerts` đã ghi với cùng các điều kiện.
+
+**Bảng nhạy của sàn abs của volume (18 và 23/11 gộp; ngưỡng p95/p99 hiệu chỉnh trên 18/11; điều kiện bền vững và thanh khoản như trên; hai cột cuối chỉ đếm cảnh báo volume; `docs/validation/volume_floor_sensitivity.csv`).**
+
+| Bộ quy tắc | p95 | p99 | max \|z\| | bar \|z\| > 50 | ACV 14:59 | ALERT volume | mã có cảnh báo volume |
+|---|---|---|---|---|---|---|---|
+| chuẩn, không sàn (cũ) | 2,64 | 8,31 | 360,4 | 21 | 69,4 | 30 | 283 |
+| chuẩn, rel 10% | 2,64 | 8,31 | 360,4 | 21 | 69,4 | 30 | 283 |
+| chuẩn, rel 10% + abs 100 | 2,64 | 8,31 | 360,4 | 21 | 69,4 | 30 | 283 |
+| chuẩn, rel 10% + abs 500 | 2,57 | 8,12 | 251,1 | 17 | 69,4 | 30 | 283 |
+| **chuẩn, rel 10% + abs 1.000** | 2,46 | 7,56 | 251,1 | 14 | 69,4 | 32 | 276 |
+| chuẩn, rel 10% + abs 2.000 | 2,24 | 6,74 | 251,1 | 10 | 69,4 | 44 | 268 |
+| vững, rel 10% | 20,23 | 88,36 | 16.187,8 | 1.201 | 143,7 | 142 | 254 |
+| vững, rel 10% + abs 100 | 26,98 | 111,74 | 16.187,8 | 2.012 | 143,7 | 150 | 280 |
+| vững, rel 10% + abs 500 | 12,39 | 42,77 | 4.800,0 | 601 | 143,7 | 164 | 263 |
+| vững, rel 10% + abs 1.000 | 9,12 | 29,29 | 2.400,0 | 303 | 143,7 | 161 | 252 |
+| vững, rel 10% + abs 2.000 | 6,18 | 19,90 | 1.200,0 | 148 | 74,5 | 188 | 235 |
+
+**So sánh 3 phương án trên 4 phiên (`docs/validation/zscore_methods_comparison.csv`, kèm `_top10_2026-11-23.csv` và `_ACV.csv`).** Cả ba dùng cùng điều kiện bền vững (2 phút) và thanh khoản (0,5 tỷ); ngưỡng hiệu chỉnh trên 18/11 theo z của chính phương án đó. (a) = chuẩn như cũ, không sàn mới (chỉ sàn spread 10% có từ trước); (b) = vững, sàn như đã cài hôm 23/11 (spread rel 10%, volume rel 10% + abs 1.000, OBI3 không sàn); (c) = chuẩn + sàn mới. "Cũ" = trạng thái trước Task 3 (z chuẩn, mọi lần vượt ngưỡng là cảnh báo, không điều kiện thanh khoản).
+
+| Phiên | Số liệu | Cũ | (a) | (b) | (c) |
+|---|---|---|---|---|---|
+| 18/11 | cảnh báo / đợt / ALERT / mã | 6.549 / 3.717 / 1.311 / 445 | 5.236 / 2.957 / 200 / 284 | 5.408 / 2.168 / 593 / 272 | 5.311 / 2.994 / 216 / 285 |
+| 19/11 | cảnh báo / đợt / ALERT / mã | 6.417 / 3.654 / 1.222 / 436 | 5.147 / 2.871 / 178 / 271 | 5.444 / 2.075 / 722 / 258 | 5.240 / 2.906 / 182 / 271 |
+| 20/11 | cảnh báo / đợt / ALERT / mã | 3.810 / 2.223 / 732 / 416 | 2.813 / 1.603 / 109 / 233 | 2.799 / 1.164 / 323 / 223 | 2.839 / 1.602 / 124 / 233 |
+| 23/11 | cảnh báo / đợt / ALERT / mã | 6.047 / 3.516 / 1.186 / 406 | 4.789 / 2.770 / 210 / 261 | 4.933 / 1.948 / 662 / 251 | 4.952 / 2.809 / 234 / 260 |
+
+|z| lớn nhất và số bar có |z| > 50 trong phiên 23/11, theo chỉ số:
+
+| Chỉ số | Cũ = (a) | (b) | (c) |
+|---|---|---|---|
+| obi3 | 71,2 / 1 | 137,2 / 38 | **18,6 / 0** |
+| spread_bps | 49,8 / 0 | 187,7 / 31 | 49,8 / 0 |
+| volume | 251,1 / 14 | 2.400 / 140 | 251,1 / 8 |
+
+Ngưỡng p95 / p99 hiệu chỉnh trên 18/11: obi3 cũ và (a) 2,62 / 4,27, (b) 5,58 / 13,13, (c) 2,51 / 3,97; spread_bps cũ, (a), (c) 2,17 / 5,30, (b) 10,01 / 20,09; volume cũ và (a) 2,68 / 8,52, (b) 9,45 / 30,02, (c) 2,51 / 7,84.
+
+ACV (23/11): OBI3 lúc 09:16, 09:17, 09:18, 09:19, 09:20 có z = 25,9, 5,7, 3,3, 1,7, 1,6 ở cũ và (a) (ALERT, ALERT, WATCH, rồi không cảnh báo); (b) 137,2, 134,4, 109,8, 65,9, 52,3 (cả 5 phút ALERT); (c) 12,9, 5,7, 3,3, 1,7, 1,6 (ALERT, ALERT, WATCH, rồi không cảnh báo). 14:59: volume z = 69,4 (cũ, (a), (c)) hoặc 143,7 ((b)); spread z = 39,6 ở cả bốn; cũ là ALERT, ba phương án còn lại là WATCH vì đó là phút cuối của buổi và phút 14:58 không vượt p99.
+
+**Vì sao z vững nổ trên chuỗi thưa.** MAD là trung vị của |giá trị − trung vị| trong cửa sổ. Khi hơn một nửa số giá trị của cửa sổ bằng nhau hoặc gần bằng nhau (volume nhiều phút bằng 0 hoặc vài trăm cổ phiếu; spread đứng yên nhiều phút; OBI3 gần hằng lúc mở cửa) thì MAD bằng 0 hoặc rất nhỏ, và 1,4826 × MAD nhỏ hơn nhiều so với σ, vốn bị chính các đột biến trong cửa sổ kéo lên. Mẫu số nhỏ làm z của mọi thay đổi lớn, trong khi độ lệch chuẩn tự "nới" khi cửa sổ có đột biến. Số liệu 23/11: số bar có |z| > 50 tăng từ 1 lên 38 (obi3), 0 lên 31 (spread_bps), 14 lên 140 (volume); |z| lớn nhất của volume từ 251 lên 2.400. Sàn mẫu số chặn được phần nào (bảng nhạy: sàn abs 100 → 2.000 cho bar |z| > 50 từ 2.012 xuống 148 ở z vững) nhưng sàn càng cao càng phải đặt tùy ý. Số cảnh báo giảm ở (b) là do ngưỡng được hiệu chỉnh lại theo z lớn hơn, không phải do z nhỏ đi.
+
+**Vì sao chọn (c).** (1) z chuẩn có sàn giữ thang z quen thuộc (ngưỡng p95/p99 cỡ 2,5 / 4 đến 8), nên p95/p99 của chỉ số khác nhau vẫn so sánh được. (2) Sàn mới chỉ cắt đúng chỗ z nổ vì σ nhỏ: |z| lớn nhất của OBI3 giảm từ 71,2 xuống 18,6 và số bar |z| > 50 của OBI3 và volume từ 1 xuống 0 và từ 14 xuống 8; các chỉ số khác không đổi (sàn spread_bps không cắt vì thấp hơn sàn tương đối). (3) Số cảnh báo, đợt và mã có cảnh báo của (c) gần (a) (23/11: 4.952 / 2.809 / 260 so với 4.789 / 2.770 / 261), nên sàn không làm mất cảnh báo có nghĩa. (4) Các trường hợp như ACV (OBI3 lúc mở cửa) đã ra z hợp lý, trong khi (b) cho ACV 5 phút ALERT liên tiếp với z từ 137 xuống 52. Ba phương án đều không làm nhỏ đi volume z cực đoan của chính các phiên đột biến thật (HUT 13:33: 251): đó là giá trị của z chuẩn, không phải lỗi.
+
+**Phương pháp chính thức (chủ dự án, 24/11/2026): variant c với sàn bước giá** (z chuẩn; σ_eff của spread_bps = max(σ, 10% × |trung bình|, k × tick_bps) với k = 1; sàn OBI3 0,05829; sàn volume 10% + 1.000 cp; N = 8; ALERT cần 2 phút liên tiếp; không cảnh báo khi GTGD lũy kế dưới 0,5 tỷ). Đây là trạng thái của `metrics_1m` và `alerts` trong DB chính (ghi lần cuối 23/11 23:24-23:28, log `reports/spread_tickfloor_materialize_main_*`; bản sao lưu trước đó `metrics_alerts_before_spread_tickfloor_20261123.db`). Số liệu hiện tại, tính từ bảng `alerts` (đợt = cảnh báo cùng mã và cùng chỉ số cách nhau tối đa 5 phút), đặt cạnh báo cáo cuối ngày 23/11 chạy trên phương pháp cũ ("Cũ" = trạng thái trước Task 3, lấy từ `liquidity_lens_20261123_before_task2.db`); số thanh phút `metrics_1m` không đổi:
+
+| Phiên | Cảnh báo cũ (ALERT / WATCH) | Cảnh báo nay (ALERT / WATCH) | Đợt cũ → nay | Mã có cảnh báo nay | Thanh phút |
+|---|---|---|---|---|---|
+| 18/11 | 6.549 (1.311 / 5.238) | 4.863 (278 / 4.585) | 3.717 → 2.650 | 286 | 68.502 |
+| 19/11 | 6.417 (1.222 / 5.195) | 4.897 (305 / 4.592) | 3.654 → 2.584 | 274 | 67.717 |
+| 20/11 | 3.810 (732 / 3.078) | 2.648 (179 / 2.469) | 2.223 → 1.414 | 235 | 47.417 |
+| 23/11 | 6.047 (1.186 / 4.861) | **4.848 (360 / 4.488)** | 3.516 → **2.558** | 262 | 65.060 |
+
+Ngưỡng hiện hành (tính lúc chạy từ |z| lưu trong `metrics_1m` của `config.CALIBRATION_DATES` = 18/11; 46.034 quan sát cho OBI3 và spread_bps, 38.885 cho volume, vì mỗi mã cần ít nhất 15 thanh trong cửa sổ 30 thanh và volume cần thêm quy tắc N = 8): OBI3 2,5105 / 3,9647; spread_bps 1,4429 / 2,4558; volume 2,5060 / 7,8358 (WATCH = p95 / ALERT = p99). Ngưỡng của báo cáo cuối ngày 23/11 (2,620 / 4,270; 2,170 / 5,295; 2,681 / 8,521) tính trên z của phương pháp cũ, nên khác.
+
+**Dòng lịch sử:** variant c với sàn spread p10 (trước khi đổi sang sàn bước giá, bảng trên) cho 23/11 là 4.952 cảnh báo / 2.809 đợt / 260 mã, ALERT 234. Số 4.848 / 2.558 ở trên thay cho số đó.
+
+**Hạn chế.**
+- Điều kiện ≥ 2 phút liên tiếp nghĩa là một đột biến chỉ xảy ra ở phút cuối của buổi (11:29, 14:59) hoặc chỉ kéo dài một phút luôn là WATCH, không bao giờ là ALERT: phút cuối chỉ có thể là ALERT khi phút liền trước nó cũng vượt p99. Cảnh báo ALERT cũng ít hơn nhiều so với trước (23/11: 360 so với 1.186 của báo cáo cũ; 234 với sàn spread p10), một phần vì điều kiện này và một phần vì điều kiện thanh khoản.
+- Ngưỡng p95/p99 vẫn hiệu chỉnh và đánh giá trong mẫu (18/11): tỷ lệ cảnh báo trong mẫu theo cấu trúc, chưa phải kết quả kiểm định ngoài mẫu.
+- Sàn σ của OBI3 và spread_bps lấy từ một phiên (18/11); phải tính lại khi hiệu chỉnh chính thức trên các phiên 18, 19, 23 và 25/11 (sàn spread_bps nay theo bước giá nên không còn phụ thuộc phiên nào).
+- Ngày lễ không được biết: được coi là ngày giao dịch ở trạng thái kết nối.
 
 ## 3. Quy tắc nghiệp vụ
 
@@ -215,8 +304,8 @@ Mục này mô tả cách chạy cho một phiên giao dịch. Các điểm đá
 ## 9. Việc còn lại
 
 - **z của volume: ĐÃ làm (N = 8, mục 13).** Còn lại: z của log(1 + volume) là hướng phát triển [Kiểm tra].
-- **Sàn theo tick cho spread** khi bảng bước giá được xác minh [Kiểm tra] (mục 2.2).
-- **Ngưỡng cuối** sau 4 phiên (18, 19, 23, 24/11), đánh giá ngoài mẫu trên 25-27/11 (mục 2.1, mục 12).
+- **Sàn theo tick cho spread**: bảng bước giá đã xác minh (mục 16); chưa dùng làm sàn σ.
+- **Ngưỡng cuối** trên 4 phiên (18, 19, 23 và 25/11; 24/11 là ngày nghỉ lễ), đánh giá ngoài mẫu từ 26/11 (mục 2.1, mục 12).
 - **Hợp nhất `collector-watchdog` vào `main`** sau khi được duyệt, và chạy lại `materialize` 20/11 trên DB chính với quy tắc cờ BREAK kẹt sau khi được duyệt (mục 12).
 
 ## 10. Đối chiếu khối lượng với `securitiesSummary` (Task 15, mới có hàm và test, CHƯA gọi API thật)
@@ -257,7 +346,7 @@ Một lệnh sinh 12 bảng CSV (UTF-8 có BOM, tiêu đề tiếng Việt) và 
 
 **Giới hạn tần suất của `securitiesSummary`.** Chạy đối chiếu 20/11 gặp HTTP 429 ("Too many requests") sau khoảng 5 lần gọi dù `X-RateLimit-Remaining` còn 19. Giới hạn "5 yêu cầu mỗi giây" là của NEO API theo đề thi; với SSI, tài liệu (`docs/ssi`) chỉ có `X-RateLimit-Limit` = 20. Giả thuyết SSI cũng giới hạn theo giây vẫn là [Kiểm tra]. `scripts/reconcile_run.py` nay nghỉ tối thiểu `config.RECONCILE_MIN_INTERVAL_S` = 1,5 giây giữa hai lượt gọi (`--min-interval`) và thử lại khi gặp 429 sau 2, 4, 8 giây (`config.RECONCILE_429_WAITS_S`); hết lượt thử thì dừng như trước.
 
-**Kế hoạch hiệu chỉnh ngưỡng chính thức: dời sang tối 24/11.** Dùng các phiên **18, 19, 23 và 24/11** (đủ `THRESHOLD_FINAL_MIN_SESSIONS` = 4); **20/11 không dùng** vì là phiên một phần. Đánh giá ngoài mẫu trên các ngày sau 24/11 (25-27/11) [Giả định]. `config.CALIBRATION_DATES` **không đổi** (vẫn `("2026-11-18",)`) cho đến lúc đó; ngưỡng vẫn là "tạm thời, hiệu chỉnh trong mẫu".
+**Kế hoạch hiệu chỉnh ngưỡng chính thức (cập nhật 24/11/2026: 24/11 là ngày nghỉ lễ, không có phiên).** Dùng các phiên **18, 19, 23 và 25/11** (đủ `THRESHOLD_FINAL_MIN_SESSIONS` = 4); **20/11 không dùng** vì là phiên một phần. Đánh giá ngoài mẫu từ 26/11 [Giả định]. `config.CALIBRATION_DATES` **không đổi** (vẫn `("2026-11-18",)`) cho đến lúc đó; ngưỡng vẫn là "tạm thời, hiệu chỉnh trong mẫu".
 
 **Gói nộp và `data_sample/`.** `scripts/make_submission.py` tạo `K244141644_LeTranKimThanh_SSI_FinTech.zip` ngoài thư mục dự án và quét khóa; `data_sample/` là DB trích từ dữ liệu thu thật 18-19/11/2026 (40 mã, `scripts/build_data_sample.py`). Giới hạn kích thước mặc định của mẫu là 200 MB [Giả định] (đề thi không nêu giới hạn dung lượng nộp bài; bản hiện tại 114,9 MB giải nén, zip khoảng 18 MB). DB mẫu có thêm bảng `data_sample_info` (chỉ trong DB mẫu, schema dự án không đổi) để dashboard hiện dòng nhãn "Đang xem dữ liệu mẫu trích ..." và ghi "DB mẫu: không có luồng trực tiếp" thay cho trạng thái kết nối.
 
@@ -298,7 +387,7 @@ Tổng cảnh báo mỗi ngày: 6.916 → 6.549 (18/11), 6.764 → 6.417 (19/11)
 
 **Đuôi dày của khối lượng.** Khối lượng khớp có phân phối đuôi dày: |z| lớn không tự nó là lỗi, và ngay với N = 8 vẫn còn thanh |z| vài trăm. Quy tắc N chỉ loại các cửa sổ quá thưa, không nén đuôi. Dùng z của log(1 + volume) là hướng phát triển [Kiểm tra], chưa làm và chưa đo.
 
-**Ngưỡng.** Vẫn tạm thời, hiệu chỉnh trong mẫu trên 18/11 (mục 2.1, mục 12); hiệu chỉnh chính thức dời sang tối 24/11 với các ngày 18, 19, 23, 24/11, dùng quy tắc N = 8.
+**Ngưỡng.** Vẫn tạm thời, hiệu chỉnh trong mẫu trên 18/11 (mục 2.1, mục 12); hiệu chỉnh chính thức trên các ngày 18, 19, 23 và 25/11 (24/11 nghỉ lễ), đánh giá ngoài mẫu từ 26/11, dùng quy tắc N = 8.
 
 **Bảng báo cáo.** `export_report_tables.py` thêm bảng 10 (độ nhạy z volume) và ghi chú "phiên có gián đoạn ... không được điền bù; không dùng để so sánh giữa các ngày" vào các bảng của ngày có gián đoạn (mất kết nối trong giờ giao dịch hoặc phút cả thị trường không có snapshot), trừ bảng 2 (cờ phiên).
 
@@ -325,3 +414,38 @@ Chỉ số mô tả chi phí ước lượng khi đi qua sổ nhìn thấy, **kh
 ## 15. Giao diện dashboard: Dark Terminal (22-23/11/2026)
 
 Dashboard dùng chủ đề tối (`.streamlit/config.toml`: nền `#0B0A12`, thẻ `#151324`, chữ `#F8FAFC`, nhãn `#94A3B8`, màu chính tím `#A855F7`), CSS cục bộ ở `app/static/style.css`, biểu đồ Plotly dùng `plotly_dark` nền trong suốt. Logic truy vấn và công thức không đổi; chỉ thêm tham số `window` (mặc định None = cả ngày) cho `liquidity_ranking` và `slippage_ranking`, và truy vấn mới `symbol_window_stats`, `day_bars`. Bố cục: thanh đầu một dòng (tên, câu mô tả, huy hiệu trạng thái kết nối và mốc cập nhật gần nhất); phần "Mục tiêu, Đối tượng" nằm trong expander "Phương pháp tính và giới hạn" ở cuối trang; bốn thẻ KPI có đường xu hướng (số mã, spread trung vị, khối lượng tích lũy, cảnh báo tích lũy); trang xếp hạng chia hai cột [2,3 : 1], cột phải là thẻ "Cảnh báo nổi bật mới nhất" (8 đợt mới nhất, theo phút đang phát lại khi bật phát lại) kèm nút sang trang Cảnh báo. Ba bộ lọc thêm: hướng OBI3 (trung vị OBI3 của mã trong khung giờ, ngưỡng ±0,3 [Giả định]), slippage mua 100 triệu (< 10 hoặc < 25 bps; mã không đủ độ sâu 3 mức bị loại), khung giờ (phiên sáng 09:00-11:29, phiên chiều 13:00-14:59, cuối phiên 14:00-14:29); khung giờ tính lại thứ hạng, OBI3 và slippage trong khung đó (slippage lấy snapshot cuối cùng trong khung). Phát lại phiên và thẻ phát lại vẫn theo cả ngày, không theo bộ lọc OBI3/slippage. Lọc theo giá trị giao dịch hoặc rổ chỉ số (VN30, HNX30) chưa làm: `symbol_board` không có thông tin rổ chỉ số [Kiểm tra].
+
+## 16. Bước giá, spread theo bước giá, độ sâu theo VND, cách xếp hạng (Task 2, 23/11/2026)
+
+**Bảng bước giá của cổ phiếu (đã xác minh từ nguồn chính thức; cài ở `finance.metrics.tick_size(price, exchange, symbol)`).** Nguồn: (1) HDBS, "Hướng dẫn giao dịch chứng khoán cơ sở" (11/2025); (2) DNSE, "Cập nhật quy định giao dịch sau KRX". Cần đối chiếu lại khi quy chế đổi.
+
+| Sàn | Loại | Giá | Bước giá |
+|---|---|---|---|
+| HOSE | cổ phiếu, chứng chỉ quỹ đóng | < 10.000 | 10 đ |
+| HOSE | cổ phiếu, chứng chỉ quỹ đóng | 10.000 đến 49.950 | 50 đ |
+| HOSE | cổ phiếu, chứng chỉ quỹ đóng | ≥ 50.000 | 100 đ |
+| HOSE | ETF và chứng quyền | mọi mức giá | 10 đ |
+| HNX, UPCOM | cổ phiếu, khớp lệnh | mọi mức giá | 100 đ |
+
+`spread_ticks = ticks_between(bid1, ask1, sàn)`: số bước giá giữa bid1 và ask1 **đếm trên lưới giá**, tính theo từng thanh phút từ snapshot cuối của phút. Nếu hai giá nằm hai bên mốc đổi bước giá (10.000 hoặc 50.000 trên HOSE) thì cộng số bước của từng đoạn (ví dụ bid 49.550, ask 52.900: 450/50 + 2.900/100 = 9 + 29 = 38; bid 9.920, ask 10.600: 80/10 + 600/50 = 8 + 12 = 20); trong cùng một vùng thì bằng `(ask1 − bid1) / bước giá`. (Bản đầu của Task 2 chia cho bước giá tại mid, cho 72 thanh không nguyên vì quote vắt qua mốc đổi bước giá; đã thay.) Khi board hoặc giá không xác định thì `spread_ticks` để trống, không đoán (9.538 trên 248.696 thanh chưa có số vì thiếu một phía của sổ). Độ sâu theo VND: `depth_vnd3 = Σ(giá × KL)` của 3 mức mua cộng 3 mức bán (`finance.metrics.depth_vnd_3`; bảng lưu `depth_val_bid3 + depth_val_ask3`); cột bảng xếp hạng là trung vị theo mã.
+
+**Phân loại chứng khoán và giới hạn.**
+- Mọi mã hiện có đều đúng 3 ký tự (1.517 mã trong `symbol_board`; các mã có thanh, tick và snapshot cũng vậy). Quy tắc "cổ phiếu VN có đúng 3 ký tự" chỉ để phòng ngừa: mã khác 3 ký tự trên HOSE dùng bước 10 đ nếu vẫn được giữ lại.
+- Mã 3 ký tự vẫn có thể là loại khác (ví dụ chứng chỉ quỹ); dữ liệu không có cột để phân biệt.
+- ETF và chứng quyền trên HOSE có bước giá 10 đ ở mọi mức giá. Nếu lẫn vào, `spread_ticks` sẽ sai, và kiểm tra tính nguyên dưới đây sẽ phát hiện.
+
+**Kiểm tra tính nguyên (`scripts/check_spread_ticks.py`, `analytics/tick_check.py`; chạy trên bản sao DB đã tính lại, `docs/validation/spread_ticks_quality.csv`).** Dung sai 1e-6. Hai phép kiểm tra: (a) trên giá trị đã lưu của 239.158 thanh có `spread_ticks` (4 phiên 18, 19, 20 và 23/11); (b) tính lại từ **bid1 và ask1 gốc trong `book_snapshot`** (snapshot cuối của phút có ask1 − bid1 bằng `spread_abs` của thanh, không suy ngược từ spread): cả 239.158 thanh đều tìm được snapshot, giá trị đã lưu trùng giá trị tính lại ở mọi thanh. Kết quả: tỷ lệ không nguyên 0% ở HNX (0/40.360), UPCOM (0/51.043) và HOSE (0/147.755), ở mọi phiên; tỷ lệ `spread_ticks` < 1 là 0%. Phân phối trên HOSE: 1 tick 59–64%, 2 tick 13–15%, 3 tick 5–7%, từ 4 tick trở lên 18–21%. Mọi cột khác của `metrics_1m` và toàn bộ `alerts` giống hệt trước khi tính lại (so từng dòng). Giới hạn: kiểm tra này chứng minh giá nằm trên lưới bước giá của bảng đã chọn, không chứng minh mã nào là cổ phiếu; ETF hay chứng quyền lẫn vào sẽ hiện dưới dạng bước giá sai (tỷ lệ không nguyên tăng).
+
+**Xếp hạng trên dashboard.** Bảng và biểu đồ top 20 dùng cùng bộ lọc và cùng thứ tự. Mặc định xếp theo slippage mua 100 triệu tăng dần (mã không có số xếp cuối); các cách khác: spread bps, spread theo bước giá, GTGD. Bộ lọc "GTGD tối thiểu" mặc định 1 tỷ đồng (giá trị khớp cả ngày, gồm ATO/ATC). Lý do: các mã đứng đầu theo spread bps chỉ có spread bằng 1 bước giá, và bps nhỏ một cách cơ học khi giá nằm sát dưới mốc đổi bước giá; độ sâu tính bằng cổ phiếu không so sánh được giữa các mã khác giá. So sánh 23/11 (`docs/validation/top20_2026-11-23_cu_vs_moi.csv`): 9 trong 20 mã trùng nhau; cách cũ có 1 mã dưới 1 tỷ (VIP, 0,18 tỷ), cách mới còn 249 trong 1.291 mã sau bộ lọc. Cách xếp mới vẫn không phải thước đo thanh khoản duy nhất: slippage chỉ nhìn 3 mức tại một snapshot, mô tả chứ không dự báo.
+
+**Xếp hạng theo slippage trung vị (Task 2, phần B, 23/11/2026).** Phần lớn các mã thanh khoản cao bị chặn ở spread đúng 1 bước giá (19 trong 20 mã đầu bảng 23/11), nên chi phí tính theo bps phụ thuộc vào mức giá của mã (bước giá 10, 50 hay 100 đồng chia cho giá) chứ không phải vào độ sâu. Vì vậy xếp hạng mặc định dùng slippage mua ở quy mô 1 tỷ đồng, thước đo phản ánh độ sâu của 3 mức giá. Cách tính: ở **mỗi thanh phút**, từ snapshot dùng cho thanh đó, tính slippage mua và bán cho 100 triệu và 1 tỷ qua 3 mức giá (`analytics/slippage.py`, không ngoại suy); lưu trong `metrics_1m` ở 4 cột `slip_buy_100m`, `slip_sell_100m`, `slip_buy_1b`, `slip_sell_1b` (bảng dẫn xuất, thêm cột bằng `ALTER TABLE` ở `materialize.ensure_metrics_columns`, tính lại được từ `book_snapshot`). Bảng xếp hạng lấy **trung vị theo mã trong khung giờ đang chọn, chỉ trên các phút có số** (đủ độ sâu 3 mức) và thêm "% phút đủ độ sâu" cho từng mức. Mã có dưới `SLIPPAGE_MIN_DEPTH_SHARE_PCT` = 50% số phút đủ độ sâu 1 tỷ xếp cuối và ghi "không đủ độ sâu" (vẫn hiện % phút): trung vị của vài phút may mắn đủ sâu sẽ làm sổ mỏng trông tốt, thiên lệch lạc quan. Trên 23/11 với GTGD ≥ 1 tỷ: 249 mã, trong đó 170 mã có dưới 50% số phút đủ độ sâu 1 tỷ. Các cách sắp xếp khác vẫn có: slippage mua 100tr (trung vị, cùng quy tắc 50% theo % phút đủ độ sâu 100tr), spread bps, spread bước giá, GTGD. Slippage là ước lượng từ sổ lệnh nhìn thấy, không phải giá khớp thực tế và không dự báo giá.
+
+## 17. Trạng thái kết nối của dashboard (Task 4, 23/11/2026)
+
+**Không cần bảng heartbeat và không cần sửa collector.** Trạng thái được suy ra ở tầng ứng dụng (`app/view_logic.py::connection_status`, `market_phase`; giờ giao dịch và ngưỡng ở `config.STATUS_SESSIONS`, `config.STATUS_STALE_SECONDS`) từ hai thứ đã có trong DB: thời điểm khung mới nhất trong `raw_message` (`queries.data_status`) và sự kiện collector mới nhất trong `collector_events`. Bốn trạng thái: **Đang nhận dữ liệu** (trong phiên, khung mới nhất cách đây ≤ 60 giây), **Mất kết nối / collector dừng** (trong phiên, quá 60 giây; chi tiết nêu sự kiện cuối: DISCONNECT, CONNECT_FAILED hoặc RECONNECT_WAIT thì "đang mất kết nối hoặc thử kết nối lại", còn lại thì "có thể đã dừng"), **Nghỉ trưa** (11:30 đến trước 13:00) và **Ngoài giờ giao dịch / phiên đã đóng** (trước 09:00, từ 15:00, cuối tuần). Phiên: 09:00–11:30 và 13:00–15:00, thứ Hai đến thứ Sáu.
+
+**Bằng chứng đủ dữ liệu (đo trên 4 phiên đã thu).** `raw_message` chỉ chứa khung `quote`, `trade`, `market_flag` (tin heartbeat/PING không được lưu), nên khung mới nhất là dấu hiệu dữ liệu thật đang về. Ở 18/11, 19/11 và 23/11 không có phút nào trong 09:00–11:30 và 13:00–14:45 thiếu khung; phút ít khung nhất là 14:37 ngày 23/11 với 733 khung (giai đoạn đóng cửa), nên ngưỡng 60 giây không báo nhầm khi thị trường vắng (watchlist 1.500 mã). Ở 20/11 có đúng 78 phút trong giờ giao dịch không có khung (13:00–14:17), khớp sự cố ở mục 12; `collector_events` hôm đó có 42 CONNECT_FAILED và 43 RECONNECT_WAIT.
+
+**Hạn chế.** Đây là trạng thái SUY RA từ dữ liệu, không kiểm tra tiến trình collector trực tiếp: một collector sống nhưng không nhận được khung nào (ví dụ SSI im lặng) cũng báo "mất kết nối". Với watchlist rất nhỏ (như 3 mã ngày 17/11) một phút vắng khung có thể báo nhầm. Ngày lễ không được biết (coi là ngày giao dịch). Ngay sau 09:00, nếu collector chưa kịp khởi động thì dashboard báo "Mất kết nối / collector dừng" cho đến khi có khung mới (không có thời gian ân hạn). Trạng thái mô tả luồng dữ liệu hiện tại, không phải ngày đang xem. Nếu sau này cần phân biệt "collector sống nhưng không có dữ liệu" với "collector dừng", cần bảng heartbeat (thay đổi collector và schema), chưa làm.
+
+**Ngày nghỉ lễ (24/11/2026).** Ngày 24/11/2026 (Ngày Văn hóa Việt Nam, theo chủ dự án) thị trường không giao dịch: DB chỉ có sự kiện collector (COLLECTOR_START 2, CONNECT 14, RECONNECT_WAIT 12, SILENCE_WARNING 4, SILENCE_RECONNECT 12, SESSION_SUMMARY 2), không có khung dữ liệu, tick, snapshot hay thanh phút. Ngày này không có trong danh sách ngày của dashboard (danh sách lấy từ `metrics_1m`) và trước khi sửa, dải trạng thái báo nhầm "Mất kết nối / collector dừng" trong giờ giao dịch. Nay `config.MARKET_HOLIDAYS` liệt kê các ngày nghỉ và trạng thái là "Ngày nghỉ lễ, thị trường không giao dịch" (`view_logic.market_phase` trả "holiday"). Chưa có lịch nghỉ lễ chính thức trong repo: ngày lễ nào chưa có trong danh sách vẫn bị coi là ngày giao dịch.

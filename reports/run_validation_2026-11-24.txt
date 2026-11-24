@@ -1,0 +1,13 @@
+coverage_board     D:\GPM1_CK_ui\docs\validation\coverage_by_session_board.csv
+coverage_symbol    D:\GPM1_CK_ui\docs\validation\coverage_by_symbol.csv
+gaps               D:\GPM1_CK_ui\docs\validation\connection_gaps.csv
+quality            D:\GPM1_CK_ui\docs\validation\data_quality.csv
+reconcile_symbol   D:\GPM1_CK_ui\docs\validation\volume_reconcile_by_symbol.csv
+ticks              D:\GPM1_CK_ui\docs\validation\spread_ticks_quality.csv
+ticks_raw          D:\GPM1_CK_ui\docs\validation\spread_ticks_raw_check.csv
+zscore             D:\GPM1_CK_ui\docs\validation\zscore_methods_summary.csv
+functions          D:\GPM1_CK_ui\docs\validation\tested_functions.csv
+tests              D:\GPM1_CK_ui\docs\validation\pytest_summary.csv
+reconcile_days     D:\GPM1_CK_ui\docs\validation\volume_reconcile.csv
+summary            D:\GPM1_CK_ui\docs\validation\validation_summary.md
+exit 0

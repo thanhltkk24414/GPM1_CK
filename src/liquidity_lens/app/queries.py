@@ -26,6 +26,7 @@ from liquidity_lens.analytics import gap_report
 from liquidity_lens.analytics.calibration import calibrate_thresholds
 from liquidity_lens.analytics.materialize import effective_flag_at
 from liquidity_lens.analytics import slippage as sl
+from liquidity_lens.analytics import validation as val
 from liquidity_lens.analytics.sessions import BoardFlagTimeline
 from liquidity_lens.finance.orderbook import Level
 from liquidity_lens.data.symbol_board import load_symbol_board
@@ -37,8 +38,10 @@ RECENT_FRAME_SCAN_LIMIT = 300_000   # newest raw_message rows examined when coun
 _SPEC_DAYS = {"day": "date"}
 _SPEC_SYMBOLS = {"symbol": "str", "board": "str"}
 _SPEC_RANKING = {
-    "rank": "int", "symbol": "str", "board": "str", "spread_bps_median": "float",
-    "depth_bid3_median": "float", "depth_ask3_median": "float", "volume_total": "int", "n_bars": "int",
+    "rank": "int", "symbol": "str", "board": "str", "spread_bps_median": "float", "spread_ticks_median": "float",
+    "depth_bid3_median": "float", "depth_ask3_median": "float", "depth_vnd3_median": "float", "volume_total": "int", "n_bars": "int",
+    "slip_buy_100m_median": "float", "slip_sell_100m_median": "float", "slip_buy_1b_median": "float", "slip_sell_1b_median": "float",
+    "depth_ok_100m_pct": "float", "depth_ok_1b_pct": "float",
 }
 _SPEC_SERIES = {
     "minute": "ts", "spread_bps": "float", "obi1": "float", "obi3": "float", "depth_bid3": "Int", "depth_ask3": "Int",
@@ -69,8 +72,9 @@ _SPEC_STATUS = {
 }
 _SPEC_SLIPPAGE = {"side": "str", "q": "int", "vwap": "float", "slippage_bps": "float", "filled_qty": "int", "levels_used": "int",
                   "reason": "str", "snapshot_ts": "ts"}
-_SPEC_SLIPPAGE_RANKING = {"symbol": "str", "slippage_buy_bps": "float", "snapshot_ts": "ts"}
+_SPEC_SLIPPAGE_RANKING = {"symbol": "str", "slippage_buy_bps": "float", "snapshot_ts": "ts", "reason": "str"}
 _SPEC_WINDOW_STATS = {"symbol": "str", "obi3_median": "float", "n_bars": "int"}
+_SPEC_TRADE_SUMMARY = {"symbol": "str", "board": "str", "last_price": "Int", "trade_value": "Int", "trade_qty": "Int", "n_trades": "int"}
 _SPEC_DAY_BARS = {"symbol": "str", "board": "str", "minute": "ts", "spread_bps": "float", "obi3": "float", "volume": "int"}
 _SPEC_GAPS = {"kind": "str", "start": "str", "end": "str", "seconds": "Int", "count": "int"}
 DAY_COLUMNS = list(_SPEC_DAYS)
@@ -86,6 +90,7 @@ TIMELINE_COLUMNS = list(_SPEC_TIMELINE)
 STATUS_COLUMNS = list(_SPEC_STATUS)
 GAP_COLUMNS = list(_SPEC_GAPS)
 DAY_BARS_COLUMNS = list(_SPEC_DAY_BARS)
+TRADE_SUMMARY_COLUMNS = list(_SPEC_TRADE_SUMMARY)
 WINDOW_STATS_COLUMNS = list(_SPEC_WINDOW_STATS)
 SLIPPAGE_COLUMNS = list(_SPEC_SLIPPAGE)
 SLIPPAGE_RANKING_COLUMNS = list(_SPEC_SLIPPAGE_RANKING)
@@ -197,25 +202,33 @@ def list_symbols(conn: sqlite3.Connection, day: date, board: str | None = None) 
 
 
 # ------------------------------------------------------------------------------------------ (a) ranking
+_SLIP_COLUMNS = ("slip_buy_100m", "slip_sell_100m", "slip_buy_1b", "slip_sell_1b")
+
+
 def liquidity_ranking(conn: sqlite3.Connection, day: date, board: str | None = None, window: tuple[str, str] | None = None) -> pd.DataFrame:
     """Liquidity ranking of one day, optionally one board. One row per symbol with minute bars.
 
     Columns: rank (1 = best), symbol, board, spread_bps_median (median of the minute bars' spread_bps),
-    depth_bid3_median / depth_ask3_median (median shares on the best 3 levels per side), volume_total (shares matched in
+    spread_ticks_median (median spread in price steps; NaN when the minute bars have none), depth_bid3_median / depth_ask3_median (median shares on the
+    best 3 levels per side), depth_vnd3_median (median of bid + ask value of the best 3 levels, VND), volume_total (shares matched in
     continuous trading, from the bars: opening auction match excluded, see design.md), n_bars.
     Order: spread_bps_median ascending (tighter = more liquid), then total 3-level depth descending, then symbol.
     The ranking describes quoted liquidity of the visible book; it is not a price forecast or a recommendation.
     `window` = ("HH:MM", "HH:MM") (inclusive) keeps only the bars of that part of the day; None (default) is the whole day, as before.
     """
+    have = {r[1] for r in conn.execute("PRAGMA table_info(metrics_1m)")}
+    slip_sql = ", ".join(c if c in have else f"NULL AS {c}" for c in _SLIP_COLUMNS)       # an older database has no slippage columns yet: empty, not an error
     rows = _rows(
         conn,
-        "SELECT symbol, spread_bps, depth_bid3, depth_ask3, volume FROM metrics_1m WHERE minute LIKE ?" + (" AND substr(minute, 12, 5) BETWEEN ? AND ?" if window else ""),
+        "SELECT symbol, spread_bps, spread_ticks, depth_bid3, depth_ask3, depth_val_bid3 + depth_val_ask3, volume, " + slip_sql
+        + " FROM metrics_1m WHERE minute LIKE ?" + (" AND substr(minute, 12, 5) BETWEEN ? AND ?" if window else ""),
         (_day_prefix(day), *(window or ())),
     )
     if not rows:
         return _empty(_SPEC_RANKING)
     mapping = _board_map(conn)
-    df = pd.DataFrame([tuple(r) for r in rows], columns=["symbol", "spread_bps", "depth_bid3", "depth_ask3", "volume"])
+    df = pd.DataFrame([tuple(r) for r in rows], columns=["symbol", "spread_bps", "spread_ticks", "depth_bid3", "depth_ask3", "depth_vnd3", "volume", *_SLIP_COLUMNS])
+    df[list(_SLIP_COLUMNS)] = df[list(_SLIP_COLUMNS)].astype("float64")
     df["board"] = [_board_of(mapping, s) for s in df["symbol"]]
     if board is not None:
         df = df[df["board"] == board]
@@ -225,11 +238,20 @@ def liquidity_ranking(conn: sqlite3.Connection, day: date, board: str | None = N
     out = pd.DataFrame({
         "board": g["board"].first(),
         "spread_bps_median": g["spread_bps"].median(),
+        "spread_ticks_median": g["spread_ticks"].median(),
         "depth_bid3_median": g["depth_bid3"].median(),
         "depth_ask3_median": g["depth_ask3"].median(),
+        "depth_vnd3_median": g["depth_vnd3"].median(),
         "volume_total": g["volume"].sum(),
         "n_bars": g["volume"].size(),
+        "slip_buy_100m_median": g["slip_buy_100m"].median(), "slip_sell_100m_median": g["slip_sell_100m"].median(),
+        "slip_buy_1b_median": g["slip_buy_1b"].median(), "slip_sell_1b_median": g["slip_sell_1b"].median(),
+        "depth_ok_100m_pct": 100.0 * g["slip_buy_100m"].count() / g["volume"].size(),
+        "depth_ok_1b_pct": 100.0 * g["slip_buy_1b"].count() / g["volume"].size(),
     }).reset_index()
+    for col, pct in (("slip_buy_100m", "depth_ok_100m_pct"), ("slip_buy_1b", "depth_ok_1b_pct")):
+        if col not in have:                                  # no such column in this database: unknown, not 0%
+            out[pct] = float("nan")
     out["_depth"] = out["depth_bid3_median"].fillna(0) + out["depth_ask3_median"].fillna(0)
     out = out.sort_values(["spread_bps_median", "_depth", "symbol"], ascending=[True, False, True], na_position="last")
     out["rank"] = range(1, len(out) + 1)
@@ -342,10 +364,66 @@ def alert_episodes(
     metric: str | None = None,
     gap_minutes: int = 5,
 ) -> pd.DataFrame:
-    """Alerts merged into episodes: alerts of the same symbol and metric at most `gap_minutes` apart are one episode
+    """Alerts merged into episodes, grouped IN SQL with window functions: alerts of the same symbol and metric at most `gap_minutes` apart are one episode
+    (same rule as analytics.calibration.count_episodes). The alerts table is not changed. `alert_episodes_pandas` is the reference that the tests compare with.
+
+    Columns: symbol, board, metric, start, end, n_alerts, duration_minutes (end - start + 1: a one-minute episode lasts 1 minute), peak_z (signed z of the
+    alert with the largest |z|; the earliest one on a tie), peak_severity (ALERT if any alert of the episode is ALERT, else WATCH).
+    Order: start, symbol, metric. A volume episode means volume rose unusually (volume z-scores are never very negative).
+    """
+    where, params = [], []
+    if day is not None:
+        where.append("minute LIKE ?")
+        params.append(_day_prefix(day))
+    if symbol is not None:
+        where.append("symbol = ?")
+        params.append(symbol)
+    if metric is not None:
+        where.append("metric = ?")
+        params.append(metric)
+    sql = f"""
+    WITH a AS (SELECT symbol, metric, minute, z, severity, CAST(strftime('%s', substr(minute, 1, 19)) AS INTEGER) AS t
+               FROM alerts{(' WHERE ' + ' AND '.join(where)) if where else ''}),
+    f AS (SELECT *, CASE WHEN LAG(t) OVER w IS NULL OR t - LAG(t) OVER w > ? THEN 1 ELSE 0 END AS new_ep
+          FROM a WINDOW w AS (PARTITION BY symbol, metric ORDER BY t)),
+    e AS (SELECT *, SUM(new_ep) OVER (PARTITION BY symbol, metric ORDER BY t ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ep FROM f),
+    r AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY symbol, metric, ep ORDER BY ABS(z) DESC, t) AS rn FROM e)
+    SELECT symbol, metric, MIN(minute) AS start, MAX(minute) AS stop, COUNT(*) AS n_alerts, MAX(CASE WHEN severity = 'ALERT' THEN 1 ELSE 0 END) AS has_alert,
+           MAX(CASE WHEN rn = 1 THEN z END) AS peak_z
+    FROM r GROUP BY symbol, metric, ep"""
+    rows = _rows(conn, sql, (*params, gap_minutes * 60))
+    if not rows:
+        return _empty(_SPEC_EPISODES)
+    mapping = _board_map(conn)
+    df = pd.DataFrame([tuple(r) for r in rows], columns=["symbol", "metric", "start", "end", "n_alerts", "has_alert", "peak_z"])
+    df["start"], df["end"] = _ts_series(df["start"].tolist()), _ts_series(df["end"].tolist())
+    df["board"] = [_board_of(mapping, s) for s in df["symbol"]]
+    if board is not None:
+        df = df[df["board"] == board]
+        if df.empty:
+            return _empty(_SPEC_EPISODES)
+    df["duration_minutes"] = ((df["end"] - df["start"]).dt.total_seconds() // 60).astype(int) + 1
+    df["peak_severity"] = ["ALERT" if x else "WATCH" for x in df["has_alert"]]
+    df["peak_z"] = df["peak_z"].astype(float)
+    out = df.sort_values(["start", "symbol", "metric"]).reset_index(drop=True)
+    return _from_df(out, _SPEC_EPISODES)
+
+
+EPISODE_COLUMNS = list(_SPEC_EPISODES)
+
+
+def alert_episodes_pandas(
+    conn: sqlite3.Connection,
+    day: date | None = None,
+    board: str | None = None,
+    symbol: str | None = None,
+    metric: str | None = None,
+    gap_minutes: int = 5,
+) -> pd.DataFrame:
+    """REFERENCE implementation (pandas) of `alert_episodes`, kept so that a test proves the SQL version gives the same frame. Alerts merged into episodes: alerts of the same symbol and metric at most `gap_minutes` apart are one episode
     (same rule as analytics.calibration.count_episodes). The alerts table is not changed.
 
-    Columns: symbol, board, metric, start, end, n_alerts, duration_minutes (end - start), peak_z (signed z of the
+    Columns: symbol, board, metric, start, end, n_alerts, duration_minutes (end - start + 1: a one-minute episode lasts 1 minute), peak_z (signed z of the
     alert with the largest |z|), peak_severity (ALERT if any alert of the episode is ALERT, else WATCH).
     Order: start, symbol, metric. A volume episode means volume rose unusually (volume z-scores are never very negative).
     """
@@ -361,7 +439,7 @@ def alert_episodes(
         start, end = g["minute"].min(), g["minute"].max()
         rows.append({
             "symbol": g["symbol"].iloc[0], "board": g["board"].iloc[0], "metric": g["metric"].iloc[0],
-            "start": start, "end": end, "n_alerts": len(g), "duration_minutes": int((end - start).total_seconds() // 60),
+            "start": start, "end": end, "n_alerts": len(g), "duration_minutes": int((end - start).total_seconds() // 60) + 1,
             "peak_z": float(peak["z"]), "peak_severity": "ALERT" if (g["severity"] == "ALERT").any() else "WATCH",
         })
     out = pd.DataFrame(rows).sort_values(["start", "symbol", "metric"]).reset_index(drop=True)
@@ -453,6 +531,29 @@ def market_timeline(conn: sqlite3.Connection, day: date, board: str | None = Non
     }, _SPEC_TIMELINE)
 
 
+# ------------------------------------------------------------------------------------------ (k) last price and traded value from trade_tick
+def trade_summary(conn: sqlite3.Connection, day: date, board: str | None = None) -> pd.DataFrame:
+    """Per symbol with trades on `day` (optionally one board): last matched price (the last tick of the day, which includes the closing auction),
+    traded value in VND (sum of price x qty over EVERY tick of the day, auctions included), traded quantity in shares (sum of qty over the same ticks)
+    and the number of ticks. Summing the rows of one board gives
+    "GTGD theo sàn" for the symbols that were collected (not the whole exchange). Read only. No change against a reference price is computed:
+    the database holds no reference price."""
+    day_from, day_to = day.isoformat(), day.isoformat() + "~"
+    rows = _rows(conn, "SELECT symbol, SUM(price * qty), SUM(qty), COUNT(*) FROM trade_tick WHERE ts >= ? AND ts < ? GROUP BY symbol", (day_from, day_to))
+    if not rows:
+        return _empty(_SPEC_TRADE_SUMMARY)
+    mapping = _board_map(conn)
+    data: dict[str, list] = {c: [] for c in _SPEC_TRADE_SUMMARY}
+    for r in rows:
+        b = _board_of(mapping, r[0])
+        if board is not None and b != board:
+            continue
+        last = _rows(conn, "SELECT price FROM trade_tick WHERE symbol = ? AND ts >= ? AND ts < ? ORDER BY ts DESC, rowid DESC LIMIT 1", (r[0], day_from, day_to))
+        data["symbol"].append(r[0]); data["board"].append(b); data["last_price"].append(last[0][0] if last else None)
+        data["trade_value"].append(int(r[1] or 0)); data["trade_qty"].append(int(r[2] or 0)); data["n_trades"].append(int(r[3]))
+    return _frame(data, _SPEC_TRADE_SUMMARY)
+
+
 # ------------------------------------------------------------------------------------------ (j) per-symbol OBI3 for the filters
 def symbol_window_stats(conn: sqlite3.Connection, day: date, board: str | None = None, window: tuple[str, str] | None = None) -> pd.DataFrame:
     """Per symbol: median OBI3 (descriptive: positive = more bid depth than ask depth on the 3 levels, no price forecast) over the bars of `day`
@@ -520,7 +621,7 @@ def slippage_ranking(conn: sqlite3.Connection, day: date, board: str | None = No
                      window: tuple[str, str] | None = None) -> pd.DataFrame:
     """Slippage of BUYING `q` VND (default the first config.SLIPPAGE_NOTIONALS_VND) at the LAST snapshot of each symbol inside the scheduled
     continuous-trading window of its board (config.CONTINUOUS_WINDOWS_BY_BOARD). Columns: symbol, slippage_buy_bps (NaN when there is no
-    number: thin book, flagged snapshot), snapshot_ts. One row per symbol that has bars on `day`. An estimate, not an executed price."""
+    number), snapshot_ts, reason (empty when there is a number; analytics.slippage.INSUFFICIENT_DEPTH for a thin book, else why the snapshot is unusable). One row per symbol that has bars on `day`. An estimate, not an executed price."""
     q = int(q if q is not None else config.SLIPPAGE_NOTIONALS_VND[0])
     mapping = _board_map(conn)
     symbols = [r["symbol"] for r in _rows(conn, "SELECT DISTINCT symbol FROM metrics_1m WHERE minute LIKE ? ORDER BY symbol", (_day_prefix(day),))]
@@ -545,7 +646,19 @@ def slippage_ranking(conn: sqlite3.Connection, day: date, board: str | None = No
         data["symbol"].append(sym)
         data["slippage_buy_bps"].append(res.slippage_bps if res.ok else float("nan"))
         data["snapshot_ts"].append(r["ts"])
+        data["reason"].append(res.reason or "")
     return _frame(data, _SPEC_SLIPPAGE_RANKING)
+
+
+# ------------------------------------------------------------------------------------------ evidence for the methods page
+def volume_reconcile(conn: sqlite3.Connection) -> pd.DataFrame:
+    """analytics.validation.volume_reconcile_table as a frame (day, n_match, n_total, note); empty without a daily_summary table."""
+    return pd.DataFrame(val.volume_reconcile_table(conn), columns=["day", "n_match", "n_total", "note"])
+
+
+def alert_rates_halfhour(conn: sqlite3.Connection) -> pd.DataFrame:
+    """analytics.validation.alert_rate_by_halfhour as a frame (day, bin, n_bars, n_alert_bars, rate)."""
+    return pd.DataFrame(val.alert_rate_by_halfhour(conn), columns=["day", "bin", "n_bars", "n_alert_bars", "rate"])
 
 
 # ------------------------------------------------------------------------------------------ (g) sample marker

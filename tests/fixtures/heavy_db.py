@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from liquidity_lens.analytics.calibration import calibrate_thresholds, rebuild_alerts
+from liquidity_lens.analytics.alerts import AlertRules
 from liquidity_lens.analytics.materialize import materialize_metrics
 from liquidity_lens.collector.pipeline import Pipeline
 from liquidity_lens.config import TZ
@@ -39,7 +40,8 @@ def build_heavy_db(path: Path) -> Path:
                                "si": "B", "o": "20900", "h": "20900", "l": "20900", "v": str(qty)}, t.replace(second=20, microsecond=300000))
         t += timedelta(minutes=1)
     p.flush()
-    materialize_metrics(conn, DAY, window=10, min_periods=5, watch=2.0, alert=3.0)       # the old first phase ...
+    materialize_metrics(conn, DAY, window=10, min_periods=5, watch=2.0, alert=3.0, zscore_method="standard", volume_sigma_floor_rel=0.0,
+                        volume_sigma_floor_abs=0.0, alert_rules=AlertRules())    # the rules before Task 3: the sample data trades far less than 0.5 billion VND       # the old first phase ...
     rebuild_alerts(conn, DAY, calibrate_thresholds(conn, [DAY.isoformat()]))                # ... then the calibrated alerts: a completed day
     conn.close()
     return path

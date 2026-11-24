@@ -18,26 +18,38 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 from liquidity_lens import config
-from liquidity_lens.app import charts
+from liquidity_lens.analytics import validation_report as vr
+from liquidity_lens.app import charts, html_ui
+from liquidity_lens.app import data_access as da
 from liquidity_lens.app import queries as q
 from liquidity_lens.app import view_logic as v
 
-PAGES = ("Xếp hạng thanh khoản", "Chi tiết mã", "Cảnh báo")
+PAGES = ("Xếp hạng thanh khoản", "Chi tiết mã", "Cảnh báo", "Kiểm chứng dữ liệu", "Phương pháp & giới hạn")
 ALL_SYMBOLS = "(tất cả)"
 TOP_N = 20
 REPLAY_STEPS = {"1 phút / giây": 1, "3 phút / giây": 3, "10 phút / giây": 10}
-STATUS_RENDERERS = {"ok": st.success, "warn": st.warning, "error": st.error, "idle": st.info, "none": st.info}
 
 
 # ------------------------------------------------------------------------------------------ data access
-@st.cache_data(ttl=30, show_spinner=False)
 def _call(path: str, name: str, args: tuple = (), kwargs: tuple = ()):
-    """Run one read-only query function on a fresh read-only connection (cached 30 s)."""
-    conn = q.connect_ro(path)
-    try:
-        return getattr(q, name)(conn, *args, **dict(kwargs))
-    finally:
-        conn.close()
+    """A read-only query of app/queries.py through the process-level cache (app/data_access.py): the stamp of the database file and of its WAL is part of the key."""
+    return da.call(path, name, args, kwargs)
+
+
+def _ranking_all(path: str, day: date, window: tuple[str, str] | None = None) -> pd.DataFrame:
+    """Ranking of all boards for a day and window (cached); one board is a pandas filter of it (view_logic.filter_board)."""
+    return _call(path, "liquidity_ranking", (day,), (("board", None), ("window", window)))
+
+
+def _alerts(path: str, day: date, board: str | None, symbol: str | None = None) -> pd.DataFrame:
+    """Alerts of the day for a board and symbol, filtered in pandas from the cached all-board result."""
+    out = v.filter_board(_call(path, "alerts_list", (), (("day", day),)), board)
+    return out if symbol is None else out[out["symbol"] == symbol].reset_index(drop=True)
+
+
+def _episodes(path: str, day: date, board: str | None, symbol: str | None = None) -> pd.DataFrame:
+    out = v.filter_board(_call(path, "alert_episodes", (), (("day", day),)), board)
+    return out if symbol is None else out[out["symbol"] == symbol].reset_index(drop=True)
 
 
 def _status(path: str) -> pd.DataFrame:
@@ -48,6 +60,12 @@ def _status(path: str) -> pd.DataFrame:
         conn.close()
 
 
+def _table(df: pd.DataFrame, **kwargs):
+    """The one place that draws a table: st.dataframe with a height that leaves room for the horizontal scrollbar (see view_logic.table_height) unless one is given."""
+    kwargs.setdefault("height", v.table_height(len(df)))
+    return st.dataframe(df, **kwargs)
+
+
 def _times(df: pd.DataFrame, cols: tuple[str, ...], fmt: str = "%H:%M") -> pd.DataFrame:
     out = df.copy()
     for c in cols:
@@ -55,41 +73,138 @@ def _times(df: pd.DataFrame, cols: tuple[str, ...], fmt: str = "%H:%M") -> pd.Da
     return out
 
 
-def _header(status_row: pd.DataFrame, sample: dict | None = None) -> str | None:
-    """One-line top bar (name, subtitle, status pill, last update). Returns the status caption, which lives in the expander at the bottom."""
-    cs = v.connection_status(status_row, datetime.now(config.TZ), sample=bool(sample))
+def _topbar(status_row: pd.DataFrame, sample: dict | None, day: date | None, replay: bool = False) -> str:
+    """Top bar (session and connection status, last update) and the sample banner. Returns the status caption for the methods expander."""
+    cs = v.connection_status(status_row, datetime.now(config.TZ), sample=bool(sample), day=day)
     last = status_row.iloc[0]["last_received_at"]
-    st.markdown(v.header_html(cs, None if pd.isna(last) else last), unsafe_allow_html=True)
+    st.html(html_ui.topbar_html(day, cs.level, cs.label, None if pd.isna(last) else last, replay=replay))
+    st.html(html_ui.app_header_html(v.PRODUCT_GOAL, v.PRODUCT_AUDIENCE))
     banner = v.sample_banner(sample)
     if banner:
         st.warning(banner)
     return cs.caption
 
 
-def _footer(status_caption: str | None = None) -> None:
-    with st.expander("Phương pháp tính và giới hạn"):
-        st.markdown(f"**Mục tiêu.** {v.PRODUCT_GOAL}")
-        st.markdown(f"**Đối tượng.** {v.PRODUCT_AUDIENCE}")
-        if status_caption:
-            st.caption(status_caption + " Múi giờ Asia/Ho_Chi_Minh.")
-        st.markdown(v.METHODS_MARKDOWN)
+def _goto_methods() -> None:
+    st.session_state["page"] = PAGES[4]
+
+
+def _footer() -> None:
+    """One short line on every page; the full text is on the methods page."""
+    c1, c2 = st.columns([1, 4], vertical_alignment="center")
+    c1.button("Phương pháp & giới hạn →", on_click=_goto_methods, key=f"goto_methods_{st.session_state.get('page')}")
+    c2.caption("Công thức, giới hạn dữ liệu và cách đọc cảnh báo nằm ở trang này. Chỉ báo mô tả, không dự báo giá, không khuyến nghị mua hoặc bán.")
+
+
+def page_validation() -> None:
+    """Evidence tables of the data (coverage, quality, reconciliation, spread_ticks, z-score variants, tests). They are READ from docs/validation/, written by
+    scripts/run_validation.py: opening the page does no heavy work."""
+    st.html(html_ui.page_title_html("Kiểm chứng dữ liệu", "Bằng chứng kiểm thử của dữ liệu thu được: độ phủ, chất lượng, đối chiếu khối lượng, tính nguyên của spread_ticks, so sánh z-score, kiểm thử."))
+    frames, meta = vr.load_report(vr.REPORT_DIR)
+    if not frames:
+        st.info("Chưa có báo cáo kiểm chứng. Chạy `python scripts/run_validation.py` (sau 15:00, ngoài giờ thu; mất vài phút) để tạo các bảng trong docs/validation/.")
+        return
+    st.caption(f"Báo cáo tạo lúc {v.md_escape(meta.get('generated_at', '?'))} từ {v.md_escape(meta.get('database', '?'))}; các ngày: {v.md_escape(', '.join(meta.get('days', [])))}. "
+               "Đọc từ docs/validation/, tạo bằng scripts/run_validation.py; trang này không tính lại.")
+
+    def show(key: str, frame: pd.DataFrame | None = None) -> None:
+        df = frames.get(key) if frame is None else frame
+        if df is None or df.empty:
+            st.caption("(không có dữ liệu)")
+        else:
+            _table(df, hide_index=True, width="stretch")
+
+    st.subheader("1. Độ phủ theo phút theo phiên và sàn")
+    st.caption("Độ phủ = số thanh phút có snapshot dùng được / số phút khớp liên tục của sàn (HOSE 225, HNX 240, UPCOM 270 phút), chỉ tính mã có ít nhất một thanh. "
+               "Độ phủ thấp ở phần lớn mã không phải mất dữ liệu: thanh phút chỉ có khi sổ lệnh đổi trong phút (không điền tiếp), nên mã ít giao dịch có ít thanh. "
+               "Dữ liệu bị mất được ghi ở cột Ghi chú và ở bảng khoảng đứt kết nối.")
+    show("coverage_board")
+    st.markdown("**Khoảng đứt kết nối**")
+    show("gaps")
+    symbols = frames.get("coverage_symbol")
+    if symbols is not None and not symbols.empty:
+        c1, c2 = st.columns(2)
+        day = c1.selectbox("Ngày (độ phủ theo mã)", sorted(symbols["Ngày"].unique(), reverse=True), key="validation_day")
+        under = c2.number_input("Chỉ hiện mã có độ phủ dưới (%)", min_value=1.0, max_value=100.0, value=50.0, step=5.0, key="validation_cov")
+        low = symbols[(symbols["Ngày"] == day) & (symbols["Độ phủ (%)"] < under)].sort_values("Độ phủ (%)")
+        st.caption(f"{len(low)} mã có độ phủ dưới {under:g}% ngày {day}.")
+        show("coverage_symbol", low.head(300))
+    st.subheader("2. Chất lượng dữ liệu")
+    st.caption("Số snapshot theo cờ chất lượng của book_snapshot (thiếu một phía, sổ chéo, sai thứ tự giá...), snapshot dư trùng hệt mọi mức giá, bản ghi trade trùng hệt hoặc có giá hoặc KL <= 0. "
+               "Nhiều snapshot cùng mã và cùng thời điểm là bình thường (timestamp của sàn theo giây, nội dung sổ khác nhau); chỉ snapshot trùng hệt mọi mức giá là bản ghi dư, và không đổi con số nào vì thanh phút lấy snapshot cuối của phút. "
+               "Snapshot có CROSSED, BID_ORDER, ASK_ORDER, OUT_OF_BAND hoặc BAD_QTY bị loại khỏi thanh phút.")
+    show("quality")
+    st.subheader("3. Đối chiếu khối lượng với securitiesSummary")
+    st.caption("Giới hạn: chỉ 15 mã mỗi ngày (5 mã có giá trị khớp cao nhất mỗi sàn) được đối chiếu, nên kết quả không nói gì về các mã còn lại. "
+               "Ngày 20/11 không khớp vì mất dữ liệu 13:00–14:18.")
+    show("reconcile_days")
+    show("reconcile_symbol")
+    st.subheader("4. Tính nguyên của spread_ticks")
+    st.caption("spread_ticks đếm trên lưới bước giá phải là số nguyên; tỷ lệ không nguyên được tính lại từ bid1 và ask1 gốc của book_snapshot, không suy ngược từ spread.")
+    show("ticks")
+    show("ticks_raw")
+    st.subheader("5. So sánh 3 phương án z-score")
+    st.caption("Số cảnh báo, số đợt, số ALERT, số mã, ngưỡng, |z| lớn nhất và số thanh phút có |z| > 50 theo chỉ số, của 3 phương án (a, b, c) và trạng thái cũ (0):")
+    st.markdown("\n".join(f"- {line}" for line in vr.ZSCORE_LEGEND))
+    show("zscore")
+    st.subheader("6. Kiểm thử")
+    st.caption(f"Số test thu thập được: {v.md_escape(meta.get('tests_collected', 0))}; kết quả lần chạy gần nhất: {v.md_escape(meta.get('tests_result') or '(chưa chạy trong lần xuất này)')}.")
+    show("tests")
+    st.markdown("**Hàm tính toán công khai và test nhắc tới chúng**")
+    show("functions")
+
+
+def page_methods(path: str, status_caption: str | None = None) -> None:
+    st.html(html_ui.page_title_html("Phương pháp & giới hạn", "Cách tính các chỉ số, cách đọc cảnh báo và những giới hạn đã biết của dữ liệu."))
+    st.markdown(f"**Mục tiêu.** {v.PRODUCT_GOAL}")
+    st.markdown(f"**Đối tượng.** {v.PRODUCT_AUDIENCE}")
+    if status_caption:
+        st.caption(v.md_escape(status_caption) + " Múi giờ Asia/Ho_Chi_Minh.")
+    st.markdown(v.methods_markdown(v.volume_sentence(_call(path, "volume_reconcile")), v.late_alert_sentence(_call(path, "alert_rates_halfhour"))))
     st.caption(v.DISCLAIMER)
 
 
 # ------------------------------------------------------------------------------------------ symbol detail (page 2 and the dialog)
-def _series_figure(series: pd.DataFrame, symbol: str) -> go.Figure:
+def _series_figure(series: pd.DataFrame, symbol: str, alerts: pd.DataFrame | None = None) -> go.Figure:
     series = v.fill_gaps(series)                  # minutes without a bar break the lines instead of being bridged
-    fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.06,
-                        subplot_titles=("spread_bps", "OBI3 (mô tả, trong [-1, 1])", "Khối lượng khớp trong phút"))
-    fig.add_trace(go.Scatter(x=series["minute"], y=series["spread_bps"], mode="lines", name="spread_bps",
-                             line={"color": charts.COLORWAY[0]}), row=1, col=1)
-    fig.add_trace(go.Scatter(x=series["minute"], y=series["obi3"], mode="lines", name="OBI3",
-                             line={"color": charts.COLORWAY[1]}), row=2, col=1)
-    fig.add_hline(y=0, line_dash="dot", line_color="gray", row=2, col=1)
-    fig.add_trace(go.Bar(x=series["minute"], y=series["volume"], name="volume", marker_color=charts.COLORWAY[2]), row=3, col=1)
+    fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.07,
+                        subplot_titles=("Chênh lệch giá mua-bán (spread, bps)", "Mất cân bằng sổ lệnh (OBI3, từ -1 đến 1)", "Khối lượng khớp trong phút"))
+    fig.add_trace(go.Scatter(x=series["minute"], y=series["spread_bps"], mode="lines+markers", name="Chênh lệch giá mua-bán",
+                             line={"color": charts.COLORWAY[0], "width": 2.2}, marker={"size": 5, "color": charts.COLORWAY[0]}), row=1, col=1)
+    fig.add_trace(go.Scatter(x=series["minute"], y=series["obi3"], mode="lines+markers", name="Mất cân bằng sổ lệnh (OBI3)",
+                             line={"color": charts.COLORWAY[1], "width": 2.2}, marker={"size": 5, "color": charts.COLORWAY[1]}), row=2, col=1)
+    fig.add_hline(y=0, line_dash="dot", line_color=charts.MUTED, row=2, col=1)
+    fig.add_trace(go.Bar(x=series["minute"], y=series["volume"], name="Khối lượng khớp", width=48000,
+                         marker={"color": charts.FILLS[0], "line": {"color": charts.EDGES[0], "width": 1}}), row=3, col=1)
     fig.update_yaxes(range=[-1, 1], row=2, col=1)
-    fig.update_layout(showlegend=False)
-    return charts.style_fig(fig, f"{symbol}: chỉ số theo phút", height=600)
+    fig.update_xaxes(rangebreaks=[{"bounds": [11.5, 13], "pattern": "hour"}])          # no empty space for the lunch break
+    marked = _add_alert_markers(fig, series, alerts)
+    fig.update_layout(showlegend=marked)
+    charts.style_fig(fig, f"{symbol}: diễn biến theo phút", height=600)
+    # three lines above the plot, none on top of another: the title (top left), then the legend (left), then the subplot titles that sit on the plot; the modebar
+    # (top right, appears on hover) has nothing under it
+    fig.update_layout(margin={**charts.MARGIN, "t": 120}, title={"yref": "container", "y": 1, "yanchor": "top", "pad": {"t": 10}},
+                      legend={"orientation": "h", "x": 0, "xanchor": "left", "y": 1.09, "yanchor": "bottom"})
+    return fig
+
+
+def _add_alert_markers(fig: go.Figure, series: pd.DataFrame, alerts: pd.DataFrame | None) -> bool:
+    """Mark the WATCH (diamond, pale yellow) and ALERT (dot, alert colour) minutes of the symbol on the chart of the metric that raised them: spread in
+    the first row, OBI3 in the second, volume in the third. The mark sits on the value of the series at that minute. Returns whether any mark was added."""
+    if alerts is None or alerts.empty:
+        return False
+    added = False
+    levels = (("WATCH", "Theo dõi", charts.WATCH_MARKER), ("ALERT", "Cảnh báo mạnh", charts.ALERT_MARKER))
+    for row, metric in enumerate(("spread_bps", "obi3", "volume"), start=1):
+        for severity, name, marker in levels:
+            hit = alerts.loc[(alerts["metric"] == metric) & (alerts["severity"] == severity), ["minute"]]
+            at = series.merge(hit, on="minute")[["minute", metric]].dropna()
+            if at.empty:
+                continue
+            fig.add_trace(go.Scatter(x=at["minute"], y=at[metric], mode="markers", name=name, marker=marker, legendgroup=severity,
+                                     showlegend=not any(t.legendgroup == severity for t in fig.data)), row=row, col=1)
+            added = True
+    return added
 
 
 def _book_figure(book: pd.DataFrame) -> go.Figure:
@@ -97,7 +212,7 @@ def _book_figure(book: pd.DataFrame) -> go.Figure:
     fig.add_trace(go.Bar(y=book["bid_price"].astype("float"), x=book["bid_qty"].astype("float"), orientation="h", name="Bid",
                          marker_color=charts.BID_COLOR))
     fig.add_trace(go.Bar(y=book["ask_price"].astype("float"), x=book["ask_qty"].astype("float"), orientation="h", name="Ask",
-                         marker_color=charts.ASK_COLOR))
+                         marker={"color": charts.ASK_COLOR, "pattern": {"shape": "/", "fgcolor": charts.ASK_COLOR, "bgcolor": charts.tokens.CARD, "size": 6}}))   # bars cannot be dashed: hatched
     fig.update_yaxes(type="category", title="Giá (VND)")
     fig.update_xaxes(title="Khối lượng")
     fig.update_layout(barmode="group", hovermode="closest")
@@ -111,13 +226,13 @@ def _symbol_detail(path: str, day: date, symbol: str, key: str) -> None:
                 "hoặc mã chưa có trong bảng symbol_board).")
         return
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Số bar", f"{len(series):,}".replace(",", "."))
-    c2.metric("spread_bps trung vị", f"{series['spread_bps'].median():.1f}" if series["spread_bps"].notna().any() else "n/a")
-    c3.metric("OBI3 trung bình", f"{series['obi3'].mean():+.2f}" if series["obi3"].notna().any() else "n/a")
+    c1.metric("Số phút có dữ liệu", f"{len(series):,}".replace(",", "."))
+    c2.metric("Spread trung vị (bps)", f"{series['spread_bps'].median():.1f}" if series["spread_bps"].notna().any() else "n/a")
+    c3.metric("Mất cân bằng sổ lệnh (TB)", f"{series['obi3'].mean():+.2f}" if series["obi3"].notna().any() else "n/a")
     c4.metric("Tổng khối lượng", f"{int(series['volume'].fillna(0).sum()):,}".replace(",", "."))
-    st.plotly_chart(_series_figure(series, symbol), width="stretch", key=f"series_{key}")
+    st.plotly_chart(_series_figure(series, symbol, _alerts(path, day, None, symbol)), width="stretch", key=f"series_{key}")
     st.caption("OBI3 và z-score là chỉ báo mô tả, không dự báo giá. Khoảng trống trên biểu đồ là phút không có snapshot "
-               "mới (sổ không đổi) hoặc ngoài phiên khớp liên tục.")
+               "mới (sổ không đổi) hoặc ngoài phiên khớp liên tục. Hình thoi vàng là phút \"Theo dõi\", chấm đỏ là phút \"Cảnh báo mạnh\", đặt trên biểu đồ của chỉ số đã phát cảnh báo.")
 
     st.subheader("Sổ lệnh 3 mức giá tại một thời điểm")
     first, last = series["minute"].iloc[0], series["minute"].iloc[-1]
@@ -128,13 +243,13 @@ def _symbol_detail(path: str, day: date, symbol: str, key: str) -> None:
         st.info("Chưa có snapshot sổ lệnh của mã này đến thời điểm đã chọn.")
         return
     snap = book.iloc[0]
-    st.write(f"Snapshot lúc **{snap['snapshot_ts']:%H:%M:%S}**, cờ phiên hiệu lực của sàn: **{snap['session_flag'] or 'không xác định'}**"
-             + (f", cờ chất lượng: {snap['quality_flags']}" if snap["quality_flags"] else ""))
+    st.write(f"Snapshot lúc **{snap['snapshot_ts']:%H:%M:%S}**, cờ phiên hiệu lực của sàn: **{v.md_escape(snap['session_flag'] or 'không xác định')}**"
+             + (f", cờ chất lượng: {v.md_escape(snap['quality_flags'])}" if snap["quality_flags"] else ""))
     left, right = st.columns([3, 2])
     with left:
         st.plotly_chart(_book_figure(book), width="stretch", key=f"book_{key}")
     with right:
-        st.dataframe(book[["level", "bid_price", "bid_qty", "ask_price", "ask_qty"]].rename(columns={
+        _table(book[["level", "bid_price", "bid_qty", "ask_price", "ask_qty"]].rename(columns={
             "level": "Mức", "bid_price": "Giá bid", "bid_qty": "KL bid", "ask_price": "Giá ask", "ask_qty": "KL ask"}),
             width="stretch", hide_index=True)
     st.caption(f"Snapshot cuối cùng được lưu trước thời điểm chọn (khung trùng không được lưu). Chuỗi có dữ liệu từ "
@@ -150,7 +265,7 @@ def _symbol_detail(path: str, day: date, symbol: str, key: str) -> None:
             "Slippage (bps)": [v.dash_if_missing(x, 1) for x in slip["slippage_bps"]],
             "Ghi chú": slip["reason"],
         })
-        st.dataframe(table, hide_index=True, width="stretch")           # text cells: a missing number shows "—" with its reason, never None
+        _table(table, hide_index=True, width="stretch")           # text cells: a missing number shows "—" with its reason, never None
     st.caption(v.SLIPPAGE_LABEL + " Slippage mua = (VWAP - mid) / mid x 10.000; bán = (mid - VWAP) / mid x 10.000; để trống khi ba mức không đủ độ sâu.")
 
 
@@ -163,6 +278,25 @@ def _clear_ma() -> None:
 def symbol_dialog(path: str, day: date, symbol: str) -> None:
     st.subheader(symbol)
     _symbol_detail(path, day, symbol, key="dialog")
+
+
+# ------------------------------------------------------------------------------------------ charts of the ranking page
+@st.fragment(run_every="1s")
+def _charts_timer() -> None:
+    """The first call (inside the page run) only arms the timer; the tick one second later runs the whole page again, now with the charts (the cache is warm,
+    so the second run is short)."""
+    if st.session_state.get("charts_timer_armed"):
+        st.rerun()
+    st.session_state["charts_timer_armed"] = True
+
+
+def _draw_charts(ordered: pd.DataFrame, shown: pd.DataFrame, sort_label: str) -> None:
+    st.plotly_chart(charts.top_figure(ordered, sort_label, TOP_N), width="stretch")        # the first 20 rows of the same table: same filters, same order
+
+    scatter = shown.assign(depth_total=shown["depth_vnd3_median"] / 1e9)
+    scatter = scatter[(scatter["depth_total"] > 0) & scatter["spread_bps_median"].notna()]
+    if not scatter.empty:
+        st.plotly_chart(charts.bubble_figure(scatter), width="stretch")
 
 
 # ------------------------------------------------------------------------------------------ page 1
@@ -186,7 +320,7 @@ def _replay_controls(timeline: pd.DataFrame) -> tuple[bool, int]:
 
 def _replay_table(slot, bars: pd.DataFrame, alerts: pd.DataFrame, minute: pd.Timestamp) -> None:
     """Fill `slot` with the symbols as they stand at the replayed minute (updated every second while the replay runs)."""
-    table = v.replay_table(bars, alerts, minute)
+    table = v.dash_columns(v.replay_table(bars, alerts, minute), {"spread_bps": 1, "obi3": 2}) if not bars.empty else v.replay_table(bars, alerts, minute)
     with slot.container():
         st.subheader(f"Các mã đang chạy lúc {minute:%H:%M}")
         if table.empty:
@@ -195,10 +329,9 @@ def _replay_table(slot, bars: pd.DataFrame, alerts: pd.DataFrame, minute: pd.Tim
         show = table.rename(columns={
             "symbol": "Mã", "board": "Sàn", "spread_bps": "Spread (bps)", "obi3": "Mất cân bằng (OBI3)", "volume_minute": "KL phút",
             "volume_cum": "KL lũy kế", "alerts_cum": "Cảnh báo lũy kế", "alerts_recent": "Cảnh báo 5 phút gần nhất", "last_bar": "Thanh cuối"})
-        st.dataframe(show, hide_index=True, width="stretch", height=420, column_config={
-            "Spread (bps)": st.column_config.NumberColumn(format="%.1f", help="Chênh lệch giá mua-bán tốt nhất, tính theo điểm cơ bản của giá giữa."),
-            "Mất cân bằng (OBI3)": st.column_config.ProgressColumn(format="%+.2f", min_value=-1.0, max_value=1.0,
-                                                    help="Mất cân bằng 3 mức, trong [-1, 1]: chỉ báo mô tả, không dự báo giá."),
+        _table(show, hide_index=True, width="stretch", height=420, column_config={
+            "Spread (bps)": st.column_config.TextColumn(help="Chênh lệch giá mua-bán tốt nhất, tính theo điểm cơ bản của giá giữa; — là chưa có số."),
+            "Mất cân bằng (OBI3)": st.column_config.TextColumn(help="Mất cân bằng 3 mức, trong [-1, 1]: chỉ báo mô tả, không dự báo giá."),
             "KL phút": st.column_config.NumberColumn(format="%d"),
             "KL lũy kế": st.column_config.ProgressColumn(format="%d", min_value=0, max_value=int(max(show["KL lũy kế"].max(), 1))),
         })
@@ -210,28 +343,6 @@ def _goto_alerts() -> None:
     st.session_state["page"] = PAGES[2]
 
 
-def _alert_feed(slot, episodes: pd.DataFrame, upto: pd.Timestamp | None = None) -> None:
-    """Card "Cảnh báo nổi bật mới nhất": the newest alert episodes (up to the replayed minute while a replay runs)."""
-    slot.markdown('<div class="ll-feed-card"><div class="ll-feed-title">Cảnh báo nổi bật mới nhất</div>' + v.alert_feed_html(episodes, upto) + "</div>",
-                  unsafe_allow_html=True)
-
-
-def _spark_cards(slot, ranking: pd.DataFrame, timeline: pd.DataFrame, n_alerts: int) -> None:
-    """Four KPI cards with a glowing mini trend line each (symbols, median spread, volume, alerts)."""
-    summary = v.ranking_summary(ranking)
-    base = {c.key: c for c in v.ranking_kpis(summary, n_alerts)}
-    alerts_card = v.KpiCard("alerts", "Cảnh báo thống kê", base["alerts"].value, base["alerts"].text,
-                            f"ngưỡng tạm thời · mã hạng 1: {summary['tightest_symbol'] or 'n/a'}")
-    cards = [base["symbols"], base["spread"], base["volume"], alerts_card]
-    with slot.container():
-        for col, card in zip(st.columns(4), cards):
-            with col:
-                with st.container(key=f"kpi_{card.key}"):
-                    st.markdown(v.kpi_spark_html(card, v.KPI_TONES[card.key]), unsafe_allow_html=True)
-                    st.plotly_chart(charts.sparkline(v.sparkline_series(timeline, card.key), v.KPI_TONES[card.key]), width="stretch",
-                                    config={"displayModeBar": False, "staticPlot": True}, key=f"spark_{card.key}")
-
-
 def _slice_window(timeline: pd.DataFrame, window: tuple[str, str] | None) -> pd.DataFrame:
     if window is None or timeline.empty:
         return timeline
@@ -239,130 +350,157 @@ def _slice_window(timeline: pd.DataFrame, window: tuple[str, str] | None) -> pd.
     return timeline[(hhmm >= window[0]) & (hhmm <= window[1])].reset_index(drop=True)
 
 
-def page_ranking(path: str, day: date, board: str | None, preset: str, window_label: str = "Cả phiên", obi_label: str = "Tất cả",
-                 slip_label: str = "Tất cả") -> None:
-    st.header("Xếp hạng thanh khoản")
-    window = v.window_bounds(window_label)
-    ranking = _call(path, "liquidity_ranking", (day,), (("board", board), ("window", window)))
-    if ranking.empty:
-        st.info(f"Không có thanh phút cho {day:%d/%m/%Y}, sàn: {board or 'Tất cả'}, khung giờ: {window_label}. "
-                "Kiểm tra ngày, sàn, khung giờ hoặc chạy scripts/materialize.py.")
-        return
-    alerts = _call(path, "alerts_list", (), (("day", day), ("board", board)))
-    timeline = _call(path, "market_timeline", (day,), (("board", board),))
-    episodes = _call(path, "alert_episodes", (), (("day", day), ("board", board)))
-    on, step = _replay_controls(timeline)
-    n = len(timeline)
-    kpi_slot = st.empty()
-    left, right = st.columns([2.3, 1])
-    with left:
-        table_slot = st.empty()                      # the table of the symbols as they stand at the replayed minute
-    with right:
+def page_ranking(path: str, day: date) -> None:
+    """Ranking page: left the title, KPI row, filter card, ranking table and charts; right the alert card, traded value by board and a note."""
+    trades = _call(path, "trade_summary", (day,))                   # one scan of trade_tick: last price and traded value per symbol
+    main_col, rail = st.columns([2.7, 1], gap="medium")
+    with rail:
         feed_slot = st.empty()
         st.button("Xem tất cả cảnh báo →", on_click=_goto_alerts, key="goto_alerts")
-    bars = _call(path, "day_bars", (day,), (("board", board),)) if on else None
-    shown_timeline = _slice_window(timeline, window)
+        st.html(html_ui.board_value_card_html(trades))
+        st.html(html_ui.note_card_html("Công cụ phân tích học thuật, không phải khuyến nghị đầu tư. OBI và z-score là chỉ báo mô tả, không dự báo giá; "
+                                       "cảnh báo chỉ là bất thường thống kê so với chính mã đó."))
+    with main_col:
+        st.html(html_ui.page_title_html("Xếp hạng thanh khoản", "Chỉ báo mô tả từ sổ lệnh 3 mức và khớp lệnh thu từ SSI FastConnect; không dự báo giá."))
+        ctl_slot = st.container()
+        kpi_slot = st.empty()
+        table_slot = st.empty()                      # the table of the symbols as they stand at the replayed minute
+        with st.container(key="filters"):
+            st.markdown("**Bộ lọc thanh khoản đa tầng**")
+            board_label = st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter")
+            preset = st.pills("Bộ lọc nhanh", list(v.PRESET_LABELS), format_func=v.PRESET_LABELS.get, default="all", key="preset_filter") or "all"
+            f1, f2, f3 = st.columns(3)
+            obi_label = f1.selectbox("Hướng OBI3", v.OBI_FILTERS, key="obi_filter")
+            slip_label = f2.selectbox(f"Slippage mua {v.money_label(config.SLIPPAGE_NOTIONALS_VND[0])}", v.SLIPPAGE_FILTERS, key="slip_filter", help=v.SLIPPAGE_LABEL)
+            window_label = f3.selectbox("Khung giờ", tuple(v.WINDOWS), key="window_filter")
+            g1, g2, g3 = st.columns(3)
+            sort_label = g1.selectbox("Sắp xếp bảng", v.SORT_OPTIONS, key="sort_table")
+            rows_label = g2.selectbox("Số dòng hiển thị", v.ROW_OPTIONS, key="row_count")
+            min_ty = g3.number_input("GTGD tối thiểu (tỷ đồng)", min_value=0.0, value=float(v.DEFAULT_MIN_TRADE_VALUE_TY), step=0.5, key="min_gtgd",
+                                     help="Chỉ giữ các mã có giá trị khớp cả ngày (gồm ATO/ATC) từ mức này trở lên, để thanh khoản mỏng không chi phối bảng.")
+        board = v.board_arg(board_label)
+        window = v.window_bounds(window_label)
+        ranking = v.filter_board(_ranking_all(path, day, window), board, rerank=True)
+        if ranking.empty:
+            st.info(f"Không có thanh phút cho {day:%d/%m/%Y}, sàn: {board or 'Tất cả'}, khung giờ: {window_label}. "
+                    "Kiểm tra ngày, sàn, khung giờ hoặc chạy scripts/materialize.py.")
+            feed_slot.html(html_ui.alert_card_html(_episodes(path, day, board)))
+            return
+        alerts = _alerts(path, day, board)
+        timeline = _call(path, "market_timeline", (day,), (("board", board),))
+        episodes = _episodes(path, day, board)
+        with ctl_slot:
+            on, step = _replay_controls(timeline)
+        n = len(timeline)
+        bars = v.filter_board(_call(path, "day_bars", (day,)), board) if on else None
+        shown_timeline = _slice_window(timeline, window)
+        scoped = trades if board is None else trades[trades["board"] == board]
+        draw_once = not st.session_state.get("kpi_drawn")          # the sparklines draw themselves on the first view of the session only
+        st.session_state["kpi_drawn"] = True
+        kpis = html_ui.ranking_kpi_specs(ranking, shown_timeline, len(alerts), int(alerts["symbol"].nunique()) if not alerts.empty else 0,
+                                         int((alerts["severity"] == "ALERT").sum()) if not alerts.empty else 0,
+                                         float(scoped["trade_value"].sum()) if not scoped.empty else None, len(scoped))
 
-    @st.fragment(run_every="1s" if on and not v.replay_finished(st.session_state.get("replay_idx", 0), n) else None)
-    def kpi_panel() -> None:
+        @st.fragment(run_every="1s" if on and not v.replay_finished(st.session_state.get("replay_idx", 0), n) else None)
+        def kpi_panel() -> None:
+            if not on:
+                kpi_slot.html(html_ui.kpi_row_html(kpis, animate=draw_once))
+                feed_slot.html(html_ui.alert_card_html(episodes))
+                table_slot.empty()
+                return
+            idx = st.session_state.get("replay_idx", 0)
+            if not v.replay_finished(idx, n) and st.session_state.get("replay_started"):
+                idx = v.replay_next(idx, step, n)
+            st.session_state["replay_started"] = True
+            st.session_state["replay_idx"] = idx
+            cards = v.replay_cards(timeline, idx)
+            tick = st.session_state.get("replay_tick", 0) + 1
+            st.session_state["replay_tick"] = tick
+            kpi_slot.markdown(v.kpi_cards_html(cards, st.session_state.get("replay_prev", {}), tick), unsafe_allow_html=True)
+            st.session_state["replay_prev"] = {c.key: c.value for c in cards}
+            minute = timeline["minute"].iloc[min(idx, n - 1)]
+            _replay_table(table_slot, bars, alerts, minute)
+            feed_slot.html(html_ui.alert_card_html(episodes, minute))
+            st.progress(idx / max(n - 1, 1), text=f"Phát lại {cards[0].text if cards else ''} / {timeline['minute'].iloc[-1]:%H:%M}")
+            if v.replay_finished(idx, n):
+                st.caption("Đã phát lại hết ngày. Tắt rồi bật lại để xem lại từ đầu.")
+                st.rerun()          # full rerun so the timer stops
+
+        kpi_panel()
         if not on:
-            _spark_cards(kpi_slot, ranking, shown_timeline, len(alerts))
-            _alert_feed(feed_slot, episodes)
-            table_slot.empty()
-            return
-        idx = st.session_state.get("replay_idx", 0)
-        if not v.replay_finished(idx, n) and st.session_state.get("replay_started"):
-            idx = v.replay_next(idx, step, n)
-        st.session_state["replay_started"] = True
-        st.session_state["replay_idx"] = idx
-        cards = v.replay_cards(timeline, idx)
-        tick = st.session_state.get("replay_tick", 0) + 1
-        st.session_state["replay_tick"] = tick
-        kpi_slot.markdown(v.kpi_cards_html(cards, st.session_state.get("replay_prev", {}), tick, fade=False), unsafe_allow_html=True)
-        st.session_state["replay_prev"] = {c.key: c.value for c in cards}
-        minute = timeline["minute"].iloc[min(idx, n - 1)]
-        _replay_table(table_slot, bars, alerts, minute)
-        _alert_feed(feed_slot, episodes, minute)
-        st.progress(idx / max(n - 1, 1), text=f"Phát lại {cards[0].text if cards else ''} / {timeline['minute'].iloc[-1]:%H:%M}")
-        if v.replay_finished(idx, n):
-            st.caption("Đã phát lại hết ngày. Tắt rồi bật lại để xem lại từ đầu.")
-            st.rerun()          # full rerun so the timer stops
+            st.session_state["replay_started"] = False
 
-    kpi_panel()
-    if not on:
-        st.session_state["replay_started"] = False
-
-    trends = _call(path, "liquidity_trends", (day,), (("board", board),))
-    slip = _call(path, "slippage_ranking", (day,), (("board", board), ("window", window)))
-    stats = _call(path, "symbol_window_stats", (day,), (("board", board), ("window", window)))
-    table = (ranking.merge(trends, on="symbol", how="left").merge(slip[["symbol", "slippage_buy_bps"]], on="symbol", how="left")
-             .merge(stats[["symbol", "obi3_median"]], on="symbol", how="left"))
-    vol_alert_symbols = set(alerts.loc[alerts["metric"] == "volume", "symbol"]) if not alerts.empty else set()
-    shown = v.apply_slippage_filter(v.apply_obi_filter(v.apply_preset(table, preset, vol_alert_symbols), obi_label), slip_label).reset_index(drop=True)
-
-    with left:
-        top = shown.head(TOP_N)
+        trends = _call(path, "liquidity_trends", (day,))                  # all symbols; the merge keeps the ranking's symbols
+        stats = _call(path, "symbol_window_stats", (day,), (("window", window),))
+        table = (ranking.merge(trends, on="symbol", how="left")
+                 .merge(stats[["symbol", "obi3_median"]], on="symbol", how="left").merge(trades[["symbol", "last_price", "trade_value"]], on="symbol", how="left"))
+        vol_alert_symbols = set(alerts.loc[alerts["metric"] == "volume", "symbol"]) if not alerts.empty else set()
+        shown = v.apply_slippage_filter(v.apply_obi_filter(v.apply_preset(table, preset, vol_alert_symbols), obi_label), slip_label).reset_index(drop=True)
+        shown = v.filter_min_trade_value(shown, min_ty)
         if shown.empty:
-            st.info("Không có mã nào khớp bộ lọc nhanh hoặc bộ lọc đã chọn. Chọn 'Tất cả' hoặc đổi sàn, khung giờ.")
+            st.info("Không có mã nào khớp bộ lọc nhanh hoặc bộ lọc đã chọn. Chọn 'Tất cả', hạ GTGD tối thiểu hoặc đổi sàn, khung giờ.")
             return
-        fig = px.bar(top.iloc[::-1], x="spread_bps_median", y="symbol", color="board", orientation="h",
-                     color_discrete_sequence=charts.COLORWAY,
-                     labels={"spread_bps_median": "spread_bps trung vị", "symbol": "Mã", "board": "Sàn"})
-        fig.update_layout(hovermode="closest")
-        st.plotly_chart(charts.style_fig(fig, f"{len(top)} mã có spread trung vị thấp nhất", height=420), width="stretch")
 
-        scatter = shown.assign(depth_total=shown["depth_bid3_median"].fillna(0) + shown["depth_ask3_median"].fillna(0))
-        scatter = scatter[(scatter["depth_total"] > 0) & scatter["spread_bps_median"].notna()]
-        if not scatter.empty:
-            fig2 = px.scatter(scatter, x="spread_bps_median", y="depth_total", size="volume_total", color="board", hover_name="symbol",
-                              log_x=True, log_y=True, size_max=30, color_discrete_sequence=charts.COLORWAY,
-                              labels={"spread_bps_median": "spread_bps trung vị (log)", "depth_total": "Độ sâu 3 mức giá, bid + ask (log)",
-                                      "board": "Sàn", "volume_total": "Khối lượng"})
-            fig2.update_layout(hovermode="closest")
-            st.plotly_chart(charts.style_fig(fig2, "Spread và độ sâu 3 mức giá (kích thước = khối lượng khớp liên tục)", height=420),
-                            width="stretch")
+        n_rows, capped = v.row_limit(rows_label, len(shown))
+        ordered = v.with_display_rank(v.sort_table(shown, sort_label))
+        listed = ordered.head(n_rows)
+        st.html(f'<div class="ll-rail-head" style="margin:6px 4px 8px"><h3>Xếp hạng thanh khoản</h3></div>' + html_ui.rank_table_html(listed))
+        st.caption(v.rows_caption(len(listed), len(shown), capped))
+        st.caption(v.slippage_note())
+        st.caption("Cột \\# là thứ tự trong bảng theo cách sắp xếp đang chọn (mặc định: trung vị slippage mua 1 tỷ tăng dần; mã có dưới "
+                   f"{config.SLIPPAGE_MIN_DEPTH_SHARE_PCT:.0f}% số phút đủ độ sâu xếp cuối), sau các bộ lọc kể cả GTGD tối thiểu. Giá cuối và GTGD lấy từ trade_tick "
+                   "(giá cuối là lần khớp cuối cùng trong ngày, gồm khớp định kỳ ATO/ATC; GTGD là tổng giá x khối lượng của mọi lần khớp, gồm ATO/ATC). "
+                   f"Cột slippage mua: {v.SLIPPAGE_LABEL} Mỗi phút lấy từ snapshot dùng cho phút đó, rồi lấy trung vị theo mã trong khung giờ đang chọn.")
 
-        depth_max = v.scale_max(pd.concat([shown["depth_bid3_median"], shown["depth_ask3_median"]]))
-        event = st.dataframe(
-            shown, hide_index=True, width="stretch", key="rank_table", on_select="rerun", selection_mode="single-row",
-            column_order=["rank", "symbol", "board", "spread_bps_median", "spread_trend", "depth_bid3_median", "depth_ask3_median",
-                          "slippage_buy_bps", "volume_total", "volume_trend", "n_bars"],
-            column_config={
-                "rank": st.column_config.NumberColumn("Hạng", format="%d", width="small"),
-                "symbol": st.column_config.TextColumn("Mã", width="small"),
-                "board": st.column_config.TextColumn("Sàn", width="small"),
-                "spread_bps_median": st.column_config.ProgressColumn(
-                    "Spread trung vị (bps)", format="%.1f", min_value=0, max_value=v.scale_max(shown["spread_bps_median"], q=0.5),
-                    help="Thanh dài = spread rộng hơn (kém thanh khoản hơn). Thang cắt ở trung vị của các mã đang hiển thị."),
-                "spread_trend": st.column_config.LineChartColumn("Xu hướng spread (khung 30 phút)"),
-                "depth_bid3_median": st.column_config.ProgressColumn("Độ sâu bid 3 mức", format="%d", min_value=0, max_value=depth_max),
-                "depth_ask3_median": st.column_config.ProgressColumn("Độ sâu ask 3 mức", format="%d", min_value=0, max_value=depth_max),
-                "slippage_buy_bps": st.column_config.NumberColumn(
-                    f"Slippage mua {v.money_label(config.SLIPPAGE_NOTIONALS_VND[0])} (bps)", format="%.1f",
-                    help=v.SLIPPAGE_LABEL + " Tính trên snapshot cuối cùng của khung giờ đang chọn; để trống khi ba mức không đủ độ sâu."),
-                "volume_total": st.column_config.NumberColumn("Khối lượng", format="%d"),
-                "volume_trend": st.column_config.BarChartColumn("KL theo khung 30 phút"),
-                "n_bars": st.column_config.NumberColumn("Số bar", format="%d", width="small"),
-            })
-        st.caption(f"Cột slippage mua: {v.SLIPPAGE_LABEL} Lấy ở snapshot cuối cùng của khung giờ đang chọn.")
-        st.caption("Xếp hạng theo spread trung vị tăng dần, rồi độ sâu giảm dần; bấm một dòng để mở chi tiết mã. Mã có ít bar có số liệu "
-                   "kém ổn định (xem cột Số bar). st.dataframe vẽ bằng canvas nên không nháy màu từng ô; hiệu ứng nháy chỉ có ở thẻ KPI "
-                   "(phát lại phiên) và cảnh báo. Đây là mô tả thanh khoản chào mua/chào bán nhìn thấy, không phải khuyến nghị.")
-        rows = event.selection.rows if event is not None else []
-        picked = str(shown.iloc[rows[0]]["symbol"]) if rows and rows[0] < len(shown) else None
-        if picked != st.session_state.get("_last_picked"):
-            st.session_state["_last_picked"] = picked
-            if picked:
-                st.query_params["ma"] = picked
-                symbol_dialog(path, day, picked)
+        if st.session_state.get("charts_deferred_once"):
+            _draw_charts(ordered, shown, sort_label)
+        else:                                    # first view of the session: the table and the cards are on the screen first, the charts follow a second later
+            st.session_state["charts_deferred_once"] = True
+            st.caption("Đang vẽ biểu đồ…")
+            _charts_timer()
+
+        with st.expander("Bảng đầy đủ: chọn một dòng để mở chi tiết mã"):
+            depth_max = v.scale_max(pd.concat([shown["depth_bid3_median"], shown["depth_ask3_median"]]))
+            full = v.with_depth_billion(shown)
+            event = _table(
+                full, hide_index=True, width="stretch", key="rank_table", on_select="rerun", selection_mode="single-row",
+                column_order=["rank", "symbol", "board", "spread_bps_median", "spread_ticks_median", "spread_trend", "depth_vnd3_ty", "depth_bid3_median", "depth_ask3_median",
+                              "slip_buy_1b_median", "slip_buy_100m_median", "depth_ok_1b_pct", "volume_total", "volume_trend", "n_bars"],
+                column_config={
+                    "rank": st.column_config.NumberColumn("Hạng", format="%d", width="small"),
+                    "symbol": st.column_config.TextColumn("Mã", width="small"),
+                    "board": st.column_config.TextColumn("Sàn", width="small"),
+                    "spread_bps_median": st.column_config.ProgressColumn(
+                        "Spread trung vị (bps)", format="%.1f", min_value=0, max_value=v.scale_max(shown["spread_bps_median"], q=0.5),
+                        help="Thanh dài = spread rộng hơn (kém thanh khoản hơn). Thang cắt ở trung vị của các mã đang hiển thị."),
+                    "spread_ticks_median": st.column_config.NumberColumn("Spread (số bước giá)", format="%.1f"),
+                    "spread_trend": st.column_config.LineChartColumn("Xu hướng spread (30 phút)"),
+                    "depth_vnd3_ty": st.column_config.NumberColumn("Độ sâu 3 mức (tỷ đồng)", format=v.DEPTH_BILLION_FORMAT, help="Trung vị của độ sâu 3 mức mua và bán, tính bằng tỷ đồng."),
+                    "depth_bid3_median": st.column_config.ProgressColumn("Độ sâu bid 3 mức (cp)", format="%d", min_value=0, max_value=depth_max),
+                    "depth_ask3_median": st.column_config.ProgressColumn("Độ sâu ask 3 mức (cp)", format="%d", min_value=0, max_value=depth_max),
+                    "slip_buy_1b_median": st.column_config.NumberColumn("Slippage mua 1 tỷ (trung vị, bps)", format="%.1f", help=v.SLIPPAGE_LABEL),
+                    "slip_buy_100m_median": st.column_config.NumberColumn("Slippage mua 100tr (trung vị, bps)", format="%.1f", help=v.SLIPPAGE_LABEL),
+                    "depth_ok_1b_pct": st.column_config.NumberColumn("% phút đủ độ sâu 1 tỷ", format="%.1f"),
+                    "volume_total": st.column_config.NumberColumn("KL khớp (cp)", format="%d"),
+                    "volume_trend": st.column_config.BarChartColumn("KL theo khung 30 phút"),
+                    "n_bars": st.column_config.NumberColumn("Số bar", format="%d", width="small"),
+                })
+            rows = event.selection.rows if event is not None else []
+            picked = str(shown.iloc[rows[0]]["symbol"]) if rows and rows[0] < len(shown) else None
+            if picked != st.session_state.get("_last_picked"):
+                st.session_state["_last_picked"] = picked
+                if picked:
+                    st.query_params["ma"] = picked
+                    symbol_dialog(path, day, picked)
 
 
 # ------------------------------------------------------------------------------------------ page 2
-def page_symbol(path: str, day: date, symbol: str | None) -> None:
+def page_symbol(path: str, day: date, symbols: list[str]) -> None:
     st.header("Chi tiết mã")
-    if symbol is None:
+    if not symbols:
         st.info("Không có mã nào có dữ liệu cho ngày/sàn đã chọn.")
         return
+    symbol = st.selectbox("Chọn mã (gõ để tìm)", symbols, key="symbol_Chi tiết mã")      # a selectbox filters its list as you type
     _symbol_detail(path, day, symbol, key="page")
 
 
@@ -376,11 +514,10 @@ def page_alerts(path: str, day: date, board: str | None, symbol: str | None) -> 
         shown_thresholds = thresholds[["metric", "watch", "alert", "n_obs"]].rename(columns={
             "metric": "Chỉ số", "watch": "Ngưỡng Theo dõi (p95 của |z|)", "alert": "Ngưỡng Cảnh báo mạnh (p99 của |z|)", "n_obs": "Số quan sát"})
         shown_thresholds["Chỉ số"] = shown_thresholds["Chỉ số"].map(lambda m: v.METRIC_LABELS.get(m, m))
-        st.dataframe(shown_thresholds, width="stretch", hide_index=True)
+        _table(shown_thresholds, width="stretch", hide_index=True)
 
-    kw = (("day", day), ("board", board), ("symbol", symbol))
-    alerts = _call(path, "alerts_list", (), kw)
-    episodes = _call(path, "alert_episodes", (), kw)
+    alerts = _alerts(path, day, board, symbol)
+    episodes = _episodes(path, day, board, symbol)
     if alerts.empty:
         st.info(f"Không có cảnh báo cho {day:%d/%m/%Y}, sàn: {board or 'Tất cả'}, mã: {symbol or 'tất cả'}.")
         return
@@ -407,13 +544,14 @@ def page_alerts(path: str, day: date, board: str | None, symbol: str | None) -> 
     nbins = max(1, int((hist["start"].max() - hist["start"].min()).total_seconds() // 1800) + 1)
     fig = px.histogram(hist, x="start", color="metric", nbins=nbins, color_discrete_sequence=charts.COLORWAY,
                        labels={"start": "Thời điểm bắt đầu đợt", "metric": "Chỉ số", "count": "Số đợt"})
+    charts.soft_bars(fig)
     fig.update_layout(bargap=0.05)
     fig.update_yaxes(title_text="Số đợt")
     st.plotly_chart(charts.style_fig(fig, "Số đợt cảnh báo theo khung 30 phút", height=340), width="stretch")
 
     view = st.radio("Hiển thị", ("Theo đợt", "Từng cảnh báo"), horizontal=True)
     shown = v.episodes_table(episodes) if view == "Theo đợt" else v.alerts_table(alerts)
-    st.dataframe(shown, width="stretch", hide_index=True, column_config={
+    _table(shown, width="stretch", hide_index=True, column_config={
         "Độ lệch z": st.column_config.NumberColumn(format="%+.2f", help=v.Z_HELP),
         "Độ lệch z lớn nhất": st.column_config.NumberColumn(format="%+.2f", help=v.Z_HELP),
         "Giá trị": st.column_config.NumberColumn(format="%.4g")})
@@ -427,18 +565,22 @@ def page_alerts(path: str, day: date, board: str | None, symbol: str | None) -> 
 # ------------------------------------------------------------------------------------------ main
 def main() -> None:
     st.set_page_config(page_title="Liquidity Lens", layout="wide")
-    st.markdown(f"<style>{charts.load_css()}</style>", unsafe_allow_html=True)
-    path = st.sidebar.text_input("Cơ sở dữ liệu SQLite (chỉ đọc)", value=str(config.DB_PATH))
-    page = st.sidebar.radio("Trang", PAGES, key="page")
-    if st.sidebar.button("Làm mới dữ liệu"):
-        st.cache_data.clear()
-        st.rerun()
+    st.html(f"<style>{charts.load_css()}</style>")
+    st.sidebar.html(html_ui.logo_html())
+    nav_slot, select_slot = st.sidebar.container(), st.sidebar.container()
+    with st.sidebar.expander("Nguồn dữ liệu"):
+        path = st.text_input("Cơ sở dữ liệu SQLite (chỉ đọc)", value=str(config.DB_PATH))
+    with nav_slot:
+        page = st.radio("Trang", PAGES, key="page", label_visibility="collapsed")
+        if st.button("Làm mới dữ liệu"):
+            da.clear()
+            st.rerun()
 
     try:
         status_row = _status(path)
     except q.DatabaseUnavailable as exc:
         st.title(v.PRODUCT_NAME)
-        st.error(f"Không mở được cơ sở dữ liệu: {exc}. Kiểm tra đường dẫn ở thanh bên (hoặc biến môi trường LL_DB_PATH). "
+        st.error(f"Không mở được cơ sở dữ liệu: {v.md_escape(exc)}. Kiểm tra đường dẫn ở thanh bên (hoặc biến môi trường LL_DB_PATH). "
                  "Không có số liệu nào được hiển thị.")
         return
 
@@ -446,56 +588,56 @@ def main() -> None:
         sample = _call(path, "sample_info")
     except q.DatabaseUnavailable:
         sample = None
-    status_caption = _header(status_row, sample)
     try:
         days = _call(path, "available_days")
         if days.empty:
+            status_caption = _topbar(status_row, sample, None)
             if int(status_row.iloc[0]["frames_total"]) > 0:
                 st.info("Cơ sở dữ liệu có khung dữ liệu thô nhưng chưa có chỉ số theo phút. Chạy "
                         "`python scripts/materialize.py --date YYYY-MM-DD` rồi bấm 'Làm mới dữ liệu'.")
             else:
                 st.info("Cơ sở dữ liệu chưa có dữ liệu. Chạy collector để thu dữ liệu, rồi chạy scripts/materialize.py.")
-            _footer(status_caption)
+            _footer()
             return
 
         day_options = sorted(days["day"], reverse=True)
-        day = st.sidebar.selectbox("Ngày", day_options, format_func=lambda d: d.strftime("%d/%m/%Y"))
-        board_label = st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter")
-        board = v.board_arg(board_label)
-        preset = "all"
-        obi_label, slip_label, window_label = v.OBI_FILTERS[0], v.SLIPPAGE_FILTERS[0], "Cả phiên"
-        if page == PAGES[0]:
-            preset = st.pills("Bộ lọc nhanh", list(v.PRESET_LABELS), format_func=v.PRESET_LABELS.get, default="all",
-                              key="preset_filter") or "all"
-            f1, f2, f3 = st.columns(3)
-            obi_label = f1.selectbox("Hướng OBI3", v.OBI_FILTERS, key="obi_filter")
-            slip_label = f2.selectbox(f"Slippage mua {v.money_label(config.SLIPPAGE_NOTIONALS_VND[0])}", v.SLIPPAGE_FILTERS, key="slip_filter")
-            window_label = f3.selectbox("Khung giờ", tuple(v.WINDOWS), key="window_filter")
+        with select_slot:
+            day = st.selectbox("Ngày", day_options, format_func=lambda d: d.strftime("%d/%m/%Y"))
+        status_caption = _topbar(status_row, sample, day, replay=page == PAGES[0] and bool(st.session_state.get("replay_on")))
+        board = None
+        if page in (PAGES[1], PAGES[2]):                       # the ranking page has its own board filter inside the filter card; the last two pages need none
+            board = v.board_arg(st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter"))
         notice = v.gap_notice(_call(path, "data_gaps", (day,)), day)
         if notice:
             st.warning(notice)
-        ranking_for_symbols = _call(path, "liquidity_ranking", (day,), (("board", board),))
-        symbols = ranking_for_symbols["symbol"].tolist()        # liquidity-rank order: the default symbol is a liquid one
+        all_ranking = _ranking_all(path, day)
+        symbols = v.filter_board(all_ranking, board, rerank=True)["symbol"].tolist()        # liquidity-rank order: the default symbol is a liquid one
         options = ([ALL_SYMBOLS] if page == PAGES[2] else []) + symbols
-        chosen = st.sidebar.selectbox("Mã", options, key=f"symbol_{page}") if options else None
+        with select_slot:
+            chosen = st.selectbox("Mã", options, key=f"symbol_{page}") if options and page == PAGES[2] else None
 
         # deep link ?ma=FPT opens the symbol dialog once when the page is loaded
-        every_symbol = _call(path, "liquidity_ranking", (day,))["symbol"].tolist()
+        every_symbol = all_ranking["symbol"].tolist()
         ma = v.parse_symbol_param(st.query_params.get("ma"), every_symbol)
         if ma and st.session_state.get("_deep_link_opened") != (str(day), ma):
             st.session_state["_deep_link_opened"] = (str(day), ma)
             symbol_dialog(path, day, ma)
 
         if page == PAGES[0]:
-            page_ranking(path, day, board, preset, window_label, obi_label, slip_label)
+            page_ranking(path, day)
         elif page == PAGES[1]:
-            page_symbol(path, day, chosen)
-        else:
+            page_symbol(path, day, symbols)
+        elif page == PAGES[2]:
             page_alerts(path, day, board, None if chosen in (None, ALL_SYMBOLS) else chosen)
+        elif page == PAGES[3]:
+            page_validation()
     except q.DatabaseUnavailable as exc:
-        st.error(f"Lỗi khi đọc cơ sở dữ liệu: {exc}. Không có số liệu nào được hiển thị.")
+        st.error(f"Lỗi khi đọc cơ sở dữ liệu: {v.md_escape(exc)}. Không có số liệu nào được hiển thị.")
         return
-    _footer(status_caption)
+    if page == PAGES[4]:
+        page_methods(path, status_caption)
+    else:
+        _footer()
 
 
 main()

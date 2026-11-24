@@ -31,6 +31,8 @@ def _app(db_path: str) -> AppTest:
     config.DB_PATH = Path(db_path)                  # restored by monkeypatch at teardown
     at = AppTest.from_file(SCRIPT, default_timeout=60)
     at.run()
+    if at.session_state["charts_deferred_once"] if "charts_deferred_once" in at.session_state else False:
+        at.run()                                  # the charts of the ranking page come one second after the first paint (a timer fragment): this run stands for it
     assert at.sidebar.text_input[0].value == str(Path(db_path))
     return at
 
@@ -38,24 +40,27 @@ def _app(db_path: str) -> AppTest:
 def _text(at: AppTest) -> str:
     parts = [e.value for e in at.markdown] + [e.value for e in at.info] + [e.value for e in at.warning]
     parts += [e.value for e in at.error] + [e.value for e in at.success] + [e.value for e in at.caption]
+    for block in (at, at.sidebar):                               # st.html pieces: top bar, KPI row, tables, logo
+        parts += [getattr(e, "value", None) or e.proto.body for e in block.get("html")]
     return "\n".join(parts)
 
 
 def _cards(at: AppTest) -> int:
-    return sum(m.value.count('class="ll-kpi') for m in at.markdown)
+    html = [getattr(e, "value", None) or e.proto.body for e in at.get("html")]
+    return sum(m.count('class="ll-kpi"') + m.count('class="ll-kpi ll-kpi-hero"') for m in html) + sum(m.value.count('class="ll-kpi') for m in at.markdown)
 
 
 def test_ranking_page_renders_with_required_content(sample_path):
     at = _app(sample_path)
     assert not at.exception
     text = _text(at)
-    assert 'class="ll-topbar"' in text and "Liquidity Lens" in text                       # one-line header (dark terminal redesign)
-    assert "Mục tiêu" in text and "Đối tượng" in text                                       # now inside the expander at the bottom
-    assert "Kết nối dữ liệu" in text and "Cập nhật gần nhất" in text
+    assert 'class="ll-topbar"' in text and "Liquidity Lens" in text                       # top bar (session, status, last update) and the logo in the sidebar
+    assert "Mục tiêu" in text and "Đối tượng" in text                                       # inside the expander at the bottom
+    assert "phiên 18/11/2026" in text and "Dữ liệu lịch sử" in text and "Cập nhật gần nhất" in text
     assert _cards(at) >= 3                                       # aggregate KPI cards (HTML)
     assert len(at.get("plotly_chart")) >= 2
     assert len(at.get("button_group")) == 2                      # board segmented control and quick-filter pills
-    assert len(at.dataframe) == 1 and "st.dataframe vẽ bằng canvas" in text
+    assert len(at.dataframe) == 1                                # the full table with row selection sits in an expander; the main table is HTML
     assert "không phải khuyến nghị đầu tư" in text
 
 
@@ -79,7 +84,7 @@ def test_deep_link_opens_the_symbol_dialog(sample_path):
     at.query_params["ma"] = "hhh"                                # lower case is accepted and normalised
     at.run()
     assert not at.exception
-    assert len(at.get("plotly_chart")) >= 4                      # 2 on the ranking page + the dialog's series and book
+    assert {c.key for c in at.get("plotly_chart")} >= {"series_dialog", "book_dialog"}      # the dialog's series and book; the 2 ranking charts come one second later (timer)
     assert at.session_state["_deep_link_opened"] == ("2026-11-18", "HHH")
 
 
@@ -88,7 +93,8 @@ def test_unknown_symbol_in_the_address_is_ignored(sample_path):
     at = AppTest.from_file(SCRIPT, default_timeout=60)
     at.query_params["ma"] = "ZZZ"
     at.run()
-    assert not at.exception and len(at.get("plotly_chart")) == 6 and "_deep_link_opened" not in at.session_state      # 4 sparklines + 2 charts
+    at.run()                                                     # see above: the charts of the second run
+    assert not at.exception and len(at.get("plotly_chart")) == 2 and "_deep_link_opened" not in at.session_state      # the two ranking charts (sparklines are images now)
 
 
 def test_session_replay_shows_replay_cards_when_switched_on(sample_path):
