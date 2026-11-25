@@ -331,9 +331,11 @@ SAMPLE_CALIBRATION = ("2026-11-18",)
 @pytest.fixture(autouse=True)
 def _sample_calibration(monkeypatch):
     monkeypatch.setattr(config, "CALIBRATION_DATES", SAMPLE_CALIBRATION)
+    monkeypatch.setattr(config, "ALERT_MIN_CONSECUTIVE_MINUTES", 1)          # the sample's alerts were written without alert rules (every threshold crossing)
+    monkeypatch.setattr(config, "ALERT_MIN_CUM_TRADE_VALUE_VND", 0)
 
 
-_CLI = ("import runpy, sys; from liquidity_lens import config; config.CALIBRATION_DATES = ('2026-11-18',); "
+_CLI = ("import runpy, sys; from liquidity_lens import config; config.CALIBRATION_DATES = ('2026-11-18',); config.ALERT_MIN_CONSECUTIVE_MINUTES = 1; config.ALERT_MIN_CUM_TRADE_VALUE_VND = 0; "
         "script = sys.argv[1]; sys.argv = [script] + sys.argv[2:]; runpy.run_path(script, run_name='__main__')")
 
 
@@ -555,3 +557,36 @@ def test_both_slippage_tables_state_the_difference_and_carry_the_interruption_no
         assert "bảng 11 tính theo snapshot" in text and "bảng 12 tính theo mã" in text and "mỗi mã một trọng số" in text and "nghiêng về mã sôi động" in text
         assert len([n for n in t.notes if n.startswith(f"Phiên {R.D18} có gián đoạn")]) == 1
     assert {r["q"] for r in t12.as_dicts()} == set(config.SLIPPAGE_NOTIONALS_VND)
+
+
+# ------------------------------------------------------------------------------------------ table 5 checks the stored alerts against the alert RULES too
+def test_alerts_table_match_check_uses_the_alert_rules(db, tmp_path):
+    """Found 25/11/2026: after the rules (ALERT needs 2 consecutive minutes, a minimum cumulative traded value) became the default, the check compared the stored
+    alerts with the plain threshold crossings and reported "KHÔNG KHỚP" for every day although scripts/materialize.py said "khớp". It must apply the same rules."""
+    import shutil
+
+    from liquidity_lens.analytics.alerts import AlertRules
+    copy = tmp_path / "rules.db"
+    shutil.copyfile(db, copy)
+    w = sqlite3.connect(copy)
+    w.row_factory = sqlite3.Row                                                          # calibration reads rows by name
+    thr = cal.calibrate_thresholds(w, [R.D18])
+    rules = AlertRules(min_consecutive=2, min_cum_value_vnd=0.0)
+    cal.rebuild_alerts(w, date.fromisoformat(R.D18), thr, None, rules)                 # the alerts exactly as materialize writes them under these rules
+    w.commit()
+    w.close()
+    c = rt.connect_ro(copy)
+    try:
+        with_rules = rt.alerts_by_metric(c, [R.D18], rules=rules)
+        assert {r["table_matches"] for r in rows(with_rules) if r["day"] == R.D18} == {"có"}
+        plain = rt.alerts_by_metric(c, [R.D18], rules=AlertRules(min_consecutive=1, min_cum_value_vnd=0.0))
+        assert "không" in {r["table_matches"] for r in rows(plain) if r["day"] == R.D18}          # the rules change the counts, so the plain check cannot match
+    finally:
+        c.close()
+
+
+def test_alerts_table_default_rules_come_from_the_config(conn, monkeypatch):
+    monkeypatch.setattr(config, "ALERT_MIN_CONSECUTIVE_MINUTES", 2)
+    monkeypatch.setattr(config, "ALERT_MIN_CUM_TRADE_VALUE_VND", 0)
+    t = rt.alerts_by_metric(conn, [R.D18])                                               # the sample's stored alerts have no rules: with rules from the config they differ
+    assert "không" in {r["table_matches"] for r in rows(t)}

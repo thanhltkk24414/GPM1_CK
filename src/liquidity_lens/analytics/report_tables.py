@@ -21,7 +21,7 @@ from typing import Callable, Iterable, Sequence
 from liquidity_lens import config
 from liquidity_lens.analytics import calibration as cal
 from liquidity_lens.analytics import reconcile as rc
-from liquidity_lens.analytics.alerts import METRICS, calibrate_threshold
+from liquidity_lens.analytics.alerts import METRICS, AlertRules, calibrate_threshold
 from liquidity_lens.data.report import connection_gaps
 from liquidity_lens.data.symbol_board import load_symbol_board
 
@@ -312,9 +312,12 @@ _Z_COLUMN = {"obi3": "z_obi3", "spread_bps": "z_spread_bps", "volume": "z_volume
 
 
 def alerts_by_metric(conn: sqlite3.Connection, days: Sequence[str],
-                     calibration_dates: Sequence[str] | None = None) -> Table:
+                     calibration_dates: Sequence[str] | None = None, rules: AlertRules | None = None) -> Table:
+    """`rules`: the alert rules the stored alerts were written with (default: those of the config, as scripts/materialize.py uses them); the "table matches" check
+    compares the stored alerts with the count implied by the stored z-scores, the thresholds AND these rules (calibration.verify_alerts does the same)."""
     cal_dates = list(calibration_dates if calibration_dates is not None else config.CALIBRATION_DATES)
     thr = cal.calibrate_thresholds(conn, cal_dates)
+    rules = rules if rules is not None else AlertRules.from_config()
     keys = ["day", "metric", "n_watch", "n_alert", "n_episodes", "n_z", "watch_threshold", "alert_threshold", "calibration_dates",
             "sample", "provisional", "table_matches", "n_bars_total", "n_bars_flagged", "share_bars_flagged"]
     cols = ["Ngày", "Chỉ số", "Số cảnh báo WATCH", "Số cảnh báo ALERT", "Số đợt (gộp <= 5 phút)", "Số thanh có z",
@@ -328,6 +331,10 @@ def alerts_by_metric(conn: sqlite3.Connection, days: Sequence[str],
         alert_rows = _q(conn, "SELECT symbol, minute, metric, severity FROM alerts WHERE minute LIKE ?", (_like(day),))
         bars_total = _scalar(conn, "SELECT COUNT(*) FROM metrics_1m WHERE minute LIKE ?", (_like(day),))
         all_match, tot_w, tot_a, tot_e = True, 0, 0, 0
+        implied: dict[tuple[str, str], int] = {}
+        if thr.by_metric:
+            for a in cal._expected_alerts(conn, date.fromisoformat(day), thr, None, rules):          # thresholds and rules, as in materialize / verify_alerts
+                implied[(a.metric, a.severity)] = implied.get((a.metric, a.severity), 0) + 1
         for m in METRICS:
             mine = [(r[0], r[2], r[1]) for r in alert_rows if r[2] == m]
             n_watch = sum(1 for r in alert_rows if r[2] == m and r[3] == "WATCH")
@@ -335,11 +342,7 @@ def alerts_by_metric(conn: sqlite3.Connection, days: Sequence[str],
             col = _Z_COLUMN[m]
             zs = [abs(r[0]) for r in _q(conn, f"SELECT {col} FROM metrics_1m WHERE minute LIKE ? AND {col} IS NOT NULL", (_like(day),))]
             t = thr.by_metric.get(m)
-            if t:
-                exp_alert = sum(1 for z in zs if z >= t.alert)
-                exp_watch = sum(1 for z in zs if t.watch <= z < t.alert)
-            else:
-                exp_alert = exp_watch = 0
+            exp_watch, exp_alert = implied.get((m, "WATCH"), 0), implied.get((m, "ALERT"), 0)
             match = (exp_watch, exp_alert) == (n_watch, n_alert)
             all_match &= match
             episodes = cal.count_episodes(mine, 5)
