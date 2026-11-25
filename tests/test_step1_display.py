@@ -234,13 +234,14 @@ def test_design_md_has_the_new_plan_and_the_current_numbers():
     assert "18, 19, 23, 24/11" not in d and "18, 19, 23, 24 November" not in d and "tối 24/11" not in d
     assert "18, 19, 23 và 25/11" in d and "ngoài mẫu từ 26/11" in d
     sec = d.split("### 2.3")[1].split("\n## 3.")[0]
+    assert "4.760" in sec and "2.547" in sec                                                                        # with the official thresholds (25/11/2026)
     assert "4.848" in sec and "2.558" in sec and "variant c với sàn spread p10" in sec and "4.952" in sec         # current numbers, the old ones kept as a history line
     assert "phương pháp chính thức" in sec.lower() and "sàn bước giá" in sec
 
 
 def test_config_comment_has_the_new_plan():
     src = (ROOT / "src" / "liquidity_lens" / "config.py").read_text(encoding="utf-8")
-    assert "18, 19, 23, 25/11" in src and "days after 24/11" not in src
+    assert "18, 19, 23 and 25/11" in src and "days after 24/11" not in src and "OFFICIAL calibration" in src
 
 
 # ------------------------------------------------------------------------------------------ tables keep a visible horizontal scrollbar

@@ -93,7 +93,7 @@ def test_alert_thresholds_from_calibration_sessions(sample_conn):
     assert set(t["metric"]) <= {"obi3", "spread_bps", "volume"} and len(t) >= 1
     assert (t["watch"] < t["alert"]).all()
     assert t["provisional"].all() and (t["n_sessions"] == 1).all()          # one calibration session so far
-    assert (t["calibration_dates"] == ",".join(config.CALIBRATION_DATES)).all()
+    assert (t["calibration_dates"] == "2026-11-18").all()            # the calibration sessions that have z-scores in the sample database (config lists four since 25/11/2026)
 
 
 def test_alert_thresholds_empty_when_calibration_dates_have_no_z(sample_conn):

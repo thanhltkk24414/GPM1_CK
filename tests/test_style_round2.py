@@ -250,7 +250,7 @@ def test_thresholds_are_provisional_until_the_official_calibration():
     thr = pd.DataFrame([{"metric": "obi3", "watch": 2.0, "alert": 4.0, "n_obs": 10, "n_sessions": 1, "provisional": True, "calibration_dates": "2026-11-18"}])
     banner = v.threshold_banner(thr)
     assert banner.provisional and "tạm thời" in banner.text and "hiệu chỉnh chính thức" in banner.text
-    assert "tạm thời" in v.METHODS_MARKDOWN and "hiệu chỉnh chính thức" in v.METHODS_MARKDOWN
+    assert "hiệu chỉnh chính thức" in v.METHODS_MARKDOWN and "trong mẫu" in v.METHODS_MARKDOWN                  # the page now states the official calibration (25/11/2026)
 
 
 def test_selected_segment_and_pill_text_is_ink_not_the_primary_teal():

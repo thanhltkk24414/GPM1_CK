@@ -193,7 +193,7 @@ chưa khớp tổng cộng 0,5 tỷ đồng trong ngày (tính đến hết phú
 thành một đợt khi hiển thị.
 
 **Giới hạn đã biết.**
-- Ngưỡng hiện là tạm thời, hiệu chỉnh và đánh giá trên cùng dữ liệu (xem nhãn ở trang Cảnh báo); chưa có kiểm định ngoài mẫu. Ngưỡng sẽ được hiệu chỉnh chính thức trên các phiên 18, 19, 23 và 25/11 (24/11 là ngày nghỉ lễ) và đánh giá ngoài mẫu từ 26/11.
+- Ngưỡng được hiệu chỉnh chính thức trên 4 phiên 18, 19, 23 và 25/11 (24/11 là ngày nghỉ lễ), nên các ngày này là trong mẫu: tỷ lệ cảnh báo trong mẫu bằng mục tiêu theo cấu trúc. Chưa có kiểm định ngoài mẫu; đánh giá ngoài mẫu từ 26/11. Phiên 25/11 vào hiệu chỉnh dù đối chiếu cấp mã với `securitiesSummary` có 0/15 mã khớp: đây là một nới lỏng điều kiện "đối chiếu khớp", vì chênh lệch được giải thích hoàn toàn bằng khoảng đứt 13:00:00-13:01:42 của collector (kết nối nhàn rỗi qua giờ nghỉ trưa), không phải vì 25/11 khớp.
 - Ngày nghỉ lễ không có phiên giao dịch: các ngày trong `config.MARKET_HOLIDAYS` (hiện có 24/11/2026, Ngày Văn hóa Việt Nam, theo chủ dự án) được báo là ngày nghỉ lễ chứ không phải mất kết nối; ngày lễ khác chưa có trong danh sách sẽ bị coi là ngày giao dịch.
 - Mới có ít phiên dữ liệu; khối lượng chỉ được đối chiếu với `securitiesSummary` cho một số mã mỗi ngày (xem dòng `volume` ở trên).
 - Cờ phiên UPCOM đến trễ khoảng 1 giây ở một số mốc đổi phiên nên một ít snapshot đầu phiên bị loại.

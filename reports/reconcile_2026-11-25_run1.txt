@@ -1,0 +1,61 @@
+Reconciliation plan for 2026-11-25: securitiesSummary, one request per code for the day
+  Indices (3): VNINDEX, HNXINDEX, UPCOMINDEX  (VNINDEX is called first)
+  Symbols (15): the 5 highest traded values per board, from trade_tick
+    symbol  board           value (VND)        quantity
+    FPT     HOSE        412.577.130.000       8.840.300
+    VIX     HOSE        404.003.745.000      32.187.900
+    VIC     HOSE        327.459.600.000       1.331.700
+    MSN     HOSE        314.487.780.000       4.573.400
+    SSI     HOSE        282.041.175.000      14.431.600
+    MSR     UPCOM       170.187.720.000       3.170.900
+    SHS     HNX         143.460.870.000      10.888.800
+    CEO     HNX          70.926.770.000       6.271.700
+    PVS     HNX          70.221.070.000       2.660.000
+    HUT     HNX          67.856.980.000       5.513.700
+    AAV     UPCOM        41.677.730.000      14.300.900
+    IDC     HNX          37.747.230.000       1.079.100
+    VCP     UPCOM        17.317.250.000         474.200
+    VEA     UPCOM        12.487.300.000         406.900
+    VGI     UPCOM        12.089.790.000         172.000
+  Planned calls: 18 calls to securitiesSummary (limit 3 indices + 15 symbols); the run stops when X-RateLimit-Remaining <= 2
+
+Requesting a read-only token (apiKey and apiSecret only), then calling securitiesSummary.
+Pacing: 1.5s between calls; an HTTP 429 is retried after 2, 4, 8s. The limit of 5 requests per second is the NEO API's, as stated by the exam brief; for SSI the docs only give X-RateLimit-Limit is 20. [Kiểm tra] hypothesis: the 429 seen on 2026-11-20 with Remaining still 19 comes from a per-second limit.
+  index VNINDEX: HTTP 200, X-RateLimit-Remaining 13, records 1
+  Field names received for VNINDEX (names only): symbol, tradingDate, priceChange, priceChangePercentage, open, high, low, close, average, totalMatch, totalMatchValue, totalBuy, totalTradeBuy, totalSell, totalTradeSell, totalForeignBuy, totalForeignBuyValue, totalForeignSell, totalForeignSellValue, remainForeignRoom, totalForeignRoom, totalDeal, totalDealValue, openInterest, settlementPrice
+  Response envelope members: code, msg, data, pageSize, pageIndex, pagesCount, itemsCount
+  index HNXINDEX: HTTP 200, X-RateLimit-Remaining 19, records 1
+  index UPCOMINDEX: HTTP 200, X-RateLimit-Remaining 19, records 1
+  symbol FPT: HTTP 200, X-RateLimit-Remaining 19, records 0
+  symbol VIX: HTTP 200, X-RateLimit-Remaining 19, records 0
+  symbol VIC: HTTP 200, X-RateLimit-Remaining 19, records 0
+  symbol MSN: HTTP 200, X-RateLimit-Remaining 19, records 0
+  symbol SSI: HTTP 200, X-RateLimit-Remaining 19, records 0
+  symbol MSR: HTTP 200, X-RateLimit-Remaining 19, records 0
+  symbol SHS: HTTP 200, X-RateLimit-Remaining 19, records 0
+  symbol CEO: HTTP 200, X-RateLimit-Remaining 3, records 0
+  symbol PVS: HTTP 200, X-RateLimit-Remaining 19, records 0
+  symbol HUT: HTTP 200, X-RateLimit-Remaining 19, records 0
+  symbol AAV: HTTP 200, X-RateLimit-Remaining 19, records 0
+  symbol IDC: HTTP 200, X-RateLimit-Remaining 19, records 0
+  symbol VCP: HTTP 200, X-RateLimit-Remaining 10, records 0
+  symbol VEA: HTTP 200, X-RateLimit-Remaining 19, records 0
+  symbol VGI: HTTP 200, X-RateLimit-Remaining 19, records 0
+
+Saved 3 row(s) to daily_summary (rerunning replaces rows with the same kind, code and date).
+
+Volume reconciliation 2026-11-25: trade_tick total vs securitiesSummary totalMatch (shares; difference = websocket - REST; tolerance 0.00%)
+
+kind   code        board        trade_tick      totalMatch          diff  rel diff  value rel  HOSE open match  note
+index  HNXINDEX    HNX          45.151.400      45.603.976      -452.576    -0,99%     +0,23%                0  [Kiểm tra] index total may include securities the collector does not follow (covered warrants, ETFs, funds); the websocket side is the sum of the followed stocks of that board
+index  UPCOMINDEX  UPCOM        28.394.900      28.086.228       308.672    +1,10%     +5,62%                0  [Kiểm tra] index total may include securities the collector does not follow (covered warrants, ETFs, funds); the websocket side is the sum of the followed stocks of that board
+index  VNINDEX     HOSE        404.417.100     410.637.498    -6.220.398    -1,51%     -1,68%        6.773.500  [Kiểm tra] index total may include securities the collector does not follow (covered warrants, ETFs, funds); the websocket side is the sum of the followed stocks of that board
+
+Data: securitiesSummary REST totals (daily_summary) and the collector's trade_tick. Not compared: negotiated trades (totalDeal) are not in trade_tick. [Kiểm tra] whether totalMatch includes the ATO/ATC matches.
+
+Explanations of differences (difference = trade_tick - totalMatch, shares; only exact numeric coincidences are named, causes are not verified)
+  HNXINDEX (HNX): diff -452.576; ATO HOSE 0, ATC 5.438.100, totalDeal 8.679.810: [Kiểm tra] chưa giải thích được
+  UPCOMINDEX (UPCOM): diff 308.672; ATO HOSE 0, ATC 0, totalDeal 3.071.949: [Kiểm tra] chưa giải thích được
+  VNINDEX (HOSE): diff -6.220.398; ATO HOSE 6.773.500, ATC 64.355.200, totalDeal 172.331.712: [Kiểm tra] chưa giải thích được
+
+Calls made: 18 of 18 planned.

@@ -323,8 +323,22 @@ def test_markdown_has_vietnamese_titles_sources_units_notes_and_disclaimer(conn)
 
 
 # ------------------------------------------------------------------------------------------ CLI
+# The sample database was written (tests/fixtures/report_db.py) with thresholds calibrated on 18/11 only, and the hand-worked figures above rely on that. The real
+# calibration (config.CALIBRATION_DATES) has been 18, 19, 23 and 25/11 since 25/11/2026, so these tests pin the sample's own calibration.
+SAMPLE_CALIBRATION = ("2026-11-18",)
+
+
+@pytest.fixture(autouse=True)
+def _sample_calibration(monkeypatch):
+    monkeypatch.setattr(config, "CALIBRATION_DATES", SAMPLE_CALIBRATION)
+
+
+_CLI = ("import runpy, sys; from liquidity_lens import config; config.CALIBRATION_DATES = ('2026-11-18',); "
+        "script = sys.argv[1]; sys.argv = [script] + sys.argv[2:]; runpy.run_path(script, run_name='__main__')")
+
+
 def _run(*args):
-    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, encoding="utf-8", timeout=120)
+    return subprocess.run([sys.executable, "-c", _CLI, str(SCRIPT), *args], capture_output=True, text=True, encoding="utf-8", timeout=120)
 
 
 def test_cli_writes_all_files_and_does_not_touch_the_database(db, tmp_path):

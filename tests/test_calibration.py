@@ -18,7 +18,7 @@ MINUTE = datetime(2026, 11, 18, 9, 30, tzinfo=TZ)
 
 # ------------------------------------------------------------------------------------------ config
 def test_config_declares_calibration_not_hardcoded_in_code():
-    assert config.CALIBRATION_DATES == (D1,)                       # provisional: only one session so far
+    assert config.CALIBRATION_DATES == (D1, D2, D4, "2026-11-25")      # official calibration (25/11/2026): 18, 19, 23 and 25/11; 20/11 (partial) and 24/11 (holiday) are not used
     assert config.ALERT_WATCH_PERCENTILE == 0.95 and config.ALERT_ALERT_PERCENTILE == 0.99
     assert config.THRESHOLD_FINAL_MIN_SESSIONS == 4
     assert all(date.fromisoformat(d) for d in config.CALIBRATION_DATES)

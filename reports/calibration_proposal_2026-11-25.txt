@@ -1,0 +1,71 @@
+rules: AlertRules(min_consecutive=2, min_cum_value_vnd=500000000) | current CALIBRATION_DATES ('2026-11-18',) | percentiles 0.95 0.99
+
+Ngưỡng |z| (WATCH=p95 / ALERT=p99) và n:
+tập                       metric         WATCH   ALERT        n
+hiện dùng (18)            obi3           2.511   3.965    46034
+hiện dùng (18)            spread_bps     1.443   2.456    46034
+hiện dùng (18)            volume         2.506   7.836    38885
+   -> provisional=True, dates=('2026-11-18',)
+đề xuất (18,19,23,25)     obi3           2.513   3.988   176661
+đề xuất (18,19,23,25)     spread_bps     1.485   2.482   176661
+đề xuất (18,19,23,25)     volume         2.457   7.605   151834
+   -> provisional=False, dates=('2026-11-18', '2026-11-19', '2026-11-23', '2026-11-25')
+dự phòng (18,19,23)       obi3           2.518   4.020   134340
+dự phòng (18,19,23)       spread_bps     1.481   2.478   134340
+dự phòng (18,19,23)       volume         2.459   7.561   115820
+   -> provisional=True, dates=('2026-11-18', '2026-11-19', '2026-11-23')
+
+Cảnh báo theo ngày (đã áp quy tắc 2 phút liên tiếp + GTGD tích lũy >= 0,5 tỷ):
+ngày        tập ngưỡng                 cảnh báo  ALERT    đợt  trong mẫu?
+2026-11-18  hiện dùng (18)                 4863    278   2650          in
+2026-11-18  đề xuất (18,19,23,25)          4820    277   2646          in
+2026-11-18  dự phòng (18,19,23)            4813    276   2645          in
+2026-11-18  bảng alerts hiện lưu           4863    278
+2026-11-19  hiện dùng (18)                 4897    305   2584         out
+2026-11-19  đề xuất (18,19,23,25)          4834    297   2573          in
+2026-11-19  dự phòng (18,19,23)            4830    293   2572          in
+2026-11-19  bảng alerts hiện lưu           4897    305
+2026-11-20  hiện dùng (18)                 2648    179   1414         out
+2026-11-20  đề xuất (18,19,23,25)          2612    173   1416         out
+2026-11-20  dự phòng (18,19,23)            2605    168   1412         out
+2026-11-20  bảng alerts hiện lưu           2648    179
+2026-11-23  hiện dùng (18)                 4848    360   2558         out
+2026-11-23  đề xuất (18,19,23,25)          4760    347   2547          in
+2026-11-23  dự phòng (18,19,23)            4762    342   2542          in
+2026-11-23  bảng alerts hiện lưu           4848    360
+2026-11-25  hiện dùng (18)                 4636    301   2390         out
+2026-11-25  đề xuất (18,19,23,25)          4568    278   2390          in
+2026-11-25  dự phòng (18,19,23)            4567    277   2389         out
+2026-11-25  bảng alerts hiện lưu           4636    301
+
+Tỷ lệ thanh chạm ngưỡng theo ngày (ngưỡng đề xuất), %:
+ngày        metric      mẫu            n  >=WATCH  >=ALERT
+2026-11-18  obi3        in         46034    4.99%    0.99%
+2026-11-18  spread_bps  in         46034    4.69%    0.96%
+2026-11-18  volume      in         38885    5.11%    1.05%
+2026-11-19  obi3        in         45057    5.09%    0.99%
+2026-11-19  spread_bps  in         45057    4.71%    0.94%
+2026-11-19  volume      in         39599    5.00%    0.98%
+2026-11-20  obi3        out        29472    4.28%    0.86%
+2026-11-20  spread_bps  out        29472    5.06%    0.90%
+2026-11-20  volume      out        24887    4.71%    0.98%
+2026-11-23  obi3        in         43249    5.01%    1.10%
+2026-11-23  spread_bps  in         43249    5.53%    1.08%
+2026-11-23  volume      in         37336    4.90%    0.92%
+2026-11-25  obi3        in         42321    4.91%    0.92%
+2026-11-25  spread_bps  in         42321    5.11%    1.02%
+2026-11-25  volume      in         36014    4.99%    1.04%
+
+Ngưỡng riêng từng ngày (p95 / p99 của |z|), độ ổn định:
+ngày                      obi3 W/A        spread_bps W/A            volume W/A
+2026-11-18       2.511/3.965          1.443/2.456          2.506/7.836     
+2026-11-19       2.535/3.977          1.458/2.435          2.456/7.561     
+2026-11-20       2.388/3.792          1.492/2.408          2.301/7.551     
+2026-11-23       2.513/4.118          1.537/2.545          2.404/7.208     
+2026-11-25       2.501/3.877          1.499/2.494          2.450/7.776     
+  obi3       WATCH: min 2.501 max 2.535  độ biến thiên (max/min-1) +1.3%  so với ngưỡng gộp mới 2.513
+  obi3       ALERT: min 3.877 max 4.118  độ biến thiên (max/min-1) +6.2%  so với ngưỡng gộp mới 3.988
+  spread_bps WATCH: min 1.443 max 1.537  độ biến thiên (max/min-1) +6.5%  so với ngưỡng gộp mới 1.485
+  spread_bps ALERT: min 2.435 max 2.545  độ biến thiên (max/min-1) +4.5%  so với ngưỡng gộp mới 2.482
+  volume     WATCH: min 2.404 max 2.506  độ biến thiên (max/min-1) +4.2%  so với ngưỡng gộp mới 2.457
+  volume     ALERT: min 7.208 max 7.836  độ biến thiên (max/min-1) +8.7%  so với ngưỡng gộp mới 7.605
