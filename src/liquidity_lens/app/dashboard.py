@@ -365,6 +365,7 @@ def _slice_window(timeline: pd.DataFrame, window: tuple[str, str] | None) -> pd.
 def page_ranking(path: str, day: date) -> None:
     """Ranking page: left the title, KPI row, filter card, ranking table and charts; right the alert card, traded value by board and a note."""
     trades = _call(path, "trade_summary", (day,))                   # one scan of trade_tick: last price and traded value per symbol
+    tlabel = v.threshold_label_from(_call(path, "alert_thresholds"))   # the label of the thresholds from the number of calibration sessions (app/labels.py)
     main_col, rail = st.columns([2.7, 1], gap="medium")
     with rail:
         feed_slot = st.empty()
@@ -396,7 +397,7 @@ def page_ranking(path: str, day: date) -> None:
         if ranking.empty:
             st.info(f"Không có thanh phút cho {day:%d/%m/%Y}, sàn: {board or 'Tất cả'}, khung giờ: {window_label}. "
                     "Kiểm tra ngày, sàn, khung giờ hoặc chạy scripts/materialize.py.")
-            feed_slot.html(html_ui.alert_card_html(_episodes(path, day, board)))
+            feed_slot.html(html_ui.alert_card_html(_episodes(path, day, board), threshold_label=tlabel))
             return
         alerts = _alerts(path, day, board)
         timeline = _call(path, "market_timeline", (day,), (("board", board),))
@@ -411,13 +412,13 @@ def page_ranking(path: str, day: date) -> None:
         st.session_state["kpi_drawn"] = True
         kpis = html_ui.ranking_kpi_specs(ranking, shown_timeline, len(alerts), int(alerts["symbol"].nunique()) if not alerts.empty else 0,
                                          int((alerts["severity"] == "ALERT").sum()) if not alerts.empty else 0,
-                                         float(scoped["trade_value"].sum()) if not scoped.empty else None, len(scoped))
+                                         float(scoped["trade_value"].sum()) if not scoped.empty else None, len(scoped), threshold_label=tlabel)
 
         @st.fragment(run_every="1s" if on and not v.replay_finished(st.session_state.get("replay_idx", 0), n) else None)
         def kpi_panel() -> None:
             if not on:
                 kpi_slot.html(html_ui.kpi_row_html(kpis, animate=draw_once))
-                feed_slot.html(html_ui.alert_card_html(episodes))
+                feed_slot.html(html_ui.alert_card_html(episodes, threshold_label=tlabel))
                 table_slot.empty()
                 return
             idx = st.session_state.get("replay_idx", 0)
@@ -425,14 +426,14 @@ def page_ranking(path: str, day: date) -> None:
                 idx = v.replay_next(idx, step, n)
             st.session_state["replay_started"] = True
             st.session_state["replay_idx"] = idx
-            cards = v.replay_cards(timeline, idx)
+            cards = v.replay_cards(timeline, idx, threshold_label=tlabel)
             tick = st.session_state.get("replay_tick", 0) + 1
             st.session_state["replay_tick"] = tick
             kpi_slot.markdown(v.kpi_cards_html(cards, st.session_state.get("replay_prev", {}), tick), unsafe_allow_html=True)
             st.session_state["replay_prev"] = {c.key: c.value for c in cards}
             minute = timeline["minute"].iloc[min(idx, n - 1)]
             _replay_table(table_slot, bars, alerts, minute)
-            feed_slot.html(html_ui.alert_card_html(episodes, minute))
+            feed_slot.html(html_ui.alert_card_html(episodes, minute, threshold_label=tlabel))
             st.progress(idx / max(n - 1, 1), text=f"Phát lại {cards[0].text if cards else ''} / {timeline['minute'].iloc[-1]:%H:%M}")
             if v.replay_finished(idx, n):
                 st.caption("Đã phát lại hết ngày. Tắt rồi bật lại để xem lại từ đầu.")
@@ -533,7 +534,7 @@ def page_alerts(path: str, day: date, board: str | None, symbol: str | None) -> 
     if alerts.empty:
         st.info(f"Không có cảnh báo cho {day:%d/%m/%Y}, sàn: {board or 'Tất cả'}, mã: {symbol or 'tất cả'}.")
         return
-    cards = v.alert_kpis(v.alert_summary(alerts, episodes))
+    cards = v.alert_kpis(v.alert_summary(alerts, episodes), threshold_label=v.threshold_label_from(thresholds))
     st.markdown(v.kpi_cards_html(cards, st.session_state.get("alert_prev", {}), tick=len(st.session_state.get("alert_prev", {}))),
                 unsafe_allow_html=True)
     st.session_state["alert_prev"] = {c.key: c.value for c in cards}

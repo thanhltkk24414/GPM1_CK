@@ -14,7 +14,7 @@ from datetime import date
 import pandas as pd
 
 from liquidity_lens import config
-from liquidity_lens.app import tokens
+from liquidity_lens.app import labels, tokens
 
 MISSING = "—"
 ACCENT, ALERT, WATCH, INK = tokens.TEAL, tokens.ALERT_FG, tokens.WATCH_FG, tokens.INK          # sparkline colours of the KPI cards and the table
@@ -165,7 +165,7 @@ def kpi_row_html(cards: list[KpiSpec], animate: bool = True) -> str:
 
 
 def ranking_kpi_specs(ranking: pd.DataFrame, timeline: pd.DataFrame, n_alerts: int, n_alert_symbols: int, n_alert_level: int,
-                      trade_value, n_traded: int) -> list[KpiSpec]:
+                      trade_value, n_traded: int, threshold_label: str = labels.THRESHOLD_PROVISIONAL) -> list[KpiSpec]:
     """The four cards of the ranking page, from the ranking, the minute timeline and the alert counts. Numbers are not changed, only formatted."""
     by_board = {b: ranking[ranking["board"] == b] for b in config.BOARDS}
     total_volume = float(ranking["volume_total"].sum()) if not ranking.empty else 0.0
@@ -176,7 +176,7 @@ def ranking_kpi_specs(ranking: pd.DataFrame, timeline: pd.DataFrame, n_alerts: i
     cum_volume = timeline["volume"].cumsum().tolist() if not timeline.empty else []
     return [
         KpiSpec("GTGD khớp trong ngày (gồm ATO/ATC)", ty(trade_value), "tỷ", [f"{vi(n_traded)} mã có giao dịch"], ACCENT, cum_volume),
-        KpiSpec("Mã có cảnh báo thống kê", vi(n_alert_symbols), "mã", ["ngưỡng tạm thời", f"{vi(n_alert_level)} cảnh báo mức ALERT"], ALERT,
+        KpiSpec("Mã có cảnh báo thống kê", vi(n_alert_symbols), "mã", [threshold_label, f"{vi(n_alert_level)} cảnh báo mức ALERT"], ALERT,
                 timeline["n_alerts"].tolist() if not timeline.empty else [], bars=True),
         KpiSpec("Khối lượng khớp liên tục", vi(total_volume / 1e6, 1), "triệu cp", vol_chips, INK,
                 timeline["volume"].tolist() if not timeline.empty else [], hero=True, progress=hose_share),
@@ -222,12 +222,12 @@ _METRIC_SENTENCE = {
 }
 
 
-def alert_card_html(episodes: pd.DataFrame, upto=None, limit: int = 8) -> str:
+def alert_card_html(episodes: pd.DataFrame, upto=None, limit: int = 8, threshold_label: str = labels.THRESHOLD_PROVISIONAL) -> str:
     """"Đợt cảnh báo nổi bật": the newest alert episodes, each with a level chip and a sentence."""
     from liquidity_lens.app import view_logic as v          # alert_feed_episodes lives with the other pure view logic
 
     rows = v.alert_feed_episodes(episodes, upto, limit)
-    head = '<div class="ll-rail-head"><h3>Đợt cảnh báo nổi bật</h3><span class="ll-chip ll-chip-warn">ngưỡng tạm thời</span></div>'
+    head = f'<div class="ll-rail-head"><h3>Đợt cảnh báo nổi bật</h3><span class="ll-chip ll-chip-warn">{_e(threshold_label)}</span></div>'
     if rows is None or rows.empty:
         return f'<div class="ll-rail-card ll-alerts">{head}<div class="ll-empty">Chưa có cảnh báo.</div></div>'
     items = []

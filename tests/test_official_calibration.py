@@ -21,7 +21,7 @@ def test_config_calibrates_on_the_four_official_sessions():
 def test_methods_page_says_the_calibration_is_official_on_four_sessions_with_25_11_in_sample():
     text = v.methods_markdown()
     assert "hiệu chỉnh chính thức" in text and "4 phiên" in text and "18, 19, 23 và 25/11" in text
-    assert "25/11" in text and "trong mẫu" in text and "đánh giá ngoài mẫu từ 26/11" in text
+    assert "25/11" in text and "trong mẫu" in text and "chưa đánh giá ngoài mẫu; đánh giá từ 26/11" in text.lower()
     assert "nới lỏng" in text and "0/15" in text                       # the relaxation is stated, 25/11 is not described as matching
     assert "Ngưỡng hiện là tạm thời" not in text and "sẽ được hiệu chỉnh chính thức" not in text
 

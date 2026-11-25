@@ -225,7 +225,7 @@ def test_full_table_depth_is_in_billions_with_two_decimals():
 # ------------------------------------------------------------------------------------------ 8. calibration plan in the text and in design.md
 def test_methods_text_has_the_new_calibration_plan():
     text = v.methods_markdown()
-    assert "18, 19, 23 và 25/11" in text and "24/11 là ngày nghỉ lễ" in text and "đánh giá ngoài mẫu từ 26/11" in text
+    assert "18, 19, 23 và 25/11" in text and "24/11 là ngày nghỉ lễ" in text and "chưa đánh giá ngoài mẫu; đánh giá từ 26/11" in text.lower()
     assert "sau phiên 24/11" not in text and "đánh giá ngoài mẫu từ 25/11" not in text
 
 

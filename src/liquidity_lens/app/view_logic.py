@@ -14,6 +14,7 @@ from typing import Mapping, Sequence
 import pandas as pd
 
 from liquidity_lens import config
+from liquidity_lens.app import labels
 
 DISCONNECT_EVENTS = frozenset({"DISCONNECT", "CONNECT_FAILED", "RECONNECT_WAIT"})
 STATUS_CAPTION = ("Trạng thái suy ra từ dữ liệu trong cơ sở dữ liệu (thời điểm khung cuối và sự kiện collector cuối), "
@@ -132,6 +133,11 @@ class ThresholdBanner:
     text: str
 
 
+def threshold_label_from(thresholds: pd.DataFrame) -> str:
+    """Label of the thresholds (labels.threshold_label) from the table of queries.alert_thresholds; the provisional label when there is none."""
+    return labels.threshold_label(int(thresholds.iloc[0]["n_sessions"]) if thresholds is not None and not thresholds.empty else 0)
+
+
 def threshold_banner(thresholds: pd.DataFrame) -> ThresholdBanner:
     """Text shown above alerts. Provisional until the thresholds are final (config.THRESHOLD_FINAL_MIN_SESSIONS)."""
     if thresholds.empty:
@@ -144,8 +150,8 @@ def threshold_banner(thresholds: pd.DataFrame) -> ThresholdBanner:
     if bool(thresholds["provisional"].all()):
         return ThresholdBanner(True, f"**ngưỡng tạm thời, hiệu chỉnh trong mẫu, cho đến khi hiệu chỉnh chính thức.** {base} Chốt lại khi có từ "
                                      f"{config.THRESHOLD_FINAL_MIN_SESSIONS} phiên; tỷ lệ cảnh báo trong mẫu bằng mục tiêu "
-                                     "theo cấu trúc, chưa phải kết quả kiểm định.")
-    return ThresholdBanner(False, base)
+                                     f"theo cấu trúc. {labels.OUT_OF_SAMPLE_NOTE}")
+    return ThresholdBanner(False, f"{base} Tỷ lệ cảnh báo trong mẫu bằng mục tiêu theo cấu trúc. {labels.OUT_OF_SAMPLE_NOTE}")
 
 
 METRIC_NOTES = {
@@ -193,7 +199,7 @@ chưa khớp tổng cộng 0,5 tỷ đồng trong ngày (tính đến hết phú
 thành một đợt khi hiển thị.
 
 **Giới hạn đã biết.**
-- Ngưỡng được hiệu chỉnh chính thức trên 4 phiên 18, 19, 23 và 25/11 (24/11 là ngày nghỉ lễ), nên các ngày này là trong mẫu: tỷ lệ cảnh báo trong mẫu bằng mục tiêu theo cấu trúc. Chưa có kiểm định ngoài mẫu; đánh giá ngoài mẫu từ 26/11. Phiên 25/11 vào hiệu chỉnh dù đối chiếu cấp mã với `securitiesSummary` có 0/15 mã khớp: đây là một nới lỏng điều kiện "đối chiếu khớp", vì chênh lệch được giải thích hoàn toàn bằng khoảng đứt 13:00:00-13:01:42 của collector (kết nối nhàn rỗi qua giờ nghỉ trưa), không phải vì 25/11 khớp.
+- Ngưỡng được hiệu chỉnh chính thức trên 4 phiên 18, 19, 23 và 25/11 (24/11 là ngày nghỉ lễ), nên các ngày này là trong mẫu: tỷ lệ cảnh báo trong mẫu bằng mục tiêu theo cấu trúc. Chưa đánh giá ngoài mẫu; đánh giá từ 26/11. Phiên 25/11 vào hiệu chỉnh dù đối chiếu cấp mã với `securitiesSummary` có 0/15 mã khớp: đây là một nới lỏng điều kiện "đối chiếu khớp", vì chênh lệch được giải thích hoàn toàn bằng khoảng đứt 13:00:00-13:01:42 của collector (kết nối nhàn rỗi qua giờ nghỉ trưa), không phải vì 25/11 khớp.
 - Ngày nghỉ lễ không có phiên giao dịch: các ngày trong `config.MARKET_HOLIDAYS` (hiện có 24/11/2026, Ngày Văn hóa Việt Nam, theo chủ dự án) được báo là ngày nghỉ lễ chứ không phải mất kết nối; ngày lễ khác chưa có trong danh sách sẽ bị coi là ngày giao dịch.
 - Mới có ít phiên dữ liệu; khối lượng chỉ được đối chiếu với `securitiesSummary` cho một số mã mỗi ngày (xem dòng `volume` ở trên).
 - Cờ phiên UPCOM đến trễ khoảng 1 giây ở một số mốc đổi phiên nên một ít snapshot đầu phiên bị loại.
@@ -382,7 +388,7 @@ def kpi_cards_html(cards: Sequence[KpiCard], previous: Mapping[str, float | None
     return "".join(parts)
 
 
-def ranking_kpis(summary: dict, n_alerts: int) -> list[KpiCard]:
+def ranking_kpis(summary: dict, n_alerts: int, threshold_label: str = labels.THRESHOLD_PROVISIONAL) -> list[KpiCard]:
     """Aggregate KPI cards of the ranking page (>= 3 indicators)."""
     spread, volume = summary["median_spread_bps"], summary["total_volume"]
     return [
@@ -390,7 +396,7 @@ def ranking_kpis(summary: dict, n_alerts: int) -> list[KpiCard]:
         KpiCard("spread", "Spread trung vị", spread, "n/a" if spread is None else _vi_1(spread), "bps, trung vị các mã"),
         KpiCard("volume", "Khối lượng khớp liên tục", None if volume is None else float(volume),
                 "n/a" if volume is None else _vi_int(volume), "cổ phiếu"),
-        KpiCard("alerts", "Cảnh báo thống kê", float(n_alerts), _vi_int(n_alerts), "ngưỡng tạm thời"),
+        KpiCard("alerts", "Cảnh báo thống kê", float(n_alerts), _vi_int(n_alerts), threshold_label),
         KpiCard("tightest", "Spread chặt nhất", None, summary["tightest_symbol"] or "n/a", "mã xếp hạng 1"),
     ]
 
@@ -411,7 +417,7 @@ def replay_kpis(timeline: pd.DataFrame, index: int) -> dict | None:
     }
 
 
-def replay_cards(timeline: pd.DataFrame, index: int) -> list[KpiCard]:
+def replay_cards(timeline: pd.DataFrame, index: int, threshold_label: str = labels.THRESHOLD_PROVISIONAL) -> list[KpiCard]:
     k = replay_kpis(timeline, index)
     if k is None:
         return []
@@ -420,7 +426,7 @@ def replay_cards(timeline: pd.DataFrame, index: int) -> list[KpiCard]:
         KpiCard("symbols", "Mã có thanh phút", float(k["symbols"]), _vi_int(k["symbols"]), "trong phút này"),
         KpiCard("spread", "Spread trung vị", k["spread"], "n/a" if k["spread"] is None else _vi_1(k["spread"]), "bps, phút này"),
         KpiCard("volume", "Khối lượng tích lũy", float(k["volume"]), _vi_int(k["volume"]), "cổ phiếu, từ đầu phiên"),
-        KpiCard("alerts", "Cảnh báo tích lũy", float(k["alerts"]), _vi_int(k["alerts"]), "ngưỡng tạm thời"),
+        KpiCard("alerts", "Cảnh báo tích lũy", float(k["alerts"]), _vi_int(k["alerts"]), threshold_label),
     ]
 
 
@@ -468,10 +474,10 @@ def replay_finished(index: int, n: int) -> bool:
     return n > 0 and index >= n - 1
 
 
-def alert_kpis(summary: dict) -> list[KpiCard]:
+def alert_kpis(summary: dict, threshold_label: str = labels.THRESHOLD_PROVISIONAL) -> list[KpiCard]:
     """KPI cards of the alerts page (they flash when a filter changes the count)."""
     return [
-        KpiCard("alerts", "Số cảnh báo", float(summary["n_alerts"]), _vi_int(summary["n_alerts"]), "ngưỡng tạm thời"),
+        KpiCard("alerts", "Số cảnh báo", float(summary["n_alerts"]), _vi_int(summary["n_alerts"]), threshold_label),
         KpiCard("episodes", "Số đợt (gộp <= 5 phút)", float(summary["n_episodes"]), _vi_int(summary["n_episodes"]), "cùng mã, cùng chỉ số"),
         KpiCard("severe", "Cảnh báo mức ALERT", float(summary["n_alert_severity"]), _vi_int(summary["n_alert_severity"]), "|z| đạt p99"),
         KpiCard("symbols", "Số mã có cảnh báo", float(summary["n_symbols"]), _vi_int(summary["n_symbols"]), "mã"),
