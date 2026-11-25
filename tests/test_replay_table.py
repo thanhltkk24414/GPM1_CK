@@ -104,12 +104,20 @@ def test_replay_shows_the_table_of_running_symbols(tmp_path, monkeypatch):
     assert not any("Các mã đang chạy" in t for t in _titles(at))
     at.toggle[0].set_value(True).run()
     assert not at.exception
-    assert len(at.dataframe) == before + 1
-    grid = [d.value for d in at.dataframe if "KL lũy kế" in d.value.columns]
-    assert len(grid) == 1 and {"Mã", "Sàn", "Spread (bps)", "Mất cân bằng (OBI3)", "KL phút", "KL lũy kế", "Cảnh báo lũy kế", "Cảnh báo 5 phút gần nhất", "Thanh cuối"} <= set(grid[0].columns)
+    assert len(at.dataframe) == before                                                  # since ui-style the replay table is an HTML table (it can move), not a canvas grid
+    page = _page_html(at)
+    assert "ll-replay-table" in page
+    for head in ("Mã", "Sàn", "Spread (bps)", "Mất cân bằng (OBI3)", "KL phút", "KL lũy kế", "Cảnh báo lũy kế", "Cảnh báo 5 phút gần nhất", "Thanh cuối"):
+        assert f">{head}<" in page
     assert any("Các mã đang chạy lúc" in t for t in _titles(at))
     at.toggle[0].set_value(False).run()
-    assert not [d for d in at.dataframe if "KL lũy kế" in d.value.columns]
+    assert "ll-replay-table" not in _page_html(at)
+
+
+def _page_html(at) -> str:
+    import re
+    text = "\n".join(getattr(e, "value", None) or e.proto.body for e in at.get("html"))
+    return re.sub(r"<style>.*?</style>", "", text, flags=re.S)          # the stylesheet is sent through st.html too
 
 
 # ------------------------------------------------------------------------------------------ look

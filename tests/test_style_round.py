@@ -157,7 +157,10 @@ def test_only_opacity_and_transform_are_animated():
             allowed = {"opacity", "transform"} | ({"background-position"} if pre.endswith("ll-flow") else set())     # the header band: the lucian-uxui #263 way
             assert props <= allowed, (pre, props)
     assert seen >= 4
+    pill_colour = {"background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out", "background-color 150ms ease-out"}   # ui-icons round: the pill/segment fill and the menu item fade between colours (asked for, 150 ms)
     for m in re.finditer(r"transition\s*:\s*([^;]+);", inside):
+        if m.group(1).strip() in pill_colour:
+            continue
         assert re.fullmatch(r"(?:(?:opacity|transform)\s+[^,]+)(?:,\s*(?:opacity|transform)\s+[^,]+)*", m.group(1).strip()), m.group(1)
 
 

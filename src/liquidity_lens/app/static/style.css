@@ -45,6 +45,8 @@
   --shadow: 0 10px 30px -16px color-mix(in srgb, var(--ink) 38%, transparent);
   --shadow-blue: 0 12px 30px -14px color-mix(in srgb, var(--aqua-end) 55%, transparent);   /* soft bluish shadow of the cards */
   --shadow-up: 0 16px 34px -14px color-mix(in srgb, var(--teal) 55%, transparent);
+  --r-lg: 24px;           /* corner of cards (reference: 24 to 32 px) */
+  --r-xl: 30px;           /* corner of the big containers (the right rail) */
   --tint: color-mix(in srgb, var(--ink) 6%, transparent);
   --hover-row: color-mix(in srgb, var(--aqua) 16%, transparent);
 }
@@ -137,6 +139,76 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 [data-testid="stDataFrame"] .dvn-scroller::-webkit-scrollbar-thumb, .ll-table-wrap::-webkit-scrollbar-thumb { background: var(--teal); border-radius: 999px; border: 3px solid var(--line); }
 [data-testid="stDataFrame"] .dvn-scroller::-webkit-scrollbar-corner { background: var(--line); }
 
+/* ---- icons: the round chip in the corner of each KPI card, the small icon of the WATCH / ALERT badge (data-URI SVG images drawn in html_ui.ICONS), and the Streamlit
+   :material/...: icons of the menu, the pills and the buttons (spans with role="img", inline-block, so they can move) ---- */
+.ll-k-icon { align-self: flex-start; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; margin: 0 0 10px;
+  background: color-mix(in srgb, var(--aqua) 32%, var(--card)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--aqua) 55%, transparent); }
+.ll-k-icon img { display: block; width: 18px; height: 18px; }
+.ll-chip.ll-chip-alert, .ll-chip.ll-chip-watch { display: inline-flex; align-items: center; gap: 5px; }
+.ll-chip-ic { width: 13px; height: 13px; display: block; flex: none; }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] span[role="img"] { font-size: 1.3em; vertical-align: middle; }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] p { display: flex; align-items: center; gap: 8px; }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] span[role="img"], button span[role="img"] { color: var(--teal-text); }
+[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] span[role="img"] { color: var(--ink); }
+
+/* ---- ranking page, second look: large light title, pastel cards by board, stacked bars in a rounded right rail ---- */
+.ll-hero { margin: 4px 0 26px; }
+.ll-eyebrow { display: block; margin: 0 0 10px; font-size: 0.86rem; font-weight: 700; letter-spacing: 0.4px; color: var(--teal-text); }
+.ll-hero h1 { margin: 0; padding: 0; font-size: clamp(2.4rem, 4vw, 3.6rem); line-height: 1.1; font-weight: 300; letter-spacing: -1.6px; color: var(--ink); }
+.ll-hero h1 b { font-weight: 800; letter-spacing: -2px; }
+.ll-hero p { max-width: 62ch; margin: 14px 0 0; font-size: 1.02rem; line-height: 1.6; color: var(--muted); }
+.st-key-filters { border-radius: var(--r-lg); }
+.st-key-filters [data-testid="stButtonGroup"] button { padding: 6px 16px; font-weight: 600; }
+.ll-best-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 0 0 28px; }
+.ll-best { border-radius: var(--r-lg); padding: 22px 24px 20px; min-height: 168px; color: var(--ink); box-shadow: var(--shadow); }
+.ll-best-HOSE { background: var(--aqua-soft); } .ll-best-HNX { background: var(--alert-bg); } .ll-best-UPCOM { background: var(--watch-bg); }
+.ll-best-top { display: flex; justify-content: space-between; align-items: center; }
+.ll-best-board { display: inline-flex; gap: 8px; align-items: center; padding: 5px 12px 5px 8px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.6px; background: color-mix(in srgb, var(--card) 62%, transparent); }
+.ll-best-board img { width: 16px; height: 16px; display: block; }
+.ll-best-rank { padding: 5px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 800; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.ll-best-sym { margin: 14px 0 12px; padding: 0; font-size: 2.5rem; font-weight: 800; letter-spacing: -1.2px; line-height: 1; color: var(--ink); }
+.ll-best-dl { margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, auto); gap: 6px 26px; justify-content: start; }
+.ll-best-dl > div { margin: 0; }
+.ll-best-dl dt { margin: 0 0 3px; font-size: 0.78rem; font-weight: 600; line-height: 1.3; color: var(--ink); }
+.ll-best-dl dt em { font-style: normal; font-weight: 500; }
+.ll-best-dl dd { margin: 0; font-size: 1.18rem; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ll-best-dl small { font-size: 0.74rem; font-weight: 700; }
+.ll-kpi, .ll-table-wrap, .st-key-filters { border-radius: var(--r-lg); }
+/* the right rail: one rounded container (a Streamlit container with key "rail") holding the cards */
+.st-key-rail { background: color-mix(in srgb, var(--sand) 82%, var(--muted)); border-radius: var(--r-xl); padding: 16px; }
+.st-key-rail .ll-rail-card { border-radius: var(--r-lg); border: 0; background: var(--card); box-shadow: none; }
+.st-key-rail .ll-rail-card::after { display: none; }
+.ll-rail-sub { line-height: 1.5; }
+.ll-chart { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; padding-top: 24px; }
+.ll-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ll-stack { width: 100%; display: flex; flex-direction: column; justify-content: flex-end; position: relative; border-radius: 12px; }
+.ll-stack-in { display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; overflow: hidden; border-radius: 10px; transform-origin: bottom; }
+.ll-seg { display: block; width: 100%; }
+.ll-seg-HOSE { background: color-mix(in srgb, var(--aqua) 78%, var(--card)); }
+.ll-seg-HNX { background: color-mix(in srgb, var(--alert-fg) 34%, var(--alert-bg)); }
+.ll-seg-UPCOM { background: color-mix(in srgb, var(--watch-fg) 34%, var(--watch-bg)); }
+.ll-col.is-top .ll-stack { outline: 2px solid var(--ink); outline-offset: 3px; }
+.ll-peak { position: absolute; top: -28px; left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 999px; background: var(--ink); color: var(--card); font-size: 0.72rem; font-weight: 800; white-space: nowrap; }
+.ll-tick { height: 12px; margin-left: -6px; font-size: 0.66rem; color: var(--muted); white-space: nowrap; }
+.ll-legend { display: flex; gap: 16px; margin-top: 10px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.ll-lg { display: inline-flex; align-items: center; gap: 6px; }
+.ll-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+/* ---- replay table: HTML so that it can move. Static look here; the motion is in the motion block (cell flash, row fade-in, volume bar growth) ---- */
+.ll-replay-wrap { max-height: 460px; }
+.ll-replay-table td.ll-vol { white-space: nowrap; min-width: 200px; }
+.ll-vbar-wrap { display: inline-block; width: 110px; height: 8px; margin-right: 10px; vertical-align: middle; border-radius: 999px; background: var(--tint); overflow: hidden; }
+.ll-vbar { display: block; width: 100%; height: 100%; border-radius: 999px; background: var(--teal); transform-origin: left; transform: scaleX(var(--to, 1)); }
+.ll-vnum { font-variant-numeric: tabular-nums; }
+.ll-vpct { margin-left: 8px; font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+.ll-vbar-full { background: var(--pos); }
+.ll-replay-table th small { display: block; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.ll-chg { position: relative; }
+.ll-chg::before { content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.ll-chg-up::before { background: color-mix(in srgb, var(--aqua) 45%, transparent); }
+.ll-chg-alert::before { background: color-mix(in srgb, var(--alert-fg) 28%, transparent); }
+.ll-row-alert td:first-child { box-shadow: inset 3px 0 0 var(--alert-fg); }
+
 /* ---- KPI row ---- */
 .ll-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 4px 0 18px; }
 .ll-kpi { position: relative; border-radius: 16px; padding: 18px 18px 12px; display: flex; flex-direction: column; min-height: 226px; }
@@ -174,7 +246,10 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 .ll-flash-down::before { background: color-mix(in srgb, var(--alert-fg) 28%, transparent); }
 
 /* the selected segment or pill of st.segmented_control and st.pills: ink text (the primary teal on its pale tint was 3.0:1) */
-button[data-variant][data-selected="true"] p { color: var(--ink); font-weight: 700; }
+/* a selected pill or segment is dark: ink fill, white text (the reference's selected chip) */
+button[data-variant][data-selected="true"] { background: var(--ink) !important; color: var(--card) !important; border-color: var(--ink) !important; box-shadow: var(--shadow); }
+button[data-variant][data-selected="true"] p { color: var(--card) !important; font-weight: 700; }
+button[data-variant][data-selected="true"] span[role="img"] { color: var(--card) !important; }
 
 /* ---- filter card: one Streamlit container (key "filters") ---- */
 .st-key-filters { border-radius: 16px; padding: 18px 22px 8px; margin-bottom: 18px; }
@@ -246,6 +321,41 @@ button[data-variant][data-selected="true"] p { color: var(--ink); font-weight: 7
 
   /* replay chip: the dot pulses (only the replay chip has the dot; the same ring idea as lucian-uxui #238) */
   .ll-pulse::after { animation: ll-ring 1.6s ease-out infinite; }
+
+  /* tabs (st.tabs): the content of the tab just opened fades in and rises 6 px, once. Streamlit mounts only the selected panel, so a click on a tab mounts a new
+     panel (the animation runs), while a rerun caused by a filter keeps the same panel (it does not). Nothing else on the page is animated: not the sidebar
+     pages, not the filters. */
+  [data-testid="stTabPanel"] { animation: ll-tab-in 180ms ease-out; }
+  @keyframes ll-tab-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* pills, segments and buttons: the fill changes colour in 150 ms when selected or hovered (the one transition that is not transform/opacity: background-color) */
+  button[data-variant] { transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out; }
+  [data-testid="stSidebar"] label[data-testid="stRadioOption"] { transition: background-color 150ms ease-out; }
+
+  /* icons nudge up 2 px on hover (transform only) */
+  [data-testid="stSidebar"] label[data-testid="stRadioOption"] span[role="img"], button span[role="img"], .ll-k-icon img { transition: transform 150ms ease-out; }
+  [data-testid="stSidebar"] label[data-testid="stRadioOption"]:hover span[role="img"], button:hover span[role="img"] { transform: translateY(-2px); }
+  .ll-kpi:hover .ll-k-icon img { transform: translateY(-2px); }
+
+  /* ranking page entrance: only under .ll-enter, which the page sets on the first view of the session (never at a filter change); opacity and transform only */
+  .ll-hero.ll-enter h1, .ll-hero.ll-enter p { animation: ll-rise 560ms ease-out both; }
+  .ll-hero.ll-enter p { animation-delay: 80ms; }
+  .ll-best-grid.ll-enter .ll-best { animation: ll-rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i) * 70ms); }
+  .ll-chart-card.ll-enter .ll-stack-in { animation: ll-grow 640ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i) * 45ms + 200ms); }
+  .ll-chart-card.ll-enter .ll-peak { animation: ll-pop 360ms ease-out both; animation-delay: 900ms; }
+  .ll-best { transition: transform 180ms ease-out; }
+  .ll-best:hover { transform: translateY(-3px); }
+  @keyframes ll-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes ll-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes ll-pop { from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.9); } to { opacity: 1; transform: translateX(-50%); } }
+
+  /* replay table: a cell whose number moved flashes about a second, a symbol that enters fades in and rises, the volume bar grows to its new length (opacity and transform only) */
+  .ll-chg::before { animation: ll-cell-flash 900ms ease-out both; }
+  .ll-row-new td { animation: ll-row-in 420ms ease-out both; }
+  .ll-vbar { animation: ll-vbar-grow 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  @keyframes ll-cell-flash { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes ll-row-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes ll-vbar-grow { from { transform: scaleX(var(--from, 1)); } to { transform: scaleX(var(--to, 1)); } }
 
   @keyframes ll-halo { from { opacity: 0.55; transform: scale(1); } to { opacity: 0; transform: scale(1.22); } }
   @keyframes ll-flow { to { background-position: -200% 0; } }

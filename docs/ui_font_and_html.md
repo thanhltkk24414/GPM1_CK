@@ -107,3 +107,32 @@ The tables above come from the tokens. A second check reads the real page in a b
 | | #319 cursor-following aurora | canvas | no | rejected |
 
 Ported: the ring of #238 (as `.ll-chip-alert::before`, and the idea of the replay dot) and the gradient flow of #263 (as `.ll-topbar::before`). Only CSS ideas, rewritten for our classes and tokens; the credit is in comments in `style.css` and in `app/static/THIRD_PARTY_LICENSES.txt` (MIT text, source, commit). No source file of the library is copied into the repository.
+
+## Icon and motion round (ui-icons, 2026-11-24, Streamlit 1.67.0 in the project venv, Edge)
+
+**`[Kiểm tra]` `:material/ten:` icons** (probe pages, not the dashboard; Material Symbols Rounded is served by Streamlit itself: no request left `localhost`, the woff2 comes from the Streamlit bundle):
+
+| Widget | Result |
+|---|---|
+| `st.tabs([":material/leaderboard: Xếp hạng", ...])` | **Works** (icon in the tab label, `span[role=img]` with the Material font) |
+| `st.pills`, `st.segmented_control` (labels, also through `format_func`) | **Works** |
+| `st.button(":material/refresh: ...")` and `st.button(..., icon=":material/refresh:")` | **Works** |
+| `st.radio` labels (the sidebar menu) | **Works**; the option VALUE stays the plain text, only the label shown changes (`format_func`) |
+| `st.Page(..., icon=":material/leaderboard:")` in `st.navigation` | **Works** (the dashboard itself still uses a sidebar `st.radio`, not `st.navigation`) |
+
+`AppTest` lists the plain values of pills and segmented controls (not the labels from `format_func`); the radio shows the formatted labels. `st.html` drops inline `<svg>`, so the KPI chips and the WATCH/ALERT badges use small stroke icons drawn in `html_ui.ICONS` and embedded as `<img src="data:image/svg+xml;base64,...">` (no font, no network).
+
+**`[Kiểm tra]` tab motion.** In 1.67 `st.tabs` is react-aria: the DOM is `[data-testid="stTab"]` and `[data-testid="stTabPanel"]`; **only the selected panel is mounted** (`[data-baseweb="tab-panel"]` no longer exists). The rule `[data-testid="stTabPanel"] { animation: ll-tab-in 180ms }` (opacity 0 and 6 px down to rest), inside `@media (prefers-reduced-motion: no-preference)`, was counted with an `animationstart` listener:
+- one click on a tab: exactly **1** start; back to the first tab: 1 more (2 in total);
+- changing a selectbox or a pill inside the tab: **0** (the panel is not mounted again);
+- `reduced_motion="reduce"`: **0**.
+**The dashboard has no `st.tabs` at present**, so the rule has no effect there; it was verified on a probe page that loads the real `style.css`. Moving between sidebar pages and changing a filter animate nothing new.
+
+Pill, segment and menu item change fill in 150 ms (`background-color`, `color`, `border-color`: the one exception to "only transform and opacity", asked for). Menu, pill and button icons move up 2 px on hover (transform). Not checked in Chrome, Firefox or Safari.
+
+## Ranking page, second look (ui-style, 2026-11-24)
+Display only; no query, formula or number changed. Hero (large light title with the session date), pills with a dark selected state (`#0B2B2F`, white text), 2x2 pastel cards coloured by BOARD (HOSE `--aqua-soft`, HNX `--alert-bg`, UPCOM `--watch-bg`; the four first rows of the displayed table, so they follow the filters and the sort), stacked bars of alert episodes per 30 minutes (stack = board, tallest column outlined) in a rounded right rail (`st.container(key="rail")`).
+- `[Kiểm tra]` Streamlit's emotion CSS beats `button[data-variant][data-selected="true"]`: the selected pill needs `!important` on background, colour and border.
+- `[Kiểm tra]` Entrance effects (`ll-rise`, `ll-grow`, `ll-pop`) are only under `.ll-enter`, which the page sets until the charts are drawn (the page runs twice at the start, with the same markup, so the effect is not cut). Measured in Edge on the main DB: they start at the first view and **not at all** after 5 filter changes; with `reduced_motion="reduce"` none start.
+- Filter change on the main DB (2.1 GB, 23/11): 0.6 to 0.9 s until the cards show the new board.
+- Contrast (WCAG), printed by `tests/test_ranking_v2.py -s`: ink on HOSE card 12.84, HNX card 11.41, UPCOM card 14.35; white on selected pill and peak tag 14.99; muted on rail card 6.75; ink on rail card 14.99; WATCH badge 6.11; ALERT badge 4.87 (all at least 4.5:1).

@@ -62,13 +62,13 @@ def test_every_card_and_chip_uses_the_label(n, provisional):
     label = labels.threshold_label(n)
     summary = {"n_alerts": 5, "n_episodes": 3, "n_alert_severity": 1, "n_symbols": 2}
     timeline = pd.DataFrame({"minute": pd.to_datetime(["2026-11-18 09:00", "2026-11-18 09:01"]), "n_bars": [3, 4], "spread_median": [5.0, 6.0], "volume": [10, 20], "n_alerts": [1, 0]})
-    texts = ([chip for c in _specs(label) for chip in c.chips] + [html_ui.alert_card_html(_episodes(), threshold_label=label)]
+    texts = ([chip for c in _specs(label) for chip in c.chips] + [html_ui.alert_card_html(_episodes(), threshold_label=label), html_ui.alert_chart_card_html(_episodes(), threshold_label=label)]
              + [c.sub for c in v.alert_kpis(summary, threshold_label=label)] + [c.sub for c in v.replay_cards(timeline, 1, threshold_label=label)]
              + [c.sub for c in v.ranking_kpis({"n_symbols": 1, "median_spread_bps": 1.0, "total_volume": 1, "tightest_symbol": "AAA"}, 5, threshold_label=label)])
     joined = " | ".join(texts)
     assert label in joined
     assert ("tạm thời" in joined) is provisional                                                      # no "tạm thời" once the sessions suffice, and it stays below the minimum
-    assert joined.count(label) >= 5
+    assert joined.count(label) >= 6
 
 
 def test_no_hardcoded_provisional_words_are_left_in_the_page_code():

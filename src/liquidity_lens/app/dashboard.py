@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+import time
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -27,6 +28,7 @@ from liquidity_lens.app import view_logic as v
 PAGES = ("Xếp hạng thanh khoản", "Chi tiết mã", "Cảnh báo", "Kiểm chứng dữ liệu", "Phương pháp & giới hạn")
 ALL_SYMBOLS = "(tất cả)"
 TOP_N = 20
+REPLAY_TICK_SECONDS = 0.9      # the timer fires every second; a run sooner than this after the last tick came from a click, not from the timer
 REPLAY_STEPS = {"1 phút / giây": 1, "3 phút / giây": 3, "10 phút / giây": 10}
 
 
@@ -320,6 +322,7 @@ def _replay_controls(timeline: pd.DataFrame) -> tuple[bool, int]:
         if st.session_state.get("replay_on") and v.replay_finished(st.session_state.get("replay_idx", 0), n):
             st.session_state["replay_idx"] = 0
         st.session_state.pop("replay_prev", None)
+        st.session_state.pop("replay_prev_rows", None)
 
     c1, c2 = st.columns([2, 3])
     with c1:
@@ -330,25 +333,17 @@ def _replay_controls(timeline: pd.DataFrame) -> tuple[bool, int]:
     return bool(st.session_state.get("replay_on")) and n > 0, step
 
 
-def _replay_table(slot, bars: pd.DataFrame, alerts: pd.DataFrame, minute: pd.Timestamp) -> None:
-    """Fill `slot` with the symbols as they stand at the replayed minute (updated every second while the replay runs)."""
-    table = v.dash_columns(v.replay_table(bars, alerts, minute), {"spread_bps": 1, "obi3": 2}) if not bars.empty else v.replay_table(bars, alerts, minute)
+def _replay_table(slot, bars: pd.DataFrame, alerts: pd.DataFrame, minute: pd.Timestamp, day_totals: pd.Series | None = None) -> None:
+    """Fill `slot` with the symbols as they stand at the replayed minute (updated every second while the replay runs). An HTML table, so that what changed since
+    the previous minute can move (html_ui.replay_table_html); a jump or a seek clears the memory of the previous minute, so it does not flash everything."""
+    table = v.replay_table(bars, alerts, minute)
     with slot.container():
         st.subheader(f"Các mã đang chạy lúc {minute:%H:%M}")
-        if table.empty:
-            st.info("Chưa có mã nào có thanh phút đến thời điểm này.")
-            return
-        show = table.rename(columns={
-            "symbol": "Mã", "board": "Sàn", "spread_bps": "Spread (bps)", "obi3": "Mất cân bằng (OBI3)", "volume_minute": "KL phút",
-            "volume_cum": "KL lũy kế", "alerts_cum": "Cảnh báo lũy kế", "alerts_recent": "Cảnh báo 5 phút gần nhất", "last_bar": "Thanh cuối"})
-        _table(show, hide_index=True, width="stretch", height=420, column_config={
-            "Spread (bps)": st.column_config.TextColumn(help="Chênh lệch giá mua-bán tốt nhất, tính theo điểm cơ bản của giá giữa; — là chưa có số."),
-            "Mất cân bằng (OBI3)": st.column_config.TextColumn(help="Mất cân bằng 3 mức, trong [-1, 1]: chỉ báo mô tả, không dự báo giá."),
-            "KL phút": st.column_config.NumberColumn(format="%d"),
-            "KL lũy kế": st.column_config.ProgressColumn(format="%d", min_value=0, max_value=int(max(show["KL lũy kế"].max(), 1))),
-        })
+        st.html(html_ui.replay_table_html(table, st.session_state.get("replay_prev_rows"), day_totals))
         st.caption("Mỗi dòng là một mã tại phút đang phát lại: thanh gần nhất đến phút đó (cột Thanh cuối), khối lượng cộng dồn từ đầu phiên và số cảnh báo "
-                   "thống kê đã xảy ra. Chỉ là phát lại dữ liệu đã lưu, không phải dữ liệu trực tiếp.")
+                   "thống kê đã xảy ra. Ô nhấp nháy là số vừa đổi so với phút trước; mã mới vào bảng hiện dần; thanh là phần trăm khối lượng cả ngày của chính mã đó (đầy khi hết ngày). "
+                   "Chỉ là phát lại dữ liệu đã lưu, không phải dữ liệu trực tiếp.")
+    st.session_state["replay_prev_rows"] = html_ui.replay_snapshot(table)
 
 
 def _goto_alerts() -> None:
@@ -367,21 +362,23 @@ def page_ranking(path: str, day: date) -> None:
     trades = _call(path, "trade_summary", (day,))                   # one scan of trade_tick: last price and traded value per symbol
     tlabel = v.threshold_label_from(_call(path, "alert_thresholds"))   # the label of the thresholds from the number of calibration sessions (app/labels.py)
     main_col, rail = st.columns([2.7, 1], gap="medium")
-    with rail:
+    # The entrance effects play on the first view of the session only. The page runs twice at the start (the charts follow a second later), both with the same markup so
+    # that the effect is not cut; "v2_entered" is set once the charts are drawn (second run), so a later filter change never replays it.
+    enter = not st.session_state.get("v2_entered")
+    with rail, st.container(key="rail"):
+        chart_slot = st.empty()
         feed_slot = st.empty()
-        st.button("Xem tất cả cảnh báo →", on_click=_goto_alerts, key="goto_alerts")
+        st.button("Xem tất cả cảnh báo →", on_click=_goto_alerts, key="goto_alerts", icon=":material/notifications:")
         st.html(html_ui.board_value_card_html(trades))
         st.html(html_ui.note_card_html("Công cụ phân tích học thuật, không phải khuyến nghị đầu tư. OBI và z-score là chỉ báo mô tả, không dự báo giá; "
                                        "cảnh báo chỉ là bất thường thống kê so với chính mã đó."))
     with main_col:
-        st.html(html_ui.page_title_html("Xếp hạng thanh khoản", "Chỉ báo mô tả từ sổ lệnh 3 mức và khớp lệnh thu từ SSI FastConnect; không dự báo giá."))
-        ctl_slot = st.container()
-        kpi_slot = st.empty()
-        table_slot = st.empty()                      # the table of the symbols as they stand at the replayed minute
+        st.html(html_ui.hero_html(day, "Chỉ báo mô tả từ sổ lệnh 3 mức giá và khớp lệnh thu từ SSI FastConnect, xếp theo slippage mua 1 tỷ (ước lượng). "
+                                       "Không dự báo giá, không khuyến nghị.", enter=enter))
         with st.container(key="filters"):
             st.markdown("**Bộ lọc thanh khoản đa tầng**")
-            board_label = st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter")
-            preset = st.pills("Bộ lọc nhanh", list(v.PRESET_LABELS), format_func=v.PRESET_LABELS.get, default="all", key="preset_filter") or "all"
+            board_label = st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter", format_func=v.board_pill_label)
+            preset = st.pills("Bộ lọc nhanh", list(v.PRESET_LABELS), format_func=v.preset_pill_label, default="all", key="preset_filter") or "all"
             f1, f2, f3 = st.columns(3)
             obi_label = f1.selectbox("Hướng OBI3", v.OBI_FILTERS, key="obi_filter")
             slip_label = f2.selectbox(f"Slippage mua {v.money_label(config.SLIPPAGE_NOTIONALS_VND[0])}", v.SLIPPAGE_FILTERS, key="slip_filter", help=v.SLIPPAGE_LABEL)
@@ -391,6 +388,11 @@ def page_ranking(path: str, day: date) -> None:
             rows_label = g2.selectbox("Số dòng hiển thị", v.ROW_OPTIONS, key="row_count")
             min_ty = g3.number_input("GTGD tối thiểu (tỷ đồng)", min_value=0.0, value=float(v.DEFAULT_MIN_TRADE_VALUE_TY), step=0.5, key="min_gtgd",
                                      help="Chỉ giữ các mã có giá trị khớp cả ngày (gồm ATO/ATC) từ mức này trở lên, để thanh khoản mỏng không chi phối bảng.")
+        ctl_slot = st.container()
+        best_slot = st.empty()
+        kpi_slot = st.empty()
+        control_slot = st.container()                # pause / back / forward / slider: right above the replay table
+        table_slot = st.empty()                      # the table of the symbols as they stand at the replayed minute
         board = v.board_arg(board_label)
         window = v.window_bounds(window_label)
         ranking = v.filter_board(_ranking_all(path, day, window), board, rerank=True)
@@ -402,6 +404,7 @@ def page_ranking(path: str, day: date) -> None:
         alerts = _alerts(path, day, board)
         timeline = _call(path, "market_timeline", (day,), (("board", board),))
         episodes = _episodes(path, day, board)
+        chart_slot.html(html_ui.alert_chart_card_html(episodes, enter=enter, threshold_label=tlabel))
         with ctl_slot:
             on, step = _replay_controls(timeline)
         n = len(timeline)
@@ -414,7 +417,31 @@ def page_ranking(path: str, day: date) -> None:
                                          int((alerts["severity"] == "ALERT").sum()) if not alerts.empty else 0,
                                          float(scoped["trade_value"].sum()) if not scoped.empty else None, len(scoped), threshold_label=tlabel)
 
-        @st.fragment(run_every="1s" if on and not v.replay_finished(st.session_state.get("replay_idx", 0), n) else None)
+        minutes = [f"{m:%H:%M}" for m in timeline["minute"]]
+        day_totals = bars.groupby("symbol")["volume"].sum() if bars is not None and not bars.empty else None      # full-day volume per symbol (the bar of the replay table)
+
+        def _sync_seek() -> None:                                    # the slider moved: go to that minute
+            label = st.session_state.get("replay_seek")
+            if label in minutes:
+                st.session_state["replay_idx"] = minutes.index(label)
+                st.session_state.pop("replay_prev", None)
+                st.session_state.pop("replay_prev_rows", None)
+
+        def _jump(delta: int) -> None:
+            st.session_state["replay_idx"] = v.replay_seek(st.session_state.get("replay_idx", 0), delta, n)
+            st.session_state.pop("replay_prev", None)
+            st.session_state.pop("replay_prev_rows", None)
+
+        def _play_pause() -> None:
+            if st.session_state.get("replay_paused") and v.replay_finished(st.session_state.get("replay_idx", 0), n):
+                st.session_state["replay_idx"] = 0                    # play at the end starts again from the first minute
+                st.session_state.pop("replay_prev", None)
+                st.session_state.pop("replay_prev_rows", None)
+            st.session_state["replay_paused"] = not st.session_state.get("replay_paused", False)
+            if v.replay_finished(st.session_state.get("replay_idx", 0), n) and not st.session_state["replay_paused"]:
+                st.session_state["replay_idx"] = 0
+
+        @st.fragment(run_every="1s" if on else None)
         def kpi_panel() -> None:
             if not on:
                 kpi_slot.html(html_ui.kpi_row_html(kpis, animate=draw_once))
@@ -422,24 +449,37 @@ def page_ranking(path: str, day: date) -> None:
                 table_slot.empty()
                 return
             idx = st.session_state.get("replay_idx", 0)
-            if not v.replay_finished(idx, n) and st.session_state.get("replay_started"):
-                idx = v.replay_next(idx, step, n)
+            paused = bool(st.session_state.get("replay_paused", False))
+            now = time.monotonic()
+            if now - st.session_state.get("replay_last_tick", 0.0) >= REPLAY_TICK_SECONDS:      # a click on a control also runs this body: it must not count as a tick
+                idx = v.replay_tick(idx, step, n, paused, bool(st.session_state.get("replay_started")))
+                st.session_state["replay_last_tick"] = now
             st.session_state["replay_started"] = True
             st.session_state["replay_idx"] = idx
+            st.session_state["replay_seek"] = minutes[min(idx, n - 1)]          # the slider shows the position the timer moved to
+            b1, b2, b3, b4 = st.columns([1, 1, 1, 9], vertical_alignment="center")
+            b1.button("", key="replay_pause", on_click=_play_pause, icon=":material/play_arrow:" if paused else ":material/pause:",
+                      help="Tiếp tục phát lại" if paused else "Tạm dừng phát lại")
+            b2.button("", key="replay_back", on_click=_jump, args=(-v.REPLAY_JUMP_MINUTES,), icon=":material/fast_rewind:", help=f"Lùi {v.REPLAY_JUMP_MINUTES} phút")
+            b3.button("", key="replay_fwd", on_click=_jump, args=(v.REPLAY_JUMP_MINUTES,), icon=":material/fast_forward:", help=f"Tiến {v.REPLAY_JUMP_MINUTES} phút")
+            with b4:
+                st.select_slider("Phút đang xem", options=minutes, key="replay_seek", on_change=_sync_seek, label_visibility="collapsed")
+            # every run draws the slots again: Streamlit removes what a fragment run did not write in the containers outside the fragment (measured: skipping the draw while paused emptied them)
             cards = v.replay_cards(timeline, idx, threshold_label=tlabel)
             tick = st.session_state.get("replay_tick", 0) + 1
             st.session_state["replay_tick"] = tick
             kpi_slot.markdown(v.kpi_cards_html(cards, st.session_state.get("replay_prev", {}), tick), unsafe_allow_html=True)
             st.session_state["replay_prev"] = {c.key: c.value for c in cards}
             minute = timeline["minute"].iloc[min(idx, n - 1)]
-            _replay_table(table_slot, bars, alerts, minute)
+            _replay_table(table_slot, bars, alerts, minute, day_totals)
             feed_slot.html(html_ui.alert_card_html(episodes, minute, threshold_label=tlabel))
-            st.progress(idx / max(n - 1, 1), text=f"Phát lại {cards[0].text if cards else ''} / {timeline['minute'].iloc[-1]:%H:%M}")
             if v.replay_finished(idx, n):
-                st.caption("Đã phát lại hết ngày. Tắt rồi bật lại để xem lại từ đầu.")
-                st.rerun()          # full rerun so the timer stops
+                st.caption("Đã phát lại hết ngày. Bấm nút phát để xem lại từ đầu, hoặc kéo thanh để chọn phút.")
+            elif paused:
+                st.caption(f"Đang tạm dừng ở {minutes[min(idx, n - 1)]}. Bấm nút phát để chạy tiếp.")
 
-        kpi_panel()
+        with control_slot:
+            kpi_panel()
         if not on:
             st.session_state["replay_started"] = False
 
@@ -457,6 +497,7 @@ def page_ranking(path: str, day: date) -> None:
         n_rows, capped = v.row_limit(rows_label, len(shown))
         ordered = v.with_display_rank(v.sort_table(shown, sort_label))
         listed = ordered.head(n_rows)
+        best_slot.html(html_ui.best_cards_html(ordered, enter=enter))
         st.html(f'<div class="ll-rail-head" style="margin:6px 4px 8px"><h3>Xếp hạng thanh khoản</h3></div>' + html_ui.rank_table_html(listed))
         st.caption(v.rows_caption(len(listed), len(shown), capped))
         st.caption(v.slippage_note())
@@ -466,6 +507,7 @@ def page_ranking(path: str, day: date) -> None:
                    f"Cột slippage mua: {v.SLIPPAGE_LABEL} Mỗi phút lấy từ snapshot dùng cho phút đó, rồi lấy trung vị theo mã trong khung giờ đang chọn.")
 
         if st.session_state.get("charts_deferred_once"):
+            st.session_state["v2_entered"] = True
             _draw_charts(ordered, shown, sort_label)
         else:                                    # first view of the session: the table and the cards are on the screen first, the charts follow a second later
             st.session_state["charts_deferred_once"] = True
@@ -584,8 +626,8 @@ def main() -> None:
     with st.sidebar.expander("Nguồn dữ liệu"):
         path = st.text_input("Cơ sở dữ liệu SQLite (chỉ đọc)", value=str(config.DB_PATH))
     with nav_slot:
-        page = st.radio("Trang", PAGES, key="page", label_visibility="collapsed")
-        if st.button("Làm mới dữ liệu"):
+        page = st.radio("Trang", PAGES, key="page", label_visibility="collapsed", format_func=v.nav_label)
+        if st.button("Làm mới dữ liệu", icon=":material/refresh:"):
             da.clear()
             st.rerun()
 
@@ -619,7 +661,7 @@ def main() -> None:
         status_caption = _topbar(status_row, sample, day, replay=page == PAGES[0] and bool(st.session_state.get("replay_on")))
         board = None
         if page in (PAGES[1], PAGES[2]):                       # the ranking page has its own board filter inside the filter card; the last two pages need none
-            board = v.board_arg(st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter"))
+            board = v.board_arg(st.segmented_control("Sàn", v.BOARD_FILTERS, default="Tất cả", key="board_filter", format_func=v.board_pill_label))
         notice = v.gap_notice(_call(path, "data_gaps", (day,)), day)
         if notice:
             st.warning(notice)

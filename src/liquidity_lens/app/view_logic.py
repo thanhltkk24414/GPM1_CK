@@ -298,6 +298,31 @@ PRESET_LABELS = {
     "volup": "Có volume tăng bất thường",
     "bars": "Nhiều thanh phút (>= 100)",
 }
+
+# Streamlit's own icons (:material/name:, Material Symbols served by Streamlit itself, no network) in front of the labels of the menu, the pills and the buttons.
+# Only the label shown changes (through format_func); the value the page reads stays the plain text.
+NAV_ICONS = {
+    "Xếp hạng thanh khoản": "leaderboard", "Chi tiết mã": "query_stats", "Cảnh báo": "notifications",
+    "Kiểm chứng dữ liệu": "fact_check", "Phương pháp & giới hạn": "menu_book",
+}
+BOARD_ICONS = {"Tất cả": "apps", "HOSE": "apartment", "HNX": "domain", "UPCOM": "storefront"}
+PRESET_ICONS = {"all": "select_all", "tight": "compress", "deep": "layers", "volup": "trending_up", "bars": "bar_chart"}
+
+
+def _with_icon(icon: str | None, text: str) -> str:
+    return f":material/{icon}: {text}" if icon else text
+
+
+def nav_label(page: str) -> str:
+    return _with_icon(NAV_ICONS.get(page), page)
+
+
+def board_pill_label(board: str) -> str:
+    return _with_icon(BOARD_ICONS.get(board), board)
+
+
+def preset_pill_label(key: str) -> str:
+    return _with_icon(PRESET_ICONS.get(key), PRESET_LABELS.get(key, key))
 TIGHT_SPREAD_BPS = 15.0
 DEEP_QUANTILE = 0.75
 MIN_BARS = 100
@@ -468,6 +493,21 @@ def replay_table(bars: pd.DataFrame, alerts: pd.DataFrame, upto: pd.Timestamp, t
 def replay_next(index: int, step: int, n: int) -> int:
     """Next replay position, clamped to the last row (0 for an empty timeline)."""
     return 0 if n <= 0 else min(index + step, n - 1)
+
+
+REPLAY_JUMP_MINUTES = 5      # the back / forward buttons of the replay
+
+
+def replay_seek(index: int, delta: int, n: int) -> int:
+    """Position after jumping `delta` minutes (negative = back), kept inside the session (0 for an empty timeline)."""
+    return 0 if n <= 0 else max(0, min(index + delta, n - 1))
+
+
+def replay_tick(index: int, step: int, n: int, paused: bool, started: bool) -> int:
+    """Position after one timer tick: it moves by `step` only while playing (not paused, not the first draw, not finished)."""
+    if paused or not started or replay_finished(index, n):
+        return index
+    return replay_next(index, step, n)
 
 
 def replay_finished(index: int, n: int) -> bool:

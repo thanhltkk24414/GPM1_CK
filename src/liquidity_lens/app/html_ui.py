@@ -108,6 +108,41 @@ def sparkline_img(values, color: str, cls: str = "", bars: bool = False, w: int 
     return f'<img class="{_e(c)}" src="{uri}" alt="" aria-hidden="true">' if uri else f'<span class="{_e(c)} ll-spark-empty"></span>'
 
 
+# ------------------------------------------------------------------------------------------------ icons as data-URI SVG images (no font, no network)
+# Simple outline icons drawn for this project on a 24 x 24 grid (stroke only), embedded as <img src="data:image/svg+xml;base64,...">, because st.html drops inline <svg>.
+# The colour comes from the tokens at the call site. The menu, pills and buttons use Streamlit's own :material/name: icons instead (view_logic.nav_label ...).
+ICONS = {
+    "coins": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M9.4 9.6h4.1a1.8 1.8 0 0 1 0 3.6h-3a1.8 1.8 0 0 0 0 3.6h4.3"/>',
+    "bell": '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2H4.4z"/><path d="M10 21a2 2 0 0 0 4 0"/>',
+    "bars": '<path d="M5 20v-8M12 20V4M19 20v-5"/>',
+    "spread": '<path d="M3.5 12h17M7 8l-3.5 4L7 16M17 8l3.5 4-3.5 4"/>',
+    "alert": '<path d="M12 4.2 21 19.8H3z"/><path d="M12 10v4.6M12 17.2v.3"/>',
+    "building": '<path d="M5 20V5h9v15M14 10h5v10M3 20h18M8.5 9h2M8.5 13h2"/>',
+    "bolt": '<path d="M13 3 5 13.2h6L10 21l8-10.2h-6z"/>',
+    "store": '<path d="M4 9.5 5.5 4h13L20 9.5M4 9.5V20h16V9.5M4 9.5c0 2.2 3 2.2 4 0 1 2.2 3 2.2 4 0 1 2.2 3 2.2 4 0 1 2.2 4 2.2 4 0M10 20v-5h4v5"/>',
+    "watch": '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+}
+
+
+def icon_uri(name: str, color: str) -> str:
+    """The icon `name` of ICONS as an SVG data URI, drawn in `color` (a token colour)."""
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="{color}" stroke-width="2" '
+           f'stroke-linecap="round" stroke-linejoin="round">{ICONS[name]}</svg>')
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+
+
+def icon_img(name: str, color: str, cls: str = "") -> str:
+    c = f' class="{_e(cls)}"' if cls else ""
+    return f'<img{c} src="{icon_uri(name, color)}" alt="" aria-hidden="true">'
+
+
+def severity_chip(sev: str, text: str) -> str:
+    """The WATCH / ALERT badge with its small icon (an eye, a triangle)."""
+    sev = "alert" if sev == "alert" else "watch"
+    color, name = (tokens.ALERT_FG, "alert") if sev == "alert" else (tokens.WATCH_FG, "watch")
+    return f'<span class="ll-chip ll-chip-{sev}">{icon_img(name, color, "ll-chip-ic")}{_e(text)}</span>'
+
+
 # ------------------------------------------------------------------------------------------------ brand, top bar, page title
 def logo_html() -> str:
     return ('<div class="ll-logo"><img class="ll-logo-mark" src="/app/static/logo.png" alt=""><div><div class="ll-logo-title">Liquidity Lens</div>'
@@ -148,6 +183,7 @@ class KpiSpec:
     bars: bool = False
     hero: bool = False
     progress: float | None = None
+    icon: str = ""                      # a key of ICONS: the round chip in the corner of the card
 
 
 def kpi_row_html(cards: list[KpiSpec], animate: bool = True) -> str:
@@ -156,8 +192,9 @@ def kpi_row_html(cards: list[KpiSpec], animate: bool = True) -> str:
     for c in cards:
         chips = "".join(f'<span class="ll-chip">{_e(x)}</span>' for x in c.chips)
         progress = (f'<div class="ll-progress"><span style="width:{max(0.0, min(c.progress, 1.0)) * 100:.0f}%"></span></div>' if c.progress is not None else "")
+        icon_chip = f'<span class="ll-k-icon">{icon_img(c.icon, tokens.TEAL_TEXT)}</span>' if c.icon in ICONS else ""
         out.append(
-            f'<div class="ll-kpi{" ll-kpi-hero" if c.hero else ""}"><div class="ll-k-label">{_e(c.label)}</div>'
+            f'<div class="ll-kpi{" ll-kpi-hero" if c.hero else ""}">{icon_chip}<div class="ll-k-label">{_e(c.label)}</div>'
             f'<div class="ll-k-value"><span>{_e(c.value)}</span><small>{_e(c.unit)}</small></div>'
             f'<div class="ll-chips">{chips}</div>{progress}<div class="ll-k-spark">{sparkline_img(c.series, c.color, bars=c.bars, w=140, h=44, draw=animate and not c.bars)}</div></div>')
     out.append("</div>")
@@ -175,13 +212,13 @@ def ranking_kpi_specs(ranking: pd.DataFrame, timeline: pd.DataFrame, n_alerts: i
     spread = ranking["spread_bps_median"].median() if not ranking.empty else None
     cum_volume = timeline["volume"].cumsum().tolist() if not timeline.empty else []
     return [
-        KpiSpec("GTGD khớp trong ngày (gồm ATO/ATC)", ty(trade_value), "tỷ", [f"{vi(n_traded)} mã có giao dịch"], ACCENT, cum_volume),
+        KpiSpec("GTGD khớp trong ngày (gồm ATO/ATC)", ty(trade_value), "tỷ", [f"{vi(n_traded)} mã có giao dịch"], ACCENT, cum_volume, icon="coins"),
         KpiSpec("Mã có cảnh báo thống kê", vi(n_alert_symbols), "mã", [threshold_label, f"{vi(n_alert_level)} cảnh báo mức ALERT"], ALERT,
-                timeline["n_alerts"].tolist() if not timeline.empty else [], bars=True),
+                timeline["n_alerts"].tolist() if not timeline.empty else [], bars=True, icon="bell"),
         KpiSpec("Khối lượng khớp liên tục", vi(total_volume / 1e6, 1), "triệu cp", vol_chips, INK,
-                timeline["volume"].tolist() if not timeline.empty else [], hero=True, progress=hose_share),
+                timeline["volume"].tolist() if not timeline.empty else [], hero=True, progress=hose_share, icon="bars"),
         KpiSpec("Spread trung vị", vi(spread, 1), "bps", spread_chips, WATCH,
-                [float(x) for x in timeline["spread_median"].dropna()] if not timeline.empty else []),
+                [float(x) for x in timeline["spread_median"].dropna()] if not timeline.empty else [], icon="spread"),
     ]
 
 
@@ -214,6 +251,126 @@ def rank_table_html(rows: pd.DataFrame) -> str:
     return f'<div class="ll-table-wrap"><table class="ll-table">{head}<tbody>{"".join(body)}</tbody></table></div>'
 
 
+# ------------------------------------------------------------------------------------------------ ranking page, second look
+BOARD_ICON = {"HOSE": "building", "HNX": "bolt", "UPCOM": "store"}
+
+
+def _enter(enter: bool) -> str:
+    """`ll-enter` switches the one-time entrance effects on (the page passes True on the first view of a session only, so a filter change never replays them)."""
+    return " ll-enter" if enter else ""
+
+
+def hero_html(day: date, sub: str, enter: bool = False) -> str:
+    """Large light title with the session date, one sentence under it."""
+    return (f'<header class="ll-hero{_enter(enter)}"><span class="ll-eyebrow">Xếp hạng thanh khoản</span>'
+            f'<h1>Thanh khoản phiên <b>{day:%d/%m/%Y}</b></h1><p>{_e(sub)}</p></header>')
+
+
+def best_cards_html(table: pd.DataFrame, enter: bool = False, n: int = 4) -> str:
+    """The first `n` rows of the displayed table as pastel cards: symbol, board, spread, buy slippage of 1 billion (an estimate) and the last price.
+    The colour follows the BOARD only, never a judgement. The order is the order of the table (the chosen sort); nothing is recomputed."""
+    if table is None or table.empty:
+        return ""
+    cards = []
+    for i, r in enumerate(table.head(n).itertuples(), 1):
+        board = _e(r.board)
+        slip = _slip_cell(getattr(r, "slip_buy_1b_median", None), getattr(r, "depth_ok_1b_pct", None))
+        slip_txt = f"{slip}<small> bps</small>" if _ok(getattr(r, "slip_buy_1b_median", None)) and slip != "không đủ độ sâu" else slip
+        cards.append(
+            f'<article class="ll-best ll-best-{board}" style="--i:{i}"><div class="ll-best-top"><span class="ll-best-board">{icon_img(BOARD_ICON.get(str(r.board), "building"), tokens.INK)}{board}</span>'
+            f'<span class="ll-best-rank">#{i}</span></div><h3 class="ll-best-sym">{_e(r.symbol)}</h3>'
+            f'<dl class="ll-best-dl"><div><dt>Spread</dt><dd>{vi(r.spread_bps_median, 1)}<small> bps</small></dd></div>'
+            f'<div><dt>Slippage mua 1 tỷ <em>(ước lượng)</em></dt><dd>{slip_txt}</dd></div>'
+            f'<div><dt>Giá cuối</dt><dd>{price(getattr(r, "last_price", None))}</dd></div></dl></article>')
+    return f'<div class="ll-best-grid{_enter(enter)}">{"".join(cards)}</div>'
+
+
+SESSION_BUCKETS = [f"{h:02d}:{m:02d}" for h in range(9, 15) for m in (0, 30)]
+
+
+def alert_buckets(episodes: pd.DataFrame) -> pd.DataFrame:
+    """Alert episodes per 30 minutes of the session (09:00 to 15:00, by the start minute), split by board: columns HOSE, HNX, UPCOM, total. Counts only."""
+    out = pd.DataFrame(0, index=SESSION_BUCKETS, columns=list(config.BOARDS))
+    if episodes is not None and not episodes.empty:
+        for r in episodes.itertuples():
+            label = f"{r.start.hour:02d}:{0 if r.start.minute < 30 else 30:02d}"
+            if label in out.index and r.board in out.columns:
+                out.loc[label, r.board] += 1
+    out["total"] = out.sum(axis=1)
+    return out
+
+
+def alert_chart_card_html(episodes: pd.DataFrame, enter: bool = False, height_px: int = 150, threshold_label: str = labels.THRESHOLD_PROVISIONAL) -> str:
+    """Stacked bars of alert episodes per 30 minutes (stack = board); the tallest column is outlined and labelled. A count of statistical alerts, not a signal."""
+    head = (f'<div class="ll-rail-head"><h3>Đợt cảnh báo theo 30 phút</h3><span class="ll-chip ll-chip-warn">{_e(threshold_label)}</span></div>')
+    b = alert_buckets(episodes)
+    peak = int(b["total"].max())
+    if not peak:
+        return f'<div class="ll-rail-card">{head}<div class="ll-empty">Chưa có cảnh báo.</div></div>'
+    top = b["total"].idxmax()
+    cols = []
+    for i, (label, r) in enumerate(b.iterrows()):
+        is_top = label == top
+        segs = "".join(f'<span class="ll-seg ll-seg-{bd}" style="height:{height_px * int(r[bd]) / peak:.1f}px"></span>' for bd in config.BOARDS if int(r[bd]))
+        tag = f'<span class="ll-peak">{int(r["total"])}</span>' if is_top else ""
+        tick = label if label.endswith(":00") and int(label[:2]) % 2 == 1 else ""
+        cols.append(f'<div class="ll-col{" is-top" if is_top else ""}" style="--i:{i}"><div class="ll-stack" style="height:{height_px}px">{tag}'
+                    f'<div class="ll-stack-in">{segs}</div></div><span class="ll-tick">{tick}</span></div>')
+    end = f"{int(top[:2]):02d}:30" if top.endswith(":00") else f"{int(top[:2]) + 1:02d}:00"
+    legend = "".join(f'<span class="ll-lg"><i class="ll-dot ll-seg-{bd}"></i>{bd}</span>' for bd in config.BOARDS)
+    return (f'<div class="ll-rail-card ll-chart-card{_enter(enter)}">{head}<p class="ll-rail-sub"><b>{vi(int(b["total"].sum()))}</b> đợt trong phiên; cột cao nhất: {top}–{end} ({peak} đợt).</p>'
+            f'<div class="ll-chart" role="img" aria-label="Số đợt cảnh báo theo 30 phút, chồng theo sàn">{"".join(cols)}</div><div class="ll-legend">{legend}</div></div>')
+
+
+# ------------------------------------------------------------------------------------------------ replay table (HTML, with motion)
+def replay_snapshot(table: pd.DataFrame) -> dict:
+    """What the next replay draw compares with: {symbol: (cumulative volume, cumulative alerts)} of the minute just drawn."""
+    return {"rows": {r.symbol: (int(r.volume_cum), int(r.alerts_cum)) for r in table.itertuples()}} if table is not None and not table.empty else {"rows": {}}
+
+
+def _num(x, digits: int) -> str:
+    return MISSING if not _ok(x) else f"{float(x):.{digits}f}"
+
+
+def replay_table_html(table: pd.DataFrame, prev: dict | None, day_totals: pd.Series | None = None) -> str:
+    """The symbols at the replayed minute as an HTML table. With `prev` (replay_snapshot of the previous minute) the changes are marked for CSS motion: the
+    cumulative-volume cell flashes (ll-chg-up) when the volume rose, the alert cell flashes and the row gets an accent (ll-chg-alert / ll-row-alert) when the alert
+    count rose, a symbol that was not there before fades in (ll-row-new), and the volume bar grows from its old length to the new one (--from, --to).
+    `day_totals` (full-day volume per symbol, from the stored bars): the bar is then the share of the symbol's OWN day volume, with the percentage written next to
+    the number, and it is full (ll-vbar-full) only when the day total is reached; without it the bar is scaled to the biggest row of the table. No previous minute
+    (first draw, a jump, a seek): nothing is marked. The numbers are the ones of view_logic.replay_table, only formatted."""
+    if table is None or table.empty:
+        return '<div class="ll-empty">Chưa có mã nào có thanh phút đến thời điểm này.</div>'
+    old = None if prev is None else prev.get("rows", {})
+    top = float(table["volume_cum"].max()) or 1.0
+    totals = None if day_totals is None else {k: float(x) for k, x in day_totals.items()}
+    vol_note = "<small> (% khối lượng cả ngày)</small>" if totals is not None else ""
+    head = (f"<thead><tr><th>Mã</th><th>Sàn</th><th class=\"r\">Spread (bps)</th><th class=\"r\">Mất cân bằng (OBI3)</th><th class=\"r\">KL phút</th>"
+            f"<th>KL lũy kế{vol_note}</th><th class=\"r\">Cảnh báo lũy kế</th><th class=\"r\">Cảnh báo 5 phút gần nhất</th><th>Thanh cuối</th></tr></thead>")
+    body = []
+    for r in table.itertuples():
+        before = None if old is None else old.get(r.symbol)
+        new_row = old is not None and before is None
+        vol_up = before is not None and int(r.volume_cum) > before[0]
+        alert_up = before is not None and int(r.alerts_cum) > before[1]
+        scale = totals.get(r.symbol) if totals is not None else None
+        scale = scale if scale and scale > 0 else top                                        # no day total for this symbol: the old scale
+        has_total = totals is not None and bool(totals.get(r.symbol))
+        to = min(int(r.volume_cum) / scale, 1.0)
+        frm = to if old is None else (0.0 if new_row else min(before[0] / scale, to))
+        pct = f'<span class="ll-vpct">{vi(100 * to)}%</span>' if has_total else ""
+        full = " ll-vbar-full" if has_total and int(r.volume_cum) >= scale else ""
+        row_cls = " ".join(c for c, on in (("ll-row-new", new_row), ("ll-row-alert", alert_up)) if on)
+        vol_chg = " ll-chg ll-chg-up" if vol_up else ""
+        al_chg = " ll-chg ll-chg-alert" if alert_up else ""
+        body.append(
+            f'<tr class="{row_cls}"><td><b>{_e(r.symbol)}</b></td><td>{_e(r.board)}</td><td class="r">{_num(r.spread_bps, 1)}</td><td class="r">{_num(r.obi3, 2)}</td>'
+            f'<td class="r">{vi(r.volume_minute)}</td>'
+            f'<td class="ll-vol{vol_chg}"><span class="ll-vbar-wrap"><span class="ll-vbar{full}" style="--from:{frm:.3f};--to:{to:.3f}"></span></span><span class="ll-vnum">{vi(r.volume_cum)}</span>{pct}</td>'
+            f'<td class="r{al_chg}">{vi(r.alerts_cum)}</td><td class="r">{vi(r.alerts_recent)}</td><td>{_e(r.last_bar)}</td></tr>')
+    return f'<div class="ll-table-wrap ll-replay-wrap"><table class="ll-table ll-replay-table">{head}<tbody>{"".join(body)}</tbody></table></div>'
+
+
 # ------------------------------------------------------------------------------------------------ right rail
 _METRIC_SENTENCE = {
     "spread_bps": ("Spread nới rộng bất thường", "Spread thu hẹp bất thường"),
@@ -239,7 +396,7 @@ def alert_card_html(episodes: pd.DataFrame, upto=None, limit: int = 8, threshold
         sev = "alert" if r.peak_severity == "ALERT" else "watch"
         items.append(
             f'<div class="ll-alert-item"><div class="ll-alert-top"><b>{_e(r.symbol)}</b><span class="ll-alert-board">{_e(r.board)}</span>'
-            f'<span class="ll-chip ll-chip-{sev}">{_e(r.peak_severity)}</span></div>'
+            f'{severity_chip(sev, r.peak_severity)}</div>'
             f'<p>{_e(pos if r.peak_z >= 0 else neg)}: z = {z}, {when} ({_e(r.n_alerts)} cảnh báo)</p></div>')
     return f'<div class="ll-rail-card ll-alerts">{head}{"".join(items)}</div>'
 
