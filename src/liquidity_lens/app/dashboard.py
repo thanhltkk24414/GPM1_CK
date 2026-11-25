@@ -142,6 +142,15 @@ def page_validation() -> None:
                "Ngày 20/11 không khớp vì mất dữ liệu 13:00–14:18.")
     show("reconcile_days")
     show("reconcile_symbol")
+    if frames.get("volgaps_board") is not None:
+        st.markdown("**Khoảng hụt total_vol (khối lượng lũy kế do sàn gửi) theo ngày và sàn**")
+        st.caption("total_vol là khối lượng khớp lũy kế trong ngày của mã, sàn gửi kèm mỗi tick. Khoảng hụt = total_vol của tick sau trừ total_vol của tick trước trừ qty của tick sau: khối lượng sàn đã đếm "
+                   "mà collector không nhận được tick nào. Không điền, không nội suy. 0 là không có khoảng hụt. Giá trị là ước tính (khối lượng hụt nhân giá của tick lộ ra). "
+                   "Được tính bằng scripts/total_vol_gaps.py, chỉ đọc.")
+        show("volgaps_board")
+    if frames.get("volgaps_reconcile") is not None:
+        st.markdown("**15 mã đối chiếu: chênh websocket - REST so với khoảng hụt total_vol (phần dư 0 nghĩa là khoảng hụt giải thích hết chênh lệch)**")
+        show("volgaps_reconcile")
     st.subheader("4. Tính nguyên của spread_ticks")
     st.caption("spread_ticks đếm trên lưới bước giá phải là số nguyên; tỷ lệ không nguyên được tính lại từ bid1 và ask1 gốc của book_snapshot, không suy ngược từ spread.")
     show("ticks")

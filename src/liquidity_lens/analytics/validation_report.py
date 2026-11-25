@@ -27,7 +27,22 @@ FILES = {
     "coverage_board": "coverage_by_session_board.csv", "coverage_symbol": "coverage_by_symbol.csv", "gaps": "connection_gaps.csv", "quality": "data_quality.csv",
     "reconcile_days": "volume_reconcile.csv", "reconcile_symbol": "volume_reconcile_by_symbol.csv", "ticks": "spread_ticks_quality.csv", "ticks_raw": "spread_ticks_raw_check.csv",
     "zscore": "zscore_methods_summary.csv", "tests": "pytest_summary.csv", "functions": "tested_functions.csv",
+    # written by scripts/total_vol_gaps.py (read-only on the database), not by run_all; shown when the files exist
+    "volgaps_board": "total_vol_gaps_by_board.csv", "volgaps_reconcile": "total_vol_gaps_reconcile.csv",
 }
+VOLGAPS_COLUMNS = {
+    "volgaps_board": {"day": "Ngày", "board": "Sàn", "n_gaps": "Số lần hụt", "n_symbols": "Số mã", "gap_shares": "Cổ phiếu hụt", "est_value": "Giá trị ước tính (đồng)"},
+    "volgaps_reconcile": {"symbol": "Mã", "board": "Sàn", "ws_qty": "KL websocket", "rest_total_match": "totalMatch (REST)", "diff": "Chênh", "gap_shares": "Khoảng hụt total_vol",
+                          "residual": "Phần dư", "explained": "Giải thích hết", "last_total_vol": "total_vol cuối ngày", "day": "Ngày"},
+}
+
+
+def volgaps_vietnamese(name: str, df: pd.DataFrame) -> pd.DataFrame:
+    """The total_vol gap tables with Vietnamese column names; the boolean "explained" shows as có / không."""
+    out = df.rename(columns=VOLGAPS_COLUMNS[name])
+    if "Giải thích hết" in out:
+        out["Giải thích hết"] = out["Giải thích hết"].map(lambda x: "có" if str(x).lower() in ("true", "1") else "không")
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ coverage
@@ -272,8 +287,13 @@ def _display(df: pd.DataFrame) -> pd.DataFrame:
 def load_report(out_dir: Path = REPORT_DIR) -> tuple[dict[str, pd.DataFrame], dict]:
     """The tables written by run_all (display-ready, Vietnamese headers) and validation_meta.json; ({}, {}) when the directory has no report."""
     out_dir = Path(out_dir)
-    frames = {name: _display(zscore_vietnamese(pd.read_csv(out_dir / fn, encoding="utf-8-sig")) if name == "zscore" else pd.read_csv(out_dir / fn, encoding="utf-8-sig"))
-              for name, fn in FILES.items() if (out_dir / fn).is_file()}
+    def read(name: str, fn: str) -> pd.DataFrame:
+        df = pd.read_csv(out_dir / fn, encoding="utf-8-sig")
+        if name == "zscore":
+            return zscore_vietnamese(df)
+        return volgaps_vietnamese(name, df) if name in VOLGAPS_COLUMNS else df
+
+    frames = {name: _display(read(name, fn)) for name, fn in FILES.items() if (out_dir / fn).is_file()}
     meta_path = out_dir / "validation_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
     return frames, meta
