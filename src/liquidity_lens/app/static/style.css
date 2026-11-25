@@ -144,7 +144,7 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 .ll-k-icon { align-self: flex-start; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; margin: 0 0 10px;
   background: color-mix(in srgb, var(--aqua) 32%, var(--card)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--aqua) 55%, transparent); }
 .ll-k-icon img { display: block; width: 18px; height: 18px; }
-.ll-chip.ll-chip-alert, .ll-chip.ll-chip-watch { display: inline-flex; align-items: center; gap: 5px; }
+.ll-chip.ll-chip-alert, .ll-chip.ll-chip-watch { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: none; }
 .ll-chip-ic { width: 13px; height: 13px; display: block; flex: none; }
 [data-testid="stSidebar"] label[data-testid="stRadioOption"] span[role="img"] { font-size: 1.3em; vertical-align: middle; }
 [data-testid="stSidebar"] label[data-testid="stRadioOption"] p { display: flex; align-items: center; gap: 8px; }
@@ -179,8 +179,8 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 .st-key-rail .ll-rail-card { border-radius: var(--r-lg); border: 0; background: var(--card); box-shadow: none; }
 .st-key-rail .ll-rail-card::after { display: none; }
 .ll-rail-sub { line-height: 1.5; }
-.ll-chart { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; padding-top: 24px; }
-.ll-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ll-chart { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; align-items: end; padding: 24px 10px 0; }
+.ll-col { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .ll-stack { width: 100%; display: flex; flex-direction: column; justify-content: flex-end; position: relative; border-radius: 12px; }
 .ll-stack-in { display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; overflow: hidden; border-radius: 10px; transform-origin: bottom; }
 .ll-seg { display: block; width: 100%; }
@@ -189,8 +189,8 @@ div[data-testid="stDialog"] div[role="dialog"] { border-radius: 24px; }
 .ll-seg-UPCOM { background: color-mix(in srgb, var(--watch-fg) 34%, var(--watch-bg)); }
 .ll-col.is-top .ll-stack { outline: 2px solid var(--ink); outline-offset: 3px; }
 .ll-peak { position: absolute; top: -28px; left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 999px; background: var(--ink); color: var(--card); font-size: 0.72rem; font-weight: 800; white-space: nowrap; }
-.ll-tick { height: 12px; margin-left: -6px; font-size: 0.66rem; color: var(--muted); white-space: nowrap; }
-.ll-legend { display: flex; gap: 16px; margin-top: 10px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.ll-tick { height: 12px; display: flex; justify-content: center; width: 100%; font-size: 0.66rem; color: var(--muted); white-space: nowrap; }
+.ll-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 .ll-lg { display: inline-flex; align-items: center; gap: 6px; }
 .ll-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
@@ -274,18 +274,18 @@ button[data-variant][data-selected="true"] span[role="img"] { color: var(--card)
 .ll-empty { padding: 18px 8px; color: var(--muted); }
 
 /* ---- right rail ---- */
-.ll-rail-card { position: relative; border-radius: 16px; padding: 20px 20px 14px; margin-bottom: 16px; }
+.ll-rail-card { position: relative; border-radius: 16px; padding: 20px 20px 14px; margin-bottom: 16px; min-width: 0; overflow-wrap: anywhere; }
 .ll-rail-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.ll-rail-head .ll-chip { display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; }
+.ll-rail-head .ll-chip { display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: normal; max-width: 100%; }
 .ll-rail-head h3 { margin: 0; padding: 0; font-size: 1.05rem; font-weight: 800; color: var(--ink); }
 .ll-rail-sub { margin: -6px 0 12px; font-size: 0.8rem; color: var(--muted); }
 .ll-alert-item { border-radius: 18px; padding: 12px 14px; margin-bottom: 10px; background: var(--tint); border: 1px solid var(--line); }
-.ll-alert-top { display: flex; align-items: center; gap: 8px; }
+.ll-alert-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .ll-alert-top b { font-size: 1rem; }
-.ll-alert-board { font-size: 0.75rem; color: var(--muted); flex: 1; }
+.ll-alert-board { font-size: 0.75rem; color: var(--muted); flex: 1 1 auto; }
 .ll-alert-item p { margin: 6px 0 0; font-size: 0.82rem; color: var(--ink); line-height: 1.4; }
 .ll-bv { margin-bottom: 14px; }
-.ll-bv-top { display: flex; justify-content: space-between; gap: 8px; font-size: 0.82rem; color: var(--ink); margin-bottom: 6px; }
+.ll-bv-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; font-size: 0.82rem; color: var(--ink); margin-bottom: 6px; }
 .ll-bv-top span { white-space: nowrap; }
 .ll-bar { height: 7px; border-radius: 999px; background: var(--tint); overflow: hidden; }
 .ll-bar span { display: block; height: 100%; border-radius: 999px; background: var(--teal); }
@@ -300,6 +300,12 @@ button[data-variant][data-selected="true"] span[role="img"] { color: var(--card)
 /* bigger labels of the filter widgets and bigger text in the select boxes (specific selectors, never *) */
 [data-testid="stWidgetLabel"] p { font-size: 0.98rem; font-weight: 600; color: var(--ink); }
 [data-baseweb="select"] div { font-size: 1rem; }
+
+/* a narrow window (up to 1200 px with the sidebar open: the rail would be under 240 px): the columns of the ranking page stack, so the right rail is as wide as the page and its text never runs out of the cards */
+@media (max-width: 1200px) {
+  [data-testid="stHorizontalBlock"]:has(.st-key-rail) { flex-wrap: wrap; }
+  [data-testid="stHorizontalBlock"]:has(.st-key-rail) > [data-testid="stColumn"] { flex: 1 1 100% !important; min-width: 100% !important; width: 100% !important; }
+}
 
 /* ---- motion: only for people who did not ask the system for less of it. Only opacity and transform change, except the header band (background-position, as lucian-uxui #263).
    No entrance animation: tests/test_style_round2.py; the page redraws its cards at every filter change, so a rise-in would replay at each change. ---- */

@@ -246,10 +246,10 @@ def test_top_band_is_aqua_and_centred():
     assert "var(--ink)" in band and "justify-content: center" in band
 
 
-def test_rail_header_chip_is_one_centred_line():
+def test_rail_header_chip_is_centred_and_wraps_only_when_it_does_not_fit():
     rules = _rules()
     chip = rules[".ll-rail-head .ll-chip"]
-    assert "white-space: nowrap" in chip and "text-align: center" in chip and "justify-content: center" in chip
+    assert "white-space: normal" in chip and "max-width: 100%" in chip and "text-align: center" in chip and "justify-content: center" in chip     # a long label ("ngưỡng p95/p99 hiệu chỉnh trên 4 phiên") wraps inside the card
     assert "flex-wrap: wrap" in rules[".ll-rail-head"]
 
 
