@@ -55,6 +55,7 @@ snapshots with EMPTY book_snapshot.session_flag per day:
    2026-11-26 snapshots 746895 empty 332 non-empty 746563
 
 ## Độ trễ so với thời điểm sàn gán (đã trừ độ lệch đồng hồ máy thu)
+[Đính chính tối 26/11: đồng hồ máy thu nhảy khoảng +2,3 s lúc 10:07:11, nên các số dưới đây của buổi sáng và dòng "trading time" (dùng một độ lệch cho cả đoạn) chưa đúng; số đúng ở mục cuối reports/latency_path_2026-11-26.txt. Số buổi chiều không đổi.]
 == trade_tick: n=470,234  clock offset (median rx-ts) morning 10-11h +0.10s, afternoon 13:10-14:00 -2.35s
    trading time, offset removed: median 0.16s p95 14.61s p99 30.46s max 35.84s  >5s 40,001  >30s 5,376
    sáng (offset +0.10s): p95 0.22s max 11.95s >5s 4,997 >30s 0

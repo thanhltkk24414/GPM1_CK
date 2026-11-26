@@ -1,11 +1,12 @@
 Liquidity Lens, materialize 2026-11-20
 minute bars: 47417   alerts: 2648
 
-By board (symbol_board has 1517 symbols; flag = the symbol's own board flag from session_flag, fallback schedule when none yet)
+[Bảng dưới đây được sinh lại ngày 26/11/2026 từ DB (chỉ đọc, không chạy lại materialize) sau khi sửa data/report.py: cờ hiệu lực giờ áp quy tắc BREAK cũ như thanh phút. Bản trước đếm các snapshot đó là BREAK. Các phần khác của báo cáo giữ nguyên.]
+By board (symbol_board has 1517 symbols; flag = the symbol's own board flag from session_flag, fallback schedule when none yet, a stale BREAK replaced by the schedule)
   board  expected  with snapshots  snapshots  from fallback  snapshots by effective flag
-  HOSE   410       407             358248     2746           ATC: 19162, ATO: 19960, BREAK: 50957, LO: 268169
-  HNX    299       283             48689      0              ATC: 2035, BREAK: 5302, LO: 41352
-  UPCOM  808       700             40683      8099           BREAK: 6269, LO: 34414
+  HOSE   410       407             358248     2746           ATC: 19162, ATO: 19960, LO: 319126
+  HNX    299       283             48689      0              ATC: 2035, LO: 46654
+  UPCOM  808       700             40683      8099           BREAK: 380, LO: 40303
 Symbols not in symbol_board: 0 snapshot(s) of 0 symbol(s)
 
 Snapshots by STORED session flag column (the collector writes the HOSE flag for every symbol: not valid for HNX/UPCOM)
