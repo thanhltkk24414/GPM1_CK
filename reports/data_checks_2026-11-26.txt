@@ -1,0 +1,91 @@
+# Kiểm tra dữ liệu 26/11 (chỉ đọc): cờ phiên và độ trễ
+
+## Cờ phiên
+stored session_flag rows of 26/11 around the session:
+   ('DER', '2026-11-26T09:00:00.000+07:00', 'LO')
+   ('DER', '2026-11-26T09:00:00.000+07:00', 'LO')
+   ('DER', '2026-11-26T11:30:00.000+07:00', 'BREAK')
+   ('DER', '2026-11-26T11:30:00.000+07:00', 'BREAK')
+   ('DER', '2026-11-26T13:00:00.000+07:00', 'LO')
+   ('DER', '2026-11-26T13:00:00.000+07:00', 'LO')
+   ('DER', '2026-11-26T14:30:00.000+07:00', 'ATC')
+   ('DER', '2026-11-26T14:45:00.000+07:00', 'C')
+   ('DER', '2026-11-26T14:45:00.000+07:00', 'C')
+   ('HNX', '2026-11-26T09:00:02.000+07:00', 'LO')
+   ('HNX', '2026-11-26T09:00:02.000+07:00', 'LO')
+   ('HNX', '2026-11-26T09:00:04.000+07:00', 'LO')
+   ('HNX', '2026-11-26T09:00:05.000+07:00', 'LO')
+   ('HNX', '2026-11-26T11:30:00.000+07:00', 'BREAK')
+   ('HNX', '2026-11-26T11:30:00.000+07:00', 'BREAK')
+   ('HNX', '2026-11-26T13:00:00.000+07:00', 'LO')
+   ('HNX', '2026-11-26T13:00:00.000+07:00', 'LO')
+   ('HNX', '2026-11-26T14:30:00.000+07:00', 'ATC')
+   ('HNX', '2026-11-26T14:30:00.000+07:00', 'ATC')
+   ('HNX', '2026-11-26T14:45:00.000+07:00', 'C')
+   ('HNX', '2026-11-26T14:45:00.000+07:00', 'C')
+   ('HOSE', '2026-11-26T09:00:02.000+07:00', 'ATO')
+   ('HOSE', '2026-11-26T09:15:00.000+07:00', 'LO')
+   ('HOSE', '2026-11-26T11:30:00.000+07:00', 'BREAK')
+   ('HOSE', '2026-11-26T11:30:00.000+07:00', 'BREAK')
+   ('HOSE', '2026-11-26T11:30:00.000+07:00', 'BREAK')
+   ('HOSE', '2026-11-26T13:00:00.000+07:00', 'LO')
+   ('HOSE', '2026-11-26T13:00:00.000+07:00', 'LO')
+   ('HOSE', '2026-11-26T13:00:00.000+07:00', 'LO')
+   ('HOSE', '2026-11-26T14:30:00.000+07:00', 'ATC')
+   ('HOSE', '2026-11-26T14:45:03.000+07:00', 'C')
+   ('UPCOM', '2026-11-26T09:00:07.000+07:00', 'LO')
+   ('UPCOM', '2026-11-26T11:30:00.000+07:00', 'BREAK')
+   ('UPCOM', '2026-11-26T13:00:00.000+07:00', 'LO')
+   ('UPCOM', '2026-11-26T15:00:06.000+07:00', 'C')
+effective flag of snapshots 13:00-14:30, by board:
+   ('HNX', 'LO') 27942
+   ('HOSE', 'LO') 265513
+   ('UPCOM', 'LO') 14031
+BREAK-assigned (effective): 0
+stored (raw) flag counts:
+   ('HNX', 'LO') 27942
+   ('HOSE', 'LO') 265513
+   ('UPCOM', 'LO') 14031
+snapshots with EMPTY book_snapshot.session_flag per day:
+   2026-11-18 snapshots 656562 empty 867 non-empty 655695
+   2026-11-19 snapshots 615499 empty 34 non-empty 615465
+   2026-11-20 snapshots 447620 empty 122 non-empty 447498
+   2026-11-23 snapshots 548139 empty 0 non-empty 548139
+   2026-11-25 snapshots 499603 empty 327 non-empty 499276
+   2026-11-26 snapshots 746895 empty 332 non-empty 746563
+
+## Độ trễ so với thời điểm sàn gán (đã trừ độ lệch đồng hồ máy thu)
+== trade_tick: n=470,234  clock offset (median rx-ts) morning 10-11h +0.10s, afternoon 13:10-14:00 -2.35s
+   trading time, offset removed: median 0.16s p95 14.61s p99 30.46s max 35.84s  >5s 40,001  >30s 5,376
+   sáng (offset +0.10s): p95 0.22s max 11.95s >5s 4,997 >30s 0
+   chiều (offset -2.35s): p95 23.74s max 35.84s >5s 32,538 >30s 5,376
+   minutes with p95 > 5 s: 5 | worst: [('14:45', 30260, np.float64(33.9), np.float64(35.8)), ('13:00', 6773, np.float64(25.8), np.float64(29.2)), ('09:15', 9941, np.float64(11.5), np.float64(14.4)), ('09:00', 699, np.float64(11.1), np.float64(13.4)), ('10:33', 2740, np.float64(6.7), np.float64(7.8))]
+   time range of those minutes: 09:00 -> 14:45 | list: ['09:00', '09:15', '10:33', '13:00', '14:45']
+== book_snapshot: n=746,895  clock offset (median rx-ts) morning 10-11h +0.56s, afternoon 13:10-14:00 -1.85s
+   trading time, offset removed: median 0.27s p95 3.07s p99 23.90s max 63.97s  >5s 31,079  >30s 4,770
+   sáng (offset +0.56s): p95 3.05s max 61.56s >5s 16,516 >30s 4,426
+   chiều (offset -1.85s): p95 0.55s max 29.65s >5s 9,837 >30s 0
+   minutes with p95 > 5 s: 5 | worst: [('09:00', 26399, np.float64(54.3), np.float64(64.0)), ('13:00', 13863, np.float64(26.2), np.float64(29.7)), ('09:15', 5451, np.float64(10.5), np.float64(14.1)), ('09:01', 1598, np.float64(6.3), np.float64(13.2)), ('10:33', 3201, np.float64(6.0), np.float64(8.0))]
+   time range of those minutes: 09:00 -> 13:00 | list: ['09:00', '09:01', '09:15', '10:33', '13:00']
+
+## Frame thô quanh khoảng hụt total_vol (kiểm nguồn gốc)
+DGW: raw frames 165  trade_tick rows 165  identical raw frames (same q,v,t,p): 0  total_vol in raw but not in trade_tick: 0
+    gaps in raw (arrival order): (16, 19700)  raw sorted by total_vol: (16, 19700)  trade_tick order: (16, 19700)
+    raw: sum q = 182300  last v - first v + first q = 202000
+    example: frame 6632686 v 1680900 -> frame 6632687 q 6000 v 1687900 missing 1000 | raw id jump 1
+FPT: raw frames 342  trade_tick rows 338  identical raw frames (same q,v,t,p): 0  total_vol in raw but not in trade_tick: 4
+    gaps in raw (arrival order): (15, 8500)  raw sorted by total_vol: (15, 8500)  trade_tick order: (15, 8500)
+    raw: sum q = 192600  last v - first v + first q = 201100
+    example: frame 5308316 v 6100 -> frame 5308317 q 100 v 6300 missing 100 | raw id jump 1
+DGC: raw frames 30  trade_tick rows 30  identical raw frames (same q,v,t,p): 0  total_vol in raw but not in trade_tick: 0
+    gaps in raw (arrival order): (6, 5400)  raw sorted by total_vol: (6, 5400)  trade_tick order: (6, 5400)
+    raw: sum q = 29200  last v - first v + first q = 34600
+    example: frame 6632462 v 304300 -> frame 6632463 q 500 v 304900 missing 100 | raw id jump 1
+DCM: raw frames 84  trade_tick rows 84  identical raw frames (same q,v,t,p): 0  total_vol in raw but not in trade_tick: 0
+    gaps in raw (arrival order): (4, 3400)  raw sorted by total_vol: (4, 3400)  trade_tick order: (4, 3400)
+    raw: sum q = 335400  last v - first v + first q = 338800
+    example: frame 6630032 v 2277500 -> frame 6630033 q 700 v 2278500 missing 300 | raw id jump 1
+FMC: raw frames 21  trade_tick rows 21  identical raw frames (same q,v,t,p): 0  total_vol in raw but not in trade_tick: 0
+    gaps in raw (arrival order): (1, 300)  raw sorted by total_vol: (1, 300)  trade_tick order: (1, 300)
+    raw: sum q = 7600  last v - first v + first q = 7900
+    example: frame 5309837 v 1400 -> frame 5309838 q 100 v 1800 missing 300 | raw id jump 1
