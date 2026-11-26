@@ -3,11 +3,12 @@ from __future__ import annotations
 import sqlite3
 import statistics
 from collections import Counter, defaultdict, deque
-from datetime import date, datetime, time
+from datetime import date, datetime
 from typing import Sequence
 
 from liquidity_lens import config
-from liquidity_lens.analytics.sessions import BoardFlagTimeline, fallback_phase
+from liquidity_lens.analytics.materialize import effective_flag_at
+from liquidity_lens.analytics.sessions import BoardFlagTimeline
 from liquidity_lens.data.symbol_board import load_symbol_board
 
 METRICS = ("obi3", "spread_bps", "volume")
@@ -97,7 +98,8 @@ def data_quality_report(
 
 def _board_statistics(conn: sqlite3.Connection, trading_date: date) -> dict:
     """Per-board numbers. The session flag of a snapshot is the one of the symbol's OWN board at that time, read from the
-    session_flag table; when the board has no flag yet that day the fallback schedule is used (counted separately).
+    session_flag table; when the board has no flag yet that day the fallback schedule is used (counted separately). It is the rule
+    of the minute bars (analytics.materialize.effective_flag_at): a stale BREAK is replaced by the schedule too.
     Empty (keys absent) for a database without a symbol_board mapping."""
     mapping = load_symbol_board(conn)
     if not mapping:
@@ -118,10 +120,9 @@ def _board_statistics(conn: sqlite3.Connection, trading_date: date) -> dict:
             unmapped_n += 1
             unmapped_symbols.add(symbol)
             continue
-        flag = timeline.flag_at(board, ts)
-        if flag is None:
-            flag = fallback_phase(board, time.fromisoformat(ts[11:19]))
+        if timeline.flag_at(board, ts) is None:
             stats[board]["snapshots_from_fallback"] += 1
+        flag = effective_flag_at(timeline, board, ts, datetime.fromisoformat(ts).astimezone(config.TZ))
         stats[board]["snapshots"] += 1
         stats[board]["snapshots_by_effective_flag"][flag] += 1
         seen[board].add(symbol)
@@ -228,7 +229,7 @@ def format_report(
 
     if "by_board" in report:
         lines.append(f"By board (symbol_board has {report['symbols_in_symbol_board']} symbols; flag = the symbol's own "
-                     "board flag from session_flag, fallback schedule when none yet)")
+                     "board flag from session_flag, fallback schedule when none yet, a stale BREAK replaced by the schedule)")
         rows = []
         for board in config.BOARDS:
             if board not in report["by_board"]:

@@ -13,7 +13,9 @@ from liquidity_lens import config
 from liquidity_lens.analytics.materialize import effective_flag, materialize_metrics
 from liquidity_lens.analytics.sessions import BoardFlagTimeline
 from liquidity_lens.collector.pipeline import Pipeline
+from liquidity_lens.data.report import data_quality_report, format_report
 from liquidity_lens.data.store import init_db
+from liquidity_lens.data.symbol_board import save_symbol_board
 from tests.fixtures.ssi_doc_samples import MARKET_FLAG, MARKET_REF, QUOTE, TZ
 
 D = (2026, 11, 20)
@@ -86,6 +88,17 @@ def _day(tmp_path, with_pm_lo):
 
 def _minutes(conn):
     return [r[0][11:16] for r in conn.execute("SELECT minute FROM metrics_1m ORDER BY minute")]
+
+
+@pytest.mark.parametrize("with_pm_lo", [True, False])
+def test_report_by_board_applies_the_stale_break_rule_like_the_minute_bars(tmp_path, with_pm_lo):
+    conn = _day(tmp_path, with_pm_lo=with_pm_lo)
+    save_symbol_board(conn, {QUOTE["s"]: "HOSE"})
+    rep = data_quality_report(conn, date(*D))
+    board = rep["by_board"]["HOSE"]
+    assert board["snapshots_by_effective_flag"] == {"LO": 15, "BREAK": 1}      # 3 morning + 12 afternoon; only the 12:00 one is BREAK
+    assert board["snapshots"] == 16 and board["snapshots_from_fallback"] == 0   # a re-classified BREAK is not "no flag yet"
+    assert "stale BREAK" in format_report(date(*D), 0, 0, rep)
 
 
 def test_materialize_keeps_a_day_that_has_its_pm_lo_flag_unchanged(tmp_path):
