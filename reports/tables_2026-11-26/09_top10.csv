@@ -1,0 +1,361 @@
+﻿Ngày,Sàn,Xếp hạng theo,Hạng,Mã,Giá trị khớp (VND),spread_bps trung vị,Số thanh phút
+2026-11-18,HOSE,giá trị khớp,1,FPT,764594000000,10.621349,225
+2026-11-18,HOSE,giá trị khớp,2,HPG,454061075000,23.952096,225
+2026-11-18,HOSE,giá trị khớp,3,VIC,443048170000,8.061266,225
+2026-11-18,HOSE,giá trị khớp,4,VCB,419116720000,19.512195,225
+2026-11-18,HOSE,giá trị khớp,5,VIX,370484750000,39.292731,225
+2026-11-18,HOSE,giá trị khớp,6,SHB,327380660000,47.058824,225
+2026-11-18,HOSE,giá trị khớp,7,VPB,319180410000,23.337223,225
+2026-11-18,HOSE,giá trị khớp,8,KDH,313132240000,31.796502,225
+2026-11-18,HOSE,giá trị khớp,9,VHM,305823290000,16.35323,225
+2026-11-18,HOSE,giá trị khớp,10,TCB,292480895000,23.894863,225
+2026-11-18,HOSE,spread trung vị (thấp = thanh khoản tốt),1,FRT,63390500000,6.851662,207
+2026-11-18,HOSE,spread trung vị (thấp = thanh khoản tốt),2,MCH,61797830000,7.527286,205
+2026-11-18,HOSE,spread trung vị (thấp = thanh khoản tốt),3,VIC,443048170000,8.061266,225
+2026-11-18,HOSE,spread trung vị (thấp = thanh khoản tốt),4,SIP,5915800000,10.095911,183
+2026-11-18,HOSE,spread trung vị (thấp = thanh khoản tốt),5,ELC,9692691000,10.240655,205
+2026-11-18,HOSE,spread trung vị (thấp = thanh khoản tốt),6,HHS,8163931000,10.325245,207
+2026-11-18,HOSE,spread trung vị (thấp = thanh khoản tốt),7,NAF,10987525000,10.443864,61
+2026-11-18,HOSE,spread trung vị (thấp = thanh khoản tốt),8,REE,30034475000,10.498688,215
+2026-11-18,HOSE,spread trung vị (thấp = thanh khoản tốt),9,HHV,25932728000,10.61008,223
+2026-11-18,HOSE,spread trung vị (thấp = thanh khoản tốt),10,FPT,764594000000,10.621349,225
+2026-11-18,HNX,giá trị khớp,1,PVS,108890900000,36.697248,240
+2026-11-18,HNX,giá trị khớp,2,SHS,104283260000,76.045627,240
+2026-11-18,HNX,giá trị khớp,3,CEO,68872510000,82.987552,240
+2026-11-18,HNX,giá trị khớp,4,MBS,58610030000,63.492063,239
+2026-11-18,HNX,giá trị khớp,5,IDC,30970400000,29.62963,239
+2026-11-18,HNX,giá trị khớp,6,VC3,28716390000,43.383948,172
+2026-11-18,HNX,giá trị khớp,7,TIG,24245650000,392.156863,238
+2026-11-18,HNX,giá trị khớp,8,BVS,15303380000,38.095238,221
+2026-11-18,HNX,giá trị khớp,9,VTZ,13274470000,49.382716,177
+2026-11-18,HNX,giá trị khớp,10,TNG,11484200000,60.06006,236
+2026-11-18,HNX,spread trung vị (thấp = thanh khoản tốt),1,NTP,8048850000,18.885741,191
+2026-11-18,HNX,spread trung vị (thấp = thanh khoản tốt),2,IDC,30970400000,29.62963,239
+2026-11-18,HNX,spread trung vị (thấp = thanh khoản tốt),3,PVS,108890900000,36.697248,240
+2026-11-18,HNX,spread trung vị (thấp = thanh khoản tốt),4,BVS,15303380000,38.095238,221
+2026-11-18,HNX,spread trung vị (thấp = thanh khoản tốt),5,VC3,28716390000,43.383948,172
+2026-11-18,HNX,spread trung vị (thấp = thanh khoản tốt),6,SZB,543870000,43.478261,84
+2026-11-18,HNX,spread trung vị (thấp = thanh khoản tốt),7,VTZ,13274470000,49.382716,177
+2026-11-18,HNX,spread trung vị (thấp = thanh khoản tốt),8,DP3,275850000,49.958368,39
+2026-11-18,HNX,spread trung vị (thấp = thanh khoản tốt),9,PLC,2998480000,52.219321,153
+2026-11-18,HNX,spread trung vị (thấp = thanh khoản tốt),10,VGS,10123350000,53.333333,223
+2026-11-18,UPCOM,giá trị khớp,1,MSR,134496460000,19.249278,270
+2026-11-18,UPCOM,giá trị khớp,2,PHP,23860640000,22.497188,264
+2026-11-18,UPCOM,giá trị khớp,3,VGI,20383700000,14.419611,256
+2026-11-18,UPCOM,giá trị khớp,4,ACV,18280620000,26.420079,268
+2026-11-18,UPCOM,giá trị khớp,5,VCP,15940290000,92.592593,224
+2026-11-18,UPCOM,giá trị khớp,6,DRI,14726360000,77.821012,261
+2026-11-18,UPCOM,giá trị khớp,7,OIL,13369170000,83.682008,267
+2026-11-18,UPCOM,giá trị khớp,8,CLI,11961480000,36.166365,77
+2026-11-18,UPCOM,giá trị khớp,9,AMS,11773010000,103.626943,225
+2026-11-18,UPCOM,giá trị khớp,10,TV1,10737980000,38.986355,247
+2026-11-18,UPCOM,spread trung vị (thấp = thanh khoản tốt),1,VGI,20383700000,14.419611,256
+2026-11-18,UPCOM,spread trung vị (thấp = thanh khoản tốt),2,MSR,134496460000,19.249278,270
+2026-11-18,UPCOM,spread trung vị (thấp = thanh khoản tốt),3,F88,7750510000,20.304569,234
+2026-11-18,UPCOM,spread trung vị (thấp = thanh khoản tốt),4,QNS,1498010000,20.768432,135
+2026-11-18,UPCOM,spread trung vị (thấp = thanh khoản tốt),5,PHP,23860640000,22.497188,264
+2026-11-18,UPCOM,spread trung vị (thấp = thanh khoản tốt),6,ACV,18280620000,26.420079,268
+2026-11-18,UPCOM,spread trung vị (thấp = thanh khoản tốt),7,SAS,3576530000,33.388982,155
+2026-11-18,UPCOM,spread trung vị (thấp = thanh khoản tốt),8,VEA,10661450000,33.388982,268
+2026-11-18,UPCOM,spread trung vị (thấp = thanh khoản tốt),9,CLI,11961480000,36.166365,77
+2026-11-18,UPCOM,spread trung vị (thấp = thanh khoản tốt),10,VLB,1168580000,37.807183,156
+2026-11-19,HOSE,giá trị khớp,1,FPT,852509975000,10.80497,225
+2026-11-19,HOSE,giá trị khớp,2,VIC,428411800000,8.261049,225
+2026-11-19,HOSE,giá trị khớp,3,VIX,391182250000,39.138943,225
+2026-11-19,HOSE,giá trị khớp,4,VPB,350454200000,24.125452,225
+2026-11-19,HOSE,giá trị khớp,5,HPG,313837170000,24.420024,225
+2026-11-19,HOSE,giá trị khớp,6,SSI,264208930000,25.542784,225
+2026-11-19,HOSE,giá trị khớp,7,SHB,258822450000,47.732697,225
+2026-11-19,HOSE,giá trị khớp,8,VCB,216013250000,19.627085,225
+2026-11-19,HOSE,giá trị khớp,9,VHM,211780450000,16.59751,225
+2026-11-19,HOSE,giá trị khớp,10,HDB,199426160000,22.753129,225
+2026-11-19,HOSE,spread trung vị (thấp = thanh khoản tốt),1,VJC,117056800000,7.307271,218
+2026-11-19,HOSE,spread trung vị (thấp = thanh khoản tốt),2,VIC,428411800000,8.261049,225
+2026-11-19,HOSE,spread trung vị (thấp = thanh khoản tốt),3,DIG,57924516000,10.045203,225
+2026-11-19,HOSE,spread trung vị (thấp = thanh khoản tốt),4,NAF,14231165000,10.422095,74
+2026-11-19,HOSE,spread trung vị (thấp = thanh khoản tốt),5,REE,37559705000,10.587612,224
+2026-11-19,HOSE,spread trung vị (thấp = thanh khoản tốt),6,VPL,21809740000,10.598834,225
+2026-11-19,HOSE,spread trung vị (thấp = thanh khoản tốt),7,VDS,3939256000,10.632642,204
+2026-11-19,HOSE,spread trung vị (thấp = thanh khoản tốt),8,HHV,18392637000,10.758472,225
+2026-11-19,HOSE,spread trung vị (thấp = thanh khoản tốt),9,FPT,852509975000,10.80497,225
+2026-11-19,HOSE,spread trung vị (thấp = thanh khoản tốt),10,SIP,10907710000,11.422045,219
+2026-11-19,HNX,giá trị khớp,1,SHS,103895880000,76.628352,240
+2026-11-19,HNX,giá trị khớp,2,HUT,99621650000,81.632653,240
+2026-11-19,HNX,giá trị khớp,3,PVS,64200960000,37.383178,240
+2026-11-19,HNX,giá trị khớp,4,CEO,61954100000,84.388186,240
+2026-11-19,HNX,giá trị khớp,5,MBS,39558620000,64.308682,240
+2026-11-19,HNX,giá trị khớp,6,IDC,25798230000,29.717682,239
+2026-11-19,HNX,giá trị khớp,7,VC3,17355070000,42.826552,152
+2026-11-19,HNX,giá trị khớp,8,TIG,15133990000,392.156863,235
+2026-11-19,HNX,giá trị khớp,9,BVS,14294510000,38.535645,232
+2026-11-19,HNX,giá trị khớp,10,MST,14281300000,118.343195,144
+2026-11-19,HNX,spread trung vị (thấp = thanh khoản tốt),1,IDC,25798230000,29.717682,239
+2026-11-19,HNX,spread trung vị (thấp = thanh khoản tốt),2,PVS,64200960000,37.383178,240
+2026-11-19,HNX,spread trung vị (thấp = thanh khoản tốt),3,NTP,5416070000,37.950664,181
+2026-11-19,HNX,spread trung vị (thấp = thanh khoản tốt),4,BVS,14294510000,38.535645,232
+2026-11-19,HNX,spread trung vị (thấp = thanh khoản tốt),5,VC3,17355070000,42.826552,152
+2026-11-19,HNX,spread trung vị (thấp = thanh khoản tốt),6,KSF,5278960000,44.609764,58
+2026-11-19,HNX,spread trung vị (thấp = thanh khoản tốt),7,VTZ,14023590000,49.140049,161
+2026-11-19,HNX,spread trung vị (thấp = thanh khoản tốt),8,TMB,2821610000,53.191489,141
+2026-11-19,HNX,spread trung vị (thấp = thanh khoản tốt),9,PLC,3192600000,53.333333,187
+2026-11-19,HNX,spread trung vị (thấp = thanh khoản tốt),10,VGS,7605930000,53.908356,227
+2026-11-19,UPCOM,giá trị khớp,1,MSR,43340350000,19.474197,270
+2026-11-19,UPCOM,giá trị khớp,2,ACV,16460310000,26.490066,264
+2026-11-19,UPCOM,giá trị khớp,3,PHP,15716630000,22.805017,255
+2026-11-19,UPCOM,giá trị khớp,4,VGI,15203690000,14.716703,255
+2026-11-19,UPCOM,giá trị khớp,5,HNG,13770900000,176.99115,227
+2026-11-19,UPCOM,giá trị khớp,6,VCP,12619650000,85.348506,245
+2026-11-19,UPCOM,giá trị khớp,7,VEA,11607150000,33.27787,263
+2026-11-19,UPCOM,giá trị khớp,8,CLI,11482260000,35.39823,98
+2026-11-19,UPCOM,giá trị khớp,9,OIL,8184280000,84.388186,265
+2026-11-19,UPCOM,giá trị khớp,10,DDV,6288430000,67.79661,237
+2026-11-19,UPCOM,spread trung vị (thấp = thanh khoản tốt),1,VGR,753670000,7.701194,42
+2026-11-19,UPCOM,spread trung vị (thấp = thanh khoản tốt),2,VGI,15203690000,14.716703,255
+2026-11-19,UPCOM,spread trung vị (thấp = thanh khoản tốt),3,MSR,43340350000,19.474197,270
+2026-11-19,UPCOM,spread trung vị (thấp = thanh khoản tốt),4,QNS,1820040000,20.768432,145
+2026-11-19,UPCOM,spread trung vị (thấp = thanh khoản tốt),5,PHP,15716630000,22.805017,255
+2026-11-19,UPCOM,spread trung vị (thấp = thanh khoản tốt),6,ACV,16460310000,26.490066,264
+2026-11-19,UPCOM,spread trung vị (thấp = thanh khoản tốt),7,VEA,11607150000,33.27787,263
+2026-11-19,UPCOM,spread trung vị (thấp = thanh khoản tốt),8,FOC,266960000,35.149385,52
+2026-11-19,UPCOM,spread trung vị (thấp = thanh khoản tốt),9,CLI,11482260000,35.39823,98
+2026-11-19,UPCOM,spread trung vị (thấp = thanh khoản tốt),10,FOX,1231110000,37.453184,154
+2026-11-20,HOSE,giá trị khớp,1,FPT,475725870000,11.055832,147
+2026-11-20,HOSE,giá trị khớp,2,SSI,387592045000,25.806452,147
+2026-11-20,HOSE,giá trị khớp,3,HDB,342149505000,23.121387,147
+2026-11-20,HOSE,giá trị khớp,4,VPB,262624960000,24.539877,147
+2026-11-20,HOSE,giá trị khớp,5,VHM,247581840000,16.906171,147
+2026-11-20,HOSE,giá trị khớp,6,VIX,225864895000,39.447732,147
+2026-11-20,HOSE,giá trị khớp,7,TCB,192441685000,24.600246,147
+2026-11-20,HOSE,giá trị khớp,8,SHB,189080990000,48.42615,147
+2026-11-20,HOSE,giá trị khớp,9,HPG,185773505000,24.660912,147
+2026-11-20,HOSE,giá trị khớp,10,MSN,185233130000,14.461316,147
+2026-11-20,HOSE,spread trung vị (thấp = thanh khoản tốt),1,VIC,166507240000,8.435259,147
+2026-11-20,HOSE,spread trung vị (thấp = thanh khoản tốt),2,DIG,47932360000,10.075567,147
+2026-11-20,HOSE,spread trung vị (thấp = thanh khoản tốt),3,NAF,6378370000,10.422095,41
+2026-11-20,HOSE,spread trung vị (thấp = thanh khoản tốt),4,VIP,251703000,10.422095,43
+2026-11-20,HOSE,spread trung vị (thấp = thanh khoản tốt),5,VPL,25369590000,10.587612,132
+2026-11-20,HOSE,spread trung vị (thấp = thanh khoản tốt),6,REE,16392650000,10.666667,147
+2026-11-20,HOSE,spread trung vị (thấp = thanh khoản tốt),7,HHV,14953114000,10.899183,146
+2026-11-20,HOSE,spread trung vị (thấp = thanh khoản tốt),8,HAH,5708485000,10.911088,116
+2026-11-20,HOSE,spread trung vị (thấp = thanh khoản tốt),9,FPT,475725870000,11.055832,147
+2026-11-20,HOSE,spread trung vị (thấp = thanh khoản tốt),10,SAB,8890680000,11.75779,142
+2026-11-20,HNX,giá trị khớp,1,CEO,99113410000,85.83691,162
+2026-11-20,HNX,giá trị khớp,2,SHS,70888600000,76.045627,162
+2026-11-20,HNX,giá trị khớp,3,PVS,58894280000,37.037164,162
+2026-11-20,HNX,giá trị khớp,4,HUT,48400350000,81.632653,121
+2026-11-20,HNX,giá trị khớp,5,MBS,38262350000,65.14658,162
+2026-11-20,HNX,giá trị khớp,6,IDC,24638220000,59.347181,157
+2026-11-20,HNX,giá trị khớp,7,VC3,12633190000,43.196544,115
+2026-11-20,HNX,giá trị khớp,8,VTZ,11130100000,49.140049,95
+2026-11-20,HNX,giá trị khớp,9,BVS,7398540000,38.834951,145
+2026-11-20,HNX,giá trị khớp,10,VFS,6384980000,112.99435,156
+2026-11-20,HNX,spread trung vị (thấp = thanh khoản tốt),1,NTP,1590760000,19.102197,97
+2026-11-20,HNX,spread trung vị (thấp = thanh khoản tốt),2,VCS,251710000,34.542314,77
+2026-11-20,HNX,spread trung vị (thấp = thanh khoản tốt),3,PVS,58894280000,37.037164,162
+2026-11-20,HNX,spread trung vị (thấp = thanh khoản tốt),4,BVS,7398540000,38.834951,145
+2026-11-20,HNX,spread trung vị (thấp = thanh khoản tốt),5,KSV,2735230000,41.753653,104
+2026-11-20,HNX,spread trung vị (thấp = thanh khoản tốt),6,VC3,12633190000,43.196544,115
+2026-11-20,HNX,spread trung vị (thấp = thanh khoản tốt),7,VTZ,11130100000,49.140049,95
+2026-11-20,HNX,spread trung vị (thấp = thanh khoản tốt),8,VGS,3237860000,53.333333,138
+2026-11-20,HNX,spread trung vị (thấp = thanh khoản tốt),9,PLC,1992910000,54.200542,104
+2026-11-20,HNX,spread trung vị (thấp = thanh khoản tốt),10,IDC,24638220000,59.347181,157
+2026-11-20,UPCOM,giá trị khớp,1,MSR,41763600000,20.140987,191
+2026-11-20,UPCOM,giá trị khớp,2,ACV,20117900000,27.137042,191
+2026-11-20,UPCOM,giá trị khớp,3,OIL,13175610000,84.388186,190
+2026-11-20,UPCOM,giá trị khớp,4,PHP,10337940000,22.197558,186
+2026-11-20,UPCOM,giá trị khớp,5,CLI,8457150000,34.904014,71
+2026-11-20,UPCOM,giá trị khớp,6,VEA,7879790000,32.948929,190
+2026-11-20,UPCOM,giá trị khớp,7,VGI,6685760000,15.07159,179
+2026-11-20,UPCOM,giá trị khớp,8,VCP,6624760000,82.304527,140
+2026-11-20,UPCOM,giá trị khớp,9,VTD,5793840000,338.983051,128
+2026-11-20,UPCOM,giá trị khớp,10,AAS,5774790000,102.564103,176
+2026-11-20,UPCOM,spread trung vị (thấp = thanh khoản tốt),1,VGI,6685760000,15.07159,179
+2026-11-20,UPCOM,spread trung vị (thấp = thanh khoản tốt),2,VGR,858120000,15.396459,34
+2026-11-20,UPCOM,spread trung vị (thấp = thanh khoản tốt),3,MSR,41763600000,20.140987,191
+2026-11-20,UPCOM,spread trung vị (thấp = thanh khoản tốt),4,QNS,4017960000,20.855057,125
+2026-11-20,UPCOM,spread trung vị (thấp = thanh khoản tốt),5,PHP,10337940000,22.197558,186
+2026-11-20,UPCOM,spread trung vị (thấp = thanh khoản tốt),6,ACV,20117900000,27.137042,191
+2026-11-20,UPCOM,spread trung vị (thấp = thanh khoản tốt),7,VEA,7879790000,32.948929,190
+2026-11-20,UPCOM,spread trung vị (thấp = thanh khoản tốt),8,CLI,8457150000,34.904014,71
+2026-11-20,UPCOM,spread trung vị (thấp = thanh khoản tốt),9,FOX,1618690000,37.593985,132
+2026-11-20,UPCOM,spread trung vị (thấp = thanh khoản tốt),10,F88,2474770000,42.194093,133
+2026-11-23,HOSE,giá trị khớp,1,FPT,778255745000,10.946907,225
+2026-11-23,HOSE,giá trị khớp,2,HDB,385448375000,23.446659,225
+2026-11-23,HOSE,giá trị khớp,3,VIC,324260780000,12.307692,225
+2026-11-23,HOSE,giá trị khớp,4,VIX,313674625000,39.60396,225
+2026-11-23,HOSE,giá trị khớp,5,SHB,307046685000,48.42615,225
+2026-11-23,HOSE,giá trị khớp,6,SSI,301858185000,25.348542,225
+2026-11-23,HOSE,giá trị khớp,7,VHM,245378060000,16.59751,225
+2026-11-23,HOSE,giá trị khớp,8,HPG,244412580000,24.539877,225
+2026-11-23,HOSE,giá trị khớp,9,VPB,243003180000,24.539877,225
+2026-11-23,HOSE,giá trị khớp,10,TCB,225994075000,24.125452,225
+2026-11-23,HOSE,spread trung vị (thấp = thanh khoản tốt),1,DIG,30023746000,10.095911,225
+2026-11-23,HOSE,spread trung vị (thấp = thanh khoản tốt),2,NVL,93198464000,10.198878,225
+2026-11-23,HOSE,spread trung vị (thấp = thanh khoản tốt),3,NAF,16553635000,10.411244,86
+2026-11-23,HOSE,spread trung vị (thấp = thanh khoản tốt),4,VIP,183452000,10.422095,55
+2026-11-23,HOSE,spread trung vị (thấp = thanh khoản tốt),5,VPL,50559520000,10.422095,222
+2026-11-23,HOSE,spread trung vị (thấp = thanh khoản tốt),6,REE,48622380000,10.82837,225
+2026-11-23,HOSE,spread trung vị (thấp = thanh khoản tốt),7,HHV,21026845000,10.922993,222
+2026-11-23,HOSE,spread trung vị (thấp = thanh khoản tốt),8,FPT,778255745000,10.946907,225
+2026-11-23,HOSE,spread trung vị (thấp = thanh khoản tốt),9,VAB,3262684000,11.15449,137
+2026-11-23,HOSE,spread trung vị (thấp = thanh khoản tốt),10,SAB,18676385000,11.77163,222
+2026-11-23,HNX,giá trị khớp,1,SHS,87253780000,76.045627,240
+2026-11-23,HNX,giá trị khớp,2,CEO,44735030000,87.336245,240
+2026-11-23,HNX,giá trị khớp,3,PVS,43984730000,37.523452,240
+2026-11-23,HNX,giá trị khớp,4,HUT,34388410000,81.632653,234
+2026-11-23,HNX,giá trị khớp,5,VC3,27502570000,43.010753,180
+2026-11-23,HNX,giá trị khớp,6,MBS,26680090000,65.14658,240
+2026-11-23,HNX,giá trị khớp,7,IDC,26648810000,29.19708,239
+2026-11-23,HNX,giá trị khớp,8,TIG,13720120000,377.358491,225
+2026-11-23,HNX,giá trị khớp,9,VTZ,11783630000,48.899756,143
+2026-11-23,HNX,giá trị khớp,10,NVB,7233260000,68.728522,220
+2026-11-23,HNX,spread trung vị (thấp = thanh khoản tốt),1,NTP,4477950000,19.138756,159
+2026-11-23,HNX,spread trung vị (thấp = thanh khoản tốt),2,IDC,26648810000,29.19708,239
+2026-11-23,HNX,spread trung vị (thấp = thanh khoản tốt),3,PVS,43984730000,37.523452,240
+2026-11-23,HNX,spread trung vị (thấp = thanh khoản tốt),4,BVS,6238650000,38.834951,213
+2026-11-23,HNX,spread trung vị (thấp = thanh khoản tốt),5,VC3,27502570000,43.010753,180
+2026-11-23,HNX,spread trung vị (thấp = thanh khoản tốt),6,VTZ,11783630000,48.899756,143
+2026-11-23,HNX,spread trung vị (thấp = thanh khoản tốt),7,VGS,6285810000,52.219321,209
+2026-11-23,HNX,spread trung vị (thấp = thanh khoản tốt),8,PLC,1306070000,54.495913,147
+2026-11-23,HNX,spread trung vị (thấp = thanh khoản tốt),9,TNG,3808400000,60.422961,203
+2026-11-23,HNX,spread trung vị (thấp = thanh khoản tốt),10,MBS,26680090000,65.14658,240
+2026-11-23,UPCOM,giá trị khớp,1,MSR,51159160000,20.725389,270
+2026-11-23,UPCOM,giá trị khớp,2,ACV,35703010000,27.434842,254
+2026-11-23,UPCOM,giá trị khớp,3,VGI,17755540000,28.368794,245
+2026-11-23,UPCOM,giá trị khớp,4,ABB,13324550000,58.651026,212
+2026-11-23,UPCOM,giá trị khớp,5,VCP,12554070000,51.02074,234
+2026-11-23,UPCOM,giá trị khớp,6,PHP,11421800000,22.346369,237
+2026-11-23,UPCOM,giá trị khớp,7,CLI,11219620000,33.840948,80
+2026-11-23,UPCOM,giá trị khớp,8,OIL,9508780000,83.682008,262
+2026-11-23,UPCOM,giá trị khớp,9,VEA,8017050000,33.057851,244
+2026-11-23,UPCOM,giá trị khớp,10,AAS,7881360000,104.712042,201
+2026-11-23,UPCOM,spread trung vị (thấp = thanh khoản tốt),1,MSR,51159160000,20.725389,270
+2026-11-23,UPCOM,spread trung vị (thấp = thanh khoản tốt),2,QNS,6072770000,21.030494,194
+2026-11-23,UPCOM,spread trung vị (thấp = thanh khoản tốt),3,PHP,11421800000,22.346369,237
+2026-11-23,UPCOM,spread trung vị (thấp = thanh khoản tốt),4,ACV,35703010000,27.434842,254
+2026-11-23,UPCOM,spread trung vị (thấp = thanh khoản tốt),5,VGI,17755540000,28.368794,245
+2026-11-23,UPCOM,spread trung vị (thấp = thanh khoản tốt),6,VEA,8017050000,33.057851,244
+2026-11-23,UPCOM,spread trung vị (thấp = thanh khoản tốt),7,CLI,11219620000,33.840948,80
+2026-11-23,UPCOM,spread trung vị (thấp = thanh khoản tốt),8,FOX,2998330000,37.807183,169
+2026-11-23,UPCOM,spread trung vị (thấp = thanh khoản tốt),9,PPH,262030000,38.986355,32
+2026-11-23,UPCOM,spread trung vị (thấp = thanh khoản tốt),10,MML,1484660000,43.478466,106
+2026-11-25,HOSE,giá trị khớp,1,FPT,412577130000,10.666667,224
+2026-11-25,HOSE,giá trị khớp,2,VIX,404003745000,39.447732,224
+2026-11-25,HOSE,giá trị khớp,3,VIC,327459600000,4.070832,224
+2026-11-25,HOSE,giá trị khớp,4,MSN,314487780000,14.598548,224
+2026-11-25,HOSE,giá trị khớp,5,SSI,282041175000,25.412961,224
+2026-11-25,HOSE,giá trị khớp,6,VPB,281682715000,24.479804,224
+2026-11-25,HOSE,giá trị khớp,7,TCB,241577155000,24.125452,224
+2026-11-25,HOSE,giá trị khớp,8,HPG,226982065000,24.479804,224
+2026-11-25,HOSE,giá trị khớp,9,VHM,221285220000,16.326531,224
+2026-11-25,HOSE,giá trị khớp,10,SHB,209533395000,47.732697,224
+2026-11-25,HOSE,spread trung vị (thấp = thanh khoản tốt),1,VIC,327459600000,4.070832,224
+2026-11-25,HOSE,spread trung vị (thấp = thanh khoản tốt),2,MCH,61341000000,7.532957,194
+2026-11-25,HOSE,spread trung vị (thấp = thanh khoản tốt),3,NVL,98978521000,10.095911,223
+2026-11-25,HOSE,spread trung vị (thấp = thanh khoản tốt),4,DIG,52193267000,10.136847,224
+2026-11-25,HOSE,spread trung vị (thấp = thanh khoản tốt),5,NAF,27158730000,10.400416,130
+2026-11-25,HOSE,spread trung vị (thấp = thanh khoản tốt),6,FPT,412577130000,10.666667,224
+2026-11-25,HOSE,spread trung vị (thấp = thanh khoản tốt),7,REE,34588810000,10.723861,219
+2026-11-25,HOSE,spread trung vị (thấp = thanh khoản tốt),8,HHV,16241828000,10.863661,219
+2026-11-25,HOSE,spread trung vị (thấp = thanh khoản tốt),9,VAB,3987476000,11.129661,159
+2026-11-25,HOSE,spread trung vị (thấp = thanh khoản tốt),10,SAB,72665340000,11.396011,224
+2026-11-25,HNX,giá trị khớp,1,SHS,143460870000,75.471698,239
+2026-11-25,HNX,giá trị khớp,2,CEO,70926770000,87.336245,239
+2026-11-25,HNX,giá trị khớp,3,PVS,70221070000,37.523452,238
+2026-11-25,HNX,giá trị khớp,4,HUT,67856980000,80.97166,206
+2026-11-25,HNX,giá trị khớp,5,IDC,37747230000,28.612303,236
+2026-11-25,HNX,giá trị khớp,6,VC3,29121990000,42.643923,180
+2026-11-25,HNX,giá trị khớp,7,MBS,27061700000,64.724919,237
+2026-11-25,HNX,giá trị khớp,8,TIG,13920150000,363.636364,233
+2026-11-25,HNX,giá trị khớp,9,BVS,11899360000,38.535645,195
+2026-11-25,HNX,giá trị khớp,10,VTZ,10408800000,97.560976,128
+2026-11-25,HNX,spread trung vị (thấp = thanh khoản tốt),1,NTP,7206240000,19.065777,170
+2026-11-25,HNX,spread trung vị (thấp = thanh khoản tốt),2,IDC,37747230000,28.612303,236
+2026-11-25,HNX,spread trung vị (thấp = thanh khoản tốt),3,PVS,70221070000,37.523452,238
+2026-11-25,HNX,spread trung vị (thấp = thanh khoản tốt),4,BVS,11899360000,38.535645,195
+2026-11-25,HNX,spread trung vị (thấp = thanh khoản tốt),5,TMB,925950000,40.431285,74
+2026-11-25,HNX,spread trung vị (thấp = thanh khoản tốt),6,VC3,29121990000,42.643923,180
+2026-11-25,HNX,spread trung vị (thấp = thanh khoản tốt),7,SZB,215810000,44.54343,47
+2026-11-25,HNX,spread trung vị (thấp = thanh khoản tốt),8,PLC,1917950000,53.050398,138
+2026-11-25,HNX,spread trung vị (thấp = thanh khoản tốt),9,VGS,4600130000,53.333333,187
+2026-11-25,HNX,spread trung vị (thấp = thanh khoản tốt),10,VNR,51060000,58.99705,41
+2026-11-25,UPCOM,giá trị khớp,1,MSR,170187720000,19.361084,269
+2026-11-25,UPCOM,giá trị khớp,2,AAV,41677730000,327.868852,190
+2026-11-25,UPCOM,giá trị khớp,3,VCP,17317250000,100.0,209
+2026-11-25,UPCOM,giá trị khớp,4,VEA,12487300000,32.733224,253
+2026-11-25,UPCOM,giá trị khớp,5,VGI,12089790000,14.336918,243
+2026-11-25,UPCOM,giá trị khớp,6,ACV,11445760000,27.063599,248
+2026-11-25,UPCOM,giá trị khớp,7,CLI,9258300000,35.02627,60
+2026-11-25,UPCOM,giá trị khớp,8,F88,8921330000,21.436227,211
+2026-11-25,UPCOM,giá trị khớp,9,PHP,8446770000,22.396417,242
+2026-11-25,UPCOM,giá trị khớp,10,QNS,7507780000,21.119324,163
+2026-11-25,UPCOM,spread trung vị (thấp = thanh khoản tốt),1,VGI,12089790000,14.336918,243
+2026-11-25,UPCOM,spread trung vị (thấp = thanh khoản tốt),2,FOX,2751840000,18.501388,152
+2026-11-25,UPCOM,spread trung vị (thấp = thanh khoản tốt),3,MSR,170187720000,19.361084,269
+2026-11-25,UPCOM,spread trung vị (thấp = thanh khoản tốt),4,QNS,7507780000,21.119324,163
+2026-11-25,UPCOM,spread trung vị (thấp = thanh khoản tốt),5,F88,8921330000,21.436227,211
+2026-11-25,UPCOM,spread trung vị (thấp = thanh khoản tốt),6,PHP,8446770000,22.396417,242
+2026-11-25,UPCOM,spread trung vị (thấp = thanh khoản tốt),7,ACV,11445760000,27.063599,248
+2026-11-25,UPCOM,spread trung vị (thấp = thanh khoản tốt),8,VEA,12487300000,32.733224,253
+2026-11-25,UPCOM,spread trung vị (thấp = thanh khoản tốt),9,CLI,9258300000,35.02627,60
+2026-11-25,UPCOM,spread trung vị (thấp = thanh khoản tốt),10,GCF,1413270000,49.875312,43
+2026-11-26,HOSE,giá trị khớp,1,VIX,674839025000,41.580042,225
+2026-11-26,HOSE,giá trị khớp,2,FPT,637013500000,10.934937,225
+2026-11-26,HOSE,giá trị khớp,3,SSI,528013485000,26.281209,225
+2026-11-26,HOSE,giá trị khớp,4,VIC,498307450000,4.184976,225
+2026-11-26,HOSE,giá trị khớp,5,HPG,488156055000,25.094103,225
+2026-11-26,HOSE,giá trị khớp,6,TCB,455720695000,24.783147,225
+2026-11-26,HOSE,giá trị khớp,7,MWG,363079050000,14.760148,225
+2026-11-26,HOSE,giá trị khớp,8,MSN,360442340000,14.695077,225
+2026-11-26,HOSE,giá trị khớp,9,GEX,358260310000,26.21232,225
+2026-11-26,HOSE,giá trị khớp,10,SHB,357040025000,49.140049,225
+2026-11-26,HOSE,spread trung vị (thấp = thanh khoản tốt),1,VIC,498307450000,4.184976,225
+2026-11-26,HOSE,spread trung vị (thấp = thanh khoản tốt),2,VJC,124664590000,7.366483,217
+2026-11-26,HOSE,spread trung vị (thấp = thanh khoản tốt),3,BVB,13055831000,10.035123,207
+2026-11-26,HOSE,spread trung vị (thấp = thanh khoản tốt),4,VCB,227312300000,10.085729,225
+2026-11-26,HOSE,spread trung vị (thấp = thanh khoản tốt),5,HSG,56131684000,10.106114,225
+2026-11-26,HOSE,spread trung vị (thấp = thanh khoản tốt),6,NAF,30255570000,10.251153,161
+2026-11-26,HOSE,spread trung vị (thấp = thanh khoản tốt),7,DIG,86547312000,10.61008,225
+2026-11-26,HOSE,spread trung vị (thấp = thanh khoản tốt),8,FPT,637013500000,10.934937,225
+2026-11-26,HOSE,spread trung vị (thấp = thanh khoản tốt),9,REE,54614325000,11.043622,225
+2026-11-26,HOSE,spread trung vị (thấp = thanh khoản tốt),10,NVL,174095301000,11.104942,225
+2026-11-26,HNX,giá trị khớp,1,SHS,180288150000,79.051383,240
+2026-11-26,HNX,giá trị khớp,2,CEO,130264320000,93.023256,240
+2026-11-26,HNX,giá trị khớp,3,HUT,96427640000,82.304527,211
+2026-11-26,HNX,giá trị khớp,4,PVS,81807310000,38.387716,240
+2026-11-26,HNX,giá trị khớp,5,MBS,71728990000,67.340067,240
+2026-11-26,HNX,giá trị khớp,6,IDC,30770770000,29.282577,240
+2026-11-26,HNX,giá trị khớp,7,VC3,29045000000,42.826552,179
+2026-11-26,HNX,giá trị khớp,8,BVS,23711560000,40.08016,235
+2026-11-26,HNX,giá trị khớp,9,NVB,23486350000,67.79661,234
+2026-11-26,HNX,giá trị khớp,10,TNG,23389160000,61.919505,235
+2026-11-26,HNX,spread trung vị (thấp = thanh khoản tốt),1,IDC,30770770000,29.282577,240
+2026-11-26,HNX,spread trung vị (thấp = thanh khoản tốt),2,NTP,4974150000,38.095238,170
+2026-11-26,HNX,spread trung vị (thấp = thanh khoản tốt),3,PVS,81807310000,38.387716,240
+2026-11-26,HNX,spread trung vị (thấp = thanh khoản tốt),4,BVS,23711560000,40.08016,235
+2026-11-26,HNX,spread trung vị (thấp = thanh khoản tốt),5,VC3,29045000000,42.826552,179
+2026-11-26,HNX,spread trung vị (thấp = thanh khoản tốt),6,SZB,151890000,44.742729,47
+2026-11-26,HNX,spread trung vị (thấp = thanh khoản tốt),7,VTZ,12822880000,49.140049,133
+2026-11-26,HNX,spread trung vị (thấp = thanh khoản tốt),8,PLC,4355220000,54.495913,171
+2026-11-26,HNX,spread trung vị (thấp = thanh khoản tốt),9,VGS,10335400000,55.096419,226
+2026-11-26,HNX,spread trung vị (thấp = thanh khoản tốt),10,HVT,645380000,56.338028,73
+2026-11-26,UPCOM,giá trị khớp,1,MSR,84783810000,17.905103,270
+2026-11-26,UPCOM,giá trị khớp,2,VCP,32296150000,148.148148,246
+2026-11-26,UPCOM,giá trị khớp,3,PHP,30281990000,23.557126,266
+2026-11-26,UPCOM,giá trị khớp,4,ACV,28028590000,28.208745,270
+2026-11-26,UPCOM,giá trị khớp,5,OIL,15930440000,87.336245,269
+2026-11-26,UPCOM,giá trị khớp,6,VGI,10576320000,28.964534,256
+2026-11-26,UPCOM,giá trị khớp,7,VEA,9958950000,32.520325,261
+2026-11-26,UPCOM,giá trị khớp,8,VGT,9899430000,97.560976,241
+2026-11-26,UPCOM,giá trị khớp,9,VLC,9488170000,96.618357,55
+2026-11-26,UPCOM,giá trị khớp,10,F88,9251130000,43.010753,226
+2026-11-26,UPCOM,spread trung vị (thấp = thanh khoản tốt),1,MSR,84783810000,17.905103,270
+2026-11-26,UPCOM,spread trung vị (thấp = thanh khoản tốt),2,QNS,7940940000,21.030494,163
+2026-11-26,UPCOM,spread trung vị (thấp = thanh khoản tốt),3,PHP,30281990000,23.557126,266
+2026-11-26,UPCOM,spread trung vị (thấp = thanh khoản tốt),4,ACV,28028590000,28.208745,270
+2026-11-26,UPCOM,spread trung vị (thấp = thanh khoản tốt),5,VGI,10576320000,28.964534,256
+2026-11-26,UPCOM,spread trung vị (thấp = thanh khoản tốt),6,VEA,9958950000,32.520325,261
+2026-11-26,UPCOM,spread trung vị (thấp = thanh khoản tốt),7,FOX,2769470000,37.593985,181
+2026-11-26,UPCOM,spread trung vị (thấp = thanh khoản tốt),8,PPH,1182910000,40.08016,111
+2026-11-26,UPCOM,spread trung vị (thấp = thanh khoản tốt),9,SCL,1584880000,40.241449,137
+2026-11-26,UPCOM,spread trung vị (thấp = thanh khoản tốt),10,VLB,5176070000,41.841004,150
