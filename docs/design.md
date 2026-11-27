@@ -57,7 +57,12 @@ Quy ước: **[Xác nhận]** = có trong tài liệu SSI đã đọc; **[Giả 
 
 ### 1.1 Ba sàn: ánh xạ mã sang sàn, cờ phiên theo sàn và lịch dự phòng
 
-**Quy tắc làm việc (từ 2026-11-17): không sửa collector/pipeline trước phiên 18/11.** Collector và Pipeline giữ nguyên bản đã chạy ổn. Mọi xử lý theo sàn nằm ở **lớp phân tích** (materialize, bars, báo cáo) và đọc dữ liệu đã thu. Bản collector biết sàn (nạp CSV, ghi `symbol_board`, gắn cờ theo sàn ngay lúc thu) được giữ ở nhánh `feature/board-aware-collector`, chưa nằm trong `main`.
+**Quy tắc làm việc (từ 2026-11-17): không sửa collector/pipeline trước phiên 18/11.** Mọi xử lý theo sàn nằm ở **lớp phân tích** (materialize, bars, báo cáo) và đọc dữ liệu đã thu.
+
+**Bản collector biết sàn (nạp CSV, ghi `symbol_board`, gắn cờ theo sàn ngay lúc thu): các commit nằm trong lịch sử `main`, nhưng mã collector đó không còn trong `main`** (kiểm bằng git, chỉ đọc):
+- Đỉnh nhánh `feature/board-aware-collector` (`8d698f3`, 17/11 12:58; bản cục bộ và `origin` giống nhau) **là tổ tiên của `main`** (`git merge-base --is-ancestor`), và `git log main..feature/board-aware-collector` rỗng.
+- Cùng ngày lúc 15:26, commit `352dc8f` trên `main` hoàn tác phần collector: chỉ đổi `collector/main.py`, `collector/pipeline.py`, `data/schema.py` và `tests/test_boards.py`; ba tệp mã sau commit này trùng với `6b39528` (trước các commit biết sàn). Message của commit: "restore collector, pipeline and schema to the proven state before the 18/11 session. The board-aware collector work is kept on branch feature/board-aware-collector."
+- Sau đó collector chỉ thay đổi vì watchdog (`10ce609`, `b8a7481`, mục 12); `src/liquidity_lens/collector/` của `main` không nhắc đến `symbol_board`. `git merge` nhánh này không đem mã trở lại, vì nhánh đã là tổ tiên của `main`.
 
 **Quan sát thật 2026-11-17 và 2026-11-18 (CSDL thu của hai ngày; 17/11 collector chạy từ 09:55, 18/11 từ 08:48):**
 - **[Xác nhận bằng thực nghiệm 2026-11-17 và 2026-11-18]** `market.FLAG` gửi cờ của cả bốn sàn (`HOSE`, `HNX`, `UPCOM`, `DER`) và chỉ khi đổi trạng thái. Các giá trị cờ đã thấy: **`ATO`, `LO`, `BREAK`, `ATC`, `C`**. Giờ trong bảng là thời điểm `t` của thông điệp cờ (giờ Việt Nam):
@@ -74,9 +79,23 @@ Quy ước: **[Xác nhận]** = có trong tài liệu SSI đã đọc; **[Giả 
   Tên cờ liên tục của cả ba sàn là `LO`. HNX **không** có `ATO` (vào thẳng `LO` lúc 09:00:00) và **không** có cờ `PLO`: sau `ATC` nó chuyển thẳng sang `C` lúc 14:45 (cả hai ngày). UPCOM không có `ATC` và đóng cửa lúc 15:00.
 - **[Xác nhận bằng thực nghiệm 2026-11-18]** Thông điệp cờ của UPCOM đến muộn hơn HOSE/HNX khoảng 1 giây tại các mốc đổi phiên (`BREAK` 11:30:01, `LO` 13:00:01) và `LO` buổi sáng lúc 09:00:05 (HNX 09:00:00). Hệ quả: quote đầu phiên chiều của UPCOM mang `t` = 13:00:00 nằm trước cờ `LO` 13:00:01 nên bị gán `BREAK` (18/11: 308 snapshot của 117 mã, tất cả có `t` đúng 13:00:00.000, nhận 2 đến 5 giây sau đó); HOSE/HNX có cờ `LO` đóng dấu 13:00:00 nên không gặp hiện tượng này.
 - **[Xác nhận bằng thực nghiệm 2026-11-17]** Danh sách mã theo sàn từ REST `securitiesByBoard`, chỉ giữ `stockType == "Stock"`: **HOSE 410, HNX 299, UPCOM 808** mã (`hose_all.txt`, `hnx_all.txt`, `upcom_all.txt`); không mã nào nằm ở hai sàn.
-- **[Xác nhận bằng thực nghiệm 2026-11-17] Lỗi của cột `book_snapshot.session_flag`:** collector gắn cờ của HOSE cho **mọi** mã nên cột này sai với mã HNX/UPCOM. Bằng chứng trên CSDL thu: 2060 snapshot mang cờ `C` (cờ đóng cửa của HOSE lúc 14:45:01) trong khi UPCOM vẫn giao dịch liên tục đến 15:00 (cờ hiệu lực của UPCOM lúc đó là `LO`). **Lớp phân tích bỏ qua cột này.**
+- **[Xác nhận bằng thực nghiệm 2026-11-17 và 2026-11-26] Collector hiện tại gắn cờ của HOSE cho mọi mã, nên cột `book_snapshot.session_flag` sai với mã HNX và UPCOM.**
+  - Mã: `collector/pipeline.py` lấy `board = ref.board if ref else config.DEFAULT_BOARD` (`"HOSE"`) rồi gắn cờ mới nhất của sàn đó; `market_ref` có 0 dòng (không có frame `market.<mã>`), nên mọi snapshot nhận cờ của HOSE.
+  - Bảng `session_flag` **có phân biệt sàn**: cột `board` lấy từ trường `b` của `market.flag`; ngày 26/11 có 35 dòng của HOSE, HNX, UPCOM và DER. Lỗi chỉ ở cột `book_snapshot.session_flag`.
+  - 17/11: 2060 snapshot mang cờ `C` (cờ đóng cửa của HOSE lúc 14:45:01) trong khi UPCOM vẫn giao dịch liên tục đến 15:00 (cờ hiệu lực của UPCOM lúc đó là `LO`).
+  - 26/11 (đếm trên bản sao DB đầy đủ, chỉ đọc; nhóm theo sàn của mã trong `symbol_board`, khung giờ theo `received_at`):
+
+| Khung giờ nhận | Cờ của từng sàn trong `session_flag` | Cờ lưu trong snapshot (số snapshot) |
+|---|---|---|
+| 09:00:10-09:14:55 | HOSE `ATO`; HNX, UPCOM `LO` | HOSE `ATO` 20.927; **HNX `ATO` 6.899; UPCOM `ATO` 5.364** |
+| 14:30:10-14:44:55 | HOSE, HNX `ATC`; UPCOM `LO` | HOSE `ATC` 23.220; HNX `ATC` 2.342; **UPCOM `ATC` 1.829** |
+| 14:45:10-15:00:00 | HOSE `C`; UPCOM `LO` | **UPCOM `C` 2.003** |
+
+  - Cả ngày 26/11: UPCOM có 11.390 snapshot mang `ATO` và 1.875 mang `ATC` dù sàn này không có hai cờ đó; HNX có 13.059 snapshot mang `ATO` dù không có phiên ATO.
+  - **Lớp phân tích bỏ qua cột này** và dùng cờ hiệu lực theo sàn (bên dưới).
 
 **[Kiểm tra] còn lại:**
+- Ngày 26/11 có 332 snapshot (mã HNX) cờ rỗng, nhận từ 08:59:59.050 đến 09:00:00.027, đều trước snapshot đầu tiên có cờ (09:00:00.050). Khả năng là lúc đó collector chưa có cờ HOSE nào trong ngày; chưa chứng minh [Kiểm tra].
 - Cờ của HNX sau 14:45 ngoài `C`: quy chế có phiên `PLO` 14:45-15:00 nhưng cả 17/11 và 18/11 dữ liệu chuyển thẳng sang `C`.
 - Cờ của DER không được dùng (phái sinh không nằm trong phạm vi).
 - Ngày nghỉ lễ và ngày có phiên đặc biệt.
