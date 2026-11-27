@@ -57,7 +57,7 @@ def _episodes(path: str, day: date, board: str | None, symbol: str | None = None
 def _status(path: str) -> pd.DataFrame:
     conn = q.connect_ro(path)
     try:
-        return q.data_status(conn, now=datetime.now(config.TZ))
+        return q.data_status(conn, now=datetime.now(config.TZ), newest_stored=lambda: _call(path, "newest_stored_at"))
     finally:
         conn.close()
 

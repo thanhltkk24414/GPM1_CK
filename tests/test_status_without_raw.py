@@ -45,6 +45,21 @@ def test_a_database_without_raw_frames_has_data_and_a_last_update_time(tmp_path)
     assert row["last_received_at"] == datetime.fromisoformat(newest)
 
 
+def test_the_last_update_is_the_newest_receive_time_not_the_last_stored_row(tmp_path):
+    """data_sample is written symbol by symbol, so its last row is not the newest one."""
+    path = _database(tmp_path)
+    conn = sqlite3.connect(path)
+    for table in ("trade_tick", "book_snapshot"):                                  # an early row stored last
+        columns = ", ".join(r[1] for r in conn.execute(f"PRAGMA table_info({table})") if r[1] != "id")
+        conn.execute(f"INSERT INTO {table} ({columns}) SELECT {columns} FROM {table} ORDER BY received_at LIMIT 1")
+    conn.commit()
+    newest = max(conn.execute(f"SELECT MAX(received_at) FROM {t}").fetchone()[0] for t in ("trade_tick", "book_snapshot"))
+    last_rows = [conn.execute(f"SELECT received_at FROM {t} ORDER BY rowid DESC LIMIT 1").fetchone()[0] for t in ("trade_tick", "book_snapshot")]
+    conn.close()
+    assert max(last_rows) < newest
+    assert _status(path).iloc[0]["last_received_at"] == datetime.fromisoformat(newest)
+
+
 @pytest.mark.parametrize("day", [None, S.DAY, NOW.date()], ids=["no-day", "past-day", "today"])
 def test_the_status_of_a_database_without_raw_frames_is_not_no_data(tmp_path, day):
     status = v.connection_status(_status(_database(tmp_path)), NOW, day=day)

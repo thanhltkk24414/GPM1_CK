@@ -17,7 +17,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, time
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 import pandas as pd
 
@@ -711,7 +711,15 @@ def data_gaps(conn: sqlite3.Connection, day: date) -> pd.DataFrame:
 
 
 # ------------------------------------------------------------------------------------------ (e) status
-def data_status(conn: sqlite3.Connection, now: datetime | None = None, window_minutes: int = 5) -> pd.DataFrame:
+def newest_stored_at(conn: sqlite3.Connection) -> str | None:
+    """The newest receive time of trade_tick and book_snapshot, None without rows. It reads both tables whole (no index on received_at; about a second on
+    the full database), so the dashboard asks for it through its cache."""
+    newest = [_rows(conn, f"SELECT MAX(received_at) AS newest FROM {t}") for t in ("trade_tick", "book_snapshot")]
+    return max((r[0]["newest"] for r in newest if r and r[0]["newest"]), default=None)
+
+
+def data_status(conn: sqlite3.Connection, now: datetime | None = None, window_minutes: int = 5,
+                newest_stored: Callable[[], str | None] | None = None) -> pd.DataFrame:
     """One row describing how fresh the collected data is, for the dashboard's connection status.
 
     Columns: last_received_at (newest raw_message; without raw frames the newest receive time of trade_tick and book_snapshot), age_seconds
@@ -734,8 +742,7 @@ def data_status(conn: sqlite3.Connection, now: datetime | None = None, window_mi
     event = _rows(conn, "SELECT event, ts FROM collector_events ORDER BY id DESC LIMIT 1")
     last_ts = last[0]["received_at"] if last else None
     if last_ts is None:                                                    # an export without raw frames: the newest stored row says how recent the data is
-        newest = [_rows(conn, f"SELECT received_at FROM {t} ORDER BY rowid DESC LIMIT 1") for t in ("trade_tick", "book_snapshot")]
-        last_ts = max((r[0]["received_at"] for r in newest if r), default=None)
+        last_ts = newest_stored() if newest_stored else newest_stored_at(conn)
     has_data = any(_rows(conn, f"SELECT 1 FROM {t} LIMIT 1") for t in ("trade_tick", "book_snapshot", "metrics_1m"))
     age = (now - datetime.fromisoformat(last_ts).astimezone(config.TZ)).total_seconds() if last_ts else float("nan")
     return _frame({
