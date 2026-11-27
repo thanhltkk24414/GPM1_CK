@@ -34,18 +34,31 @@ python -m venv .venv
 pip install -e ".[dev,app]"
 ```
 
-Trên macOS/Linux dùng `source .venv/bin/activate`. Cần Python từ 3.10. Nhóm `dev` là pytest; nhóm `app` là pandas, plotly và streamlit (Streamlit ghim `>=1.67,<1.68`).
+Trên macOS/Linux dùng `source .venv/bin/activate`. Cần Python từ 3.11 để chạy đủ bộ test (một số test dùng `tomllib`); đã kiểm trên Python 3.13. Nhóm `dev` là pytest; nhóm `app` là pandas, plotly và streamlit (Streamlit ghim `>=1.67,<1.68`).
 
 ## Chạy thử nhanh không cần khóa SSI
 
-Không cần khóa SSI, không cần `.env`, không cần mạng: gói nộp có `data_sample/liquidity_lens_sample.db` (DB trích từ dữ liệu thu thật ngày 18-19/11/2026, 40 mã, không phải toàn thị trường; xem `data_sample/README.md`). File DB mẫu **có trong gói zip nhưng không nằm trong Git** (`.gitignore`; lớn hơn 100 MB), nên bản lấy từ Git không có nó: dùng gói zip hoặc DB đầy đủ (mục [DB đầy đủ](#db-đầy-đủ-không-kèm-raw_message)).
+Không cần khóa SSI và không cần `.env`; chỉ bước `pip install` cần mạng để tải gói. Gói nộp có `data_sample/liquidity_lens_sample.db` (DB trích từ dữ liệu thu thật ngày 18-19/11/2026, 40 mã, không phải toàn thị trường; xem `data_sample/README.md`). File DB mẫu **có trong gói zip nhưng không nằm trong Git** (`.gitignore`; lớn hơn 100 MB), nên bản lấy từ Git không có nó: dùng gói zip hoặc DB đầy đủ (mục [DB đầy đủ](#db-đầy-đủ-không-kèm-raw_message)).
+
+Giải nén zip, mở terminal trong thư mục `K244141644_LeTranKimThanh_SSI_FinTech` vừa giải nén.
 
 ```
+# Windows (PowerShell)
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev,app]"
-PYTHONPATH=src pytest -q          # PowerShell: $env:PYTHONPATH = "src"; pytest -q
+$env:PYTHONPATH = "src"; pytest -q
 ```
+
+```
+# macOS/Linux
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev,app]"
+PYTHONPATH=src pytest -q
+```
+
+Bộ test chạy vài phút, không cần khóa. Nếu PowerShell chặn script kích hoạt, chạy `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` rồi kích hoạt lại.
 
 Chạy dashboard với DB mẫu (dashboard nhận đường dẫn DB qua biến môi trường `LL_DB_PATH`, hoặc ô "Cơ sở dữ liệu SQLite" ở thanh bên; không có tham số `--db`):
 
@@ -173,7 +186,14 @@ Chạy `materialize.py` cho từng ngày (ngày hiệu chỉnh ngưỡng trướ
 ## DB đầy đủ (không kèm raw_message)
 
 - Tệp `liquidity_lens_full_20261126.db`, 905.523.200 byte (863,6 MB), không nằm trong repo hay gói zip. Tải từ Google Drive: **TODO: dán link Drive**
-- SHA-256: `2372365a9f7ae3bd943f38d68530e85c8706088234ba006899fa4c26e4dcc8bb` (kiểm trên PowerShell: `Get-FileHash <tệp> -Algorithm SHA256`).
+- SHA-256: `2372365a9f7ae3bd943f38d68530e85c8706088234ba006899fa4c26e4dcc8bb`
+- **Kiểm hash sau khi tải về** (đứng trong thư mục chứa tệp). PowerShell in `True` nếu khớp:
+
+```
+(Get-FileHash .\liquidity_lens_full_20261126.db -Algorithm SHA256).Hash -eq "2372365a9f7ae3bd943f38d68530e85c8706088234ba006899fa4c26e4dcc8bb"
+```
+
+  Linux: `sha256sum liquidity_lens_full_20261126.db`; macOS: `shasum -a 256 liquidity_lens_full_20261126.db`; so chuỗi in ra với SHA-256 ở trên. Không khớp thì tệp tải lỗi hoặc không phải bản này.
 - Dữ liệu thu thật các ngày 18, 19, 20, 23, 25 và 26/11/2026 (24/11 chỉ có `collector_events`; 20/11 là phiên một phần). Mọi bảng và index giữ nguyên, riêng bảng `raw_message` để trống.
 - Tạo bằng `python scripts/export_full_db.py --db <bản sao của DB> --out <tệp mới>`. Chạy dashboard: đặt `LL_DB_PATH` trỏ tới tệp này rồi `streamlit run src/liquidity_lens/app/dashboard.py --server.address localhost`.
 
@@ -207,7 +227,9 @@ Số liệu của mục này lấy từ [reports/tables_2026-11-26/](reports/tab
 **Dữ liệu và chỉ số**
 
 - **Sổ lệnh chỉ 3 mức giá đầu** được lưu và dùng cho chỉ số (frame có tới 10 mức). Mọi chỉ số mô tả phần sổ nhìn thấy, không phải toàn bộ sổ.
-- **`book_snapshot.session_flag` sai với HNX và UPCOM** (collector gắn cờ HOSE cho mọi mã). Lớp phân tích bỏ qua cột này và dùng cờ hiệu dụng theo sàn từ bảng `session_flag`. Cờ UPCOM đến trễ khoảng 1 giây ở vài mốc nên một ít snapshot đầu phiên chiều bị gán `BREAK`.
+- **Cột `book_snapshot.session_flag` là cờ lưu lúc thu, không đáng tin cho HNX và UPCOM**: collector gắn cờ của HOSE cho mọi mã. Không dùng cột này khi tự truy vấn DB. Chỉ số theo phút, bảng slippage, bảng thống kê theo sàn và dashboard dùng **cờ hiệu lực** theo sàn của mã (`analytics.materialize.effective_flag_at`, dựng từ bảng `session_flag`, lịch niêm yết khi chưa có cờ hoặc cờ `BREAK` bị kẹt). Chỗ duy nhất đọc cột lưu sẵn là thống kê chẩn đoán trong `data/report.py`: bảng "Snapshots by STORED session flag column" mà `scripts/materialize.py` in ra (có ghi rõ không hợp lệ cho HNX và UPCOM); `scripts/replay_capture.py` cũng in số đếm này trong JSON.
+  - Ví dụ phiên 26/11 (`docs/design.md` mục 1.1): 09:00:10-09:14:55 có 6.899 snapshot HNX và 5.364 snapshot UPCOM mang `ATO` trong khi hai sàn đang `LO`; 14:30:10-14:44:55 có 1.829 snapshot UPCOM mang `ATC`; 14:45:10-15:00:00 có 2.003 snapshot UPCOM mang `C` dù còn `LO`. Cả ngày, UPCOM có 11.390 snapshot mang `ATO` và 1.875 mang `ATC`, HNX có 13.059 snapshot mang `ATO`, đều là cờ sàn đó không có.
+- Cờ UPCOM đến trễ khoảng 1 giây ở vài mốc nên một ít snapshot đầu phiên chiều bị gán `BREAK`.
 - **`market_ref` rỗng 100%** (không có trần, sàn, tham chiếu qua WebSocket), nên kiểm tra `OUT_OF_BAND` không chạy.
 - **Bước giá** dùng cho `spread_ticks` lấy từ tài liệu của công ty chứng khoán (`docs/design.md` mục 16), cần đối chiếu lại khi quy chế đổi; dữ liệu không có cột phân biệt ETF hay chứng chỉ quỹ có mã 3 ký tự.
 - **Thanh phút và z-score**: snapshot trùng khung trước không được lưu, nên phút mà sổ không đổi không có thanh; cửa sổ z-score là 30 thanh, không phải 30 phút (trung vị 31-32 phút, p99 118-128 phút tùy phiên, bảng `07_be_rong_cua_so.csv`).
