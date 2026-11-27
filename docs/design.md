@@ -321,7 +321,7 @@ NEO/SSI là lõi dữ liệu; có lớp logic tài chính; sản phẩm chạy �
 
 Mục này mô tả cách chạy cho một phiên giao dịch. Các điểm đánh dấu [Giả định] chưa được kiểm chứng.
 
-1. **Chuẩn bị một lần:** `python -m venv .venv`, kích hoạt, `pip install -e ".[dev]"`. Tạo tệp `.env` ở thư mục gốc dự án với hai dòng `SSI_API_KEY=...` và `SSI_API_SECRET=...` (tệp đã bị `.gitignore`; `.env.example` chỉ chứa tên biến, không có giá trị).
+1. **Chuẩn bị một lần:** `python -m venv .venv`, kích hoạt, `pip install -e ".[dev,app]"`. Tạo tệp `.env` ở thư mục gốc dự án với hai dòng `SSI_API_KEY=...` và `SSI_API_SECRET=...` (tệp đã bị `.gitignore`; `.env.example` chỉ chứa tên biến, không có giá trị).
 2. **Nạp khóa:** collector và `scripts/smoke_test.py` **tự đọc `.env`** ở thư mục gốc bằng `liquidity_lens.envfile` (thư viện chuẩn, không dùng python-dotenv). Trên PowerShell không cần `$env:...` hay nạp thủ công. Biến đã đặt sẵn trong shell có giá trị thì được giữ nguyên, `.env` không ghi đè; giá trị không bao giờ được in ra.
 3. **Giờ bắt đầu khuyến nghị: 08:45 [Giả định].** Cờ phiên chỉ được gửi khi đổi trạng thái, nên cần kết nối trước giờ mở cửa để bắt cờ ATO (09:00) và `LO` (09:15); lần smoke test ngày 2026-11-17 bắt đầu 09:05 nên không thấy ATO.
 4. **Chạy (PowerShell, từ thư mục gốc dự án):**

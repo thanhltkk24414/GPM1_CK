@@ -4,7 +4,7 @@
 Đọc `docs/design.md` (spec) và `docs/superpowers/plans/` (kế hoạch) trước khi làm. Tài liệu API SSI đã lưu trong `docs/ssi/` (nếu có): chỉ dựa vào đó, không đoán.
 
 ## Lệnh
-- Cài: `python -m venv .venv`, kích hoạt (Windows: `.venv\Scripts\activate`; macOS/Linux: `source .venv/bin/activate`), `pip install -e ".[dev]"`
+- Cài: `python -m venv .venv`, kích hoạt (Windows: `.venv\Scripts\activate`; macOS/Linux: `source .venv/bin/activate`), `pip install -e ".[dev,app]"`
 - Test: `PYTHONPATH=src pytest -q` (PowerShell: `$env:PYTHONPATH = "src"; pytest -q`). Phải có `PYTHONPATH=src`: vài test chạy script con (`scripts/*.py`) và các script đó import `liquidity_lens` từ bản cài editable, có thể là checkout khác (ví dụ worktree) và thiếu code mới.
 
 ## Quy tắc bắt buộc

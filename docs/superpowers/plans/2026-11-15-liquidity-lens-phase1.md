@@ -73,7 +73,7 @@ def test_defaults():
 ```
 - [ ] **Step 2: Run** `pytest tests/test_config.py -v` → FAIL (`ModuleNotFoundError`).
 - [ ] **Step 3: Implement** `pyproject.toml` (src layout, deps `tzdata`, dev extra `pytest`; `pythonpath=["src"]` trong cấu hình pytest), `.gitignore` (`.env`, `.venv/`, `data/*.db*`, `__pycache__/`), `.env.example` (chỉ tên `SSI_API_KEY=`, `SSI_API_SECRET=`), `config.py` với bốn hằng trên (`DB_PATH` đọc từ biến `LL_DB_PATH` nếu có), `README.md` khung (cài đặt, chạy test, link `docs/design.md`).
-- [ ] **Step 4: Run** `pip install -e ".[dev]" && pytest -q` → 1 passed.
+- [ ] **Step 4: Run** `pip install -e ".[dev,app]" && pytest -q` → 1 passed.
 - [ ] **Step 5: Verify ignore** `git init && git check-ignore .env data/x.db` → in ra cả hai đường dẫn.
 - [ ] **Step 6: Commit** `git add -A && git commit -m "chore: scaffold project"`
 

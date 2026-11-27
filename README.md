@@ -38,7 +38,7 @@ Trên macOS/Linux dùng `source .venv/bin/activate`. Cần Python từ 3.10. Nh�
 
 ## Chạy thử nhanh không cần khóa SSI
 
-Không cần khóa SSI, không cần `.env`, không cần mạng: gói nộp có `data_sample/liquidity_lens_sample.db` (DB trích từ dữ liệu thu thật ngày 18-19/11/2026, 40 mã, không phải toàn thị trường; xem `data_sample/README.md`).
+Không cần khóa SSI, không cần `.env`, không cần mạng: gói nộp có `data_sample/liquidity_lens_sample.db` (DB trích từ dữ liệu thu thật ngày 18-19/11/2026, 40 mã, không phải toàn thị trường; xem `data_sample/README.md`). File DB mẫu **có trong gói zip nhưng không nằm trong Git** (`.gitignore`; lớn hơn 100 MB), nên bản lấy từ Git không có nó: dùng gói zip hoặc DB đầy đủ (mục [DB đầy đủ](#db-đầy-đủ-không-kèm-raw_message)).
 
 ```
 python -m venv .venv
@@ -52,13 +52,15 @@ Chạy dashboard với DB mẫu (dashboard nhận đường dẫn DB qua biến 
 ```
 # PowerShell
 $env:LL_DB_PATH = "data_sample\liquidity_lens_sample.db"
-streamlit run src/liquidity_lens/app/dashboard.py
+streamlit run src/liquidity_lens/app/dashboard.py --server.address localhost
 ```
 
 ```
 # macOS/Linux
-LL_DB_PATH=data_sample/liquidity_lens_sample.db streamlit run src/liquidity_lens/app/dashboard.py
+LL_DB_PATH=data_sample/liquidity_lens_sample.db streamlit run src/liquidity_lens/app/dashboard.py --server.address localhost
 ```
+
+`--server.address localhost` để Streamlit chỉ nhận kết nối từ chính máy đang chạy (mặc định nó lắng nghe trên mọi địa chỉ mạng).
 
 Dashboard hiện dòng nhãn "Đang xem dữ liệu mẫu trích (40 mã, 18-19/11/2026), không phải toàn thị trường." và ghi "DB mẫu: không có luồng trực tiếp" ở mục trạng thái kết nối. Các lệnh cần khóa SSI (collector, `smoke_test.py`, `reconcile_run.py`) không chạy được nếu thiếu `SSI_API_KEY` và `SSI_API_SECRET`; các phần còn lại (test, dashboard, `materialize.py`, `export_report_tables.py` trên DB có dữ liệu) không cần khóa.
 
@@ -118,13 +120,21 @@ python scripts/export_report_tables.py --db data/liquidity_lens.db --out reports
 
 Sinh 12 bảng CSV (UTF-8 có BOM) và `report_tables.md`. Nếu bảng `alerts` của một ngày không khớp số đếm theo ngưỡng hiện hành, script ghi cảnh báo lớn ở đầu `report_tables.md`, in lỗi ra stderr và thoát với mã 3 (các tệp vẫn được ghi để kiểm tra); khi đó chạy lại `materialize.py` cho ngày đó.
 
+Ba bảng bổ sung (13: tỷ lệ vượt ngưỡng theo sàn, trong và ngoài mẫu; 14: độ trễ thô; 15: sự kiện collector) và `report_tables_extra.md` được tạo bằng:
+
+```
+python scripts/export_extra_tables.py --db data/liquidity_lens.db --out reports/tables
+```
+
+Trang "Phương pháp & giới hạn" lấy số đánh giá ngoài mẫu từ bảng 13 và 05 của thư mục `reports/tables*` mới nhất; số liệu của đồ án nằm ở [reports/tables_2026-11-26/](reports/tables_2026-11-26/).
+
 **6. Dashboard** (chỉ đọc DB; nên chạy trên bản sao DB trong giờ giao dịch):
 
 ```
-streamlit run src/liquidity_lens/app/dashboard.py
+streamlit run src/liquidity_lens/app/dashboard.py --server.address localhost
 ```
 
-Đặt đường dẫn DB bằng biến môi trường `LL_DB_PATH` hoặc ô nhập ở thanh bên. Ba trang: xếp hạng thanh khoản, chi tiết mã (`?ma=FPT` mở thẳng hộp chi tiết), cảnh báo.
+Đặt đường dẫn DB bằng biến môi trường `LL_DB_PATH` hoặc ô nhập ở thanh bên. Năm trang: xếp hạng thanh khoản, chi tiết mã (`?ma=FPT` mở thẳng hộp chi tiết), cảnh báo, kiểm chứng dữ liệu (đọc các bảng trong `docs/validation/`), phương pháp và giới hạn.
 
 **7. Kiểm thử**:
 
@@ -157,19 +167,53 @@ Chạy `materialize.py` cho từng ngày (ngày hiệu chỉnh ngưỡng trướ
 ## Dữ liệu mẫu và dữ liệu thật
 
 - `tests/fixtures/` và các DB dựng trong test là **dữ liệu mẫu có nhãn** (mã bịa như AAA, H1, U1; số bịa; mẫu cấu trúc theo tài liệu SSI). Không phải dữ liệu thị trường và không dùng để phân tích.
-- `data_sample/` (trong gói nộp) là DB rút gọn **trích từ dữ liệu thu thật** ngày 18-19/11/2026 (40 mã, không phải toàn bộ), kèm `README.md` và `symbols.txt`; tạo bởi `scripts/build_data_sample.py`, còn gói nộp do `scripts/make_submission.py` tạo (ngoài thư mục dự án, có quét khóa).
+- `data_sample/` (trong gói nộp) là DB rút gọn **trích từ dữ liệu thu thật** ngày 18-19/11/2026 (40 mã, không phải toàn bộ), kèm `README.md` và `symbols.txt` (Git chỉ giữ hai tệp này, không giữ tệp `.db`); tạo bởi `scripts/build_data_sample.py`, còn gói nộp do `scripts/make_submission.py` tạo (ngoài thư mục dự án, có quét khóa).
 - Dữ liệu thu thật nằm ở `data/liquidity_lens.db` (không commit, `.gitignore`). Phiên 2026-11-17 là phiên dượt (collector bắt đầu muộn) và bị loại khỏi bảng báo cáo.
+
+## DB đầy đủ (không kèm raw_message)
+
+- Tệp `liquidity_lens_full_20261126.db`, 905.523.200 byte (863,6 MB), không nằm trong repo hay gói zip. Tải từ Google Drive: **TODO: dán link Drive**
+- SHA-256: `2372365a9f7ae3bd943f38d68530e85c8706088234ba006899fa4c26e4dcc8bb` (kiểm trên PowerShell: `Get-FileHash <tệp> -Algorithm SHA256`).
+- Dữ liệu thu thật các ngày 18, 19, 20, 23, 25 và 26/11/2026 (24/11 chỉ có `collector_events`; 20/11 là phiên một phần). Mọi bảng và index giữ nguyên, riêng bảng `raw_message` để trống.
+- Tạo bằng `python scripts/export_full_db.py --db <bản sao của DB> --out <tệp mới>`. Chạy dashboard: đặt `LL_DB_PATH` trỏ tới tệp này rồi `streamlit run src/liquidity_lens/app/dashboard.py --server.address localhost`.
 
 ## Hạn chế đã biết
 
-- **Ít phiên dữ liệu**: mới có phiên 18/11 là phiên đầy đủ. Ngưỡng cảnh báo (p95/p99) đang hiệu chỉnh và đánh giá trong mẫu, ghi nhãn "ngưỡng tạm thời"; chốt khi có từ 4 phiên và kiểm tra ngoài mẫu.
-- **Sổ lệnh chỉ 3 mức giá đầu** được lưu và dùng cho chỉ số (frame có tới 10 mức; `raw_message` giữ đủ). Mọi chỉ số mô tả phần sổ nhìn thấy, không phải toàn bộ sổ.
+Số liệu của mục này lấy từ [reports/tables_2026-11-26/](reports/tables_2026-11-26/) và [docs/design.md](docs/design.md).
+
+**Phiên dữ liệu**
+
+| Phiên | Tình trạng | Đối chiếu khối lượng với `securitiesSummary` (15 mã) |
+|---|---|---|
+| 18/11 | không có khoảng đứt trong giờ giao dịch | 15/15 khớp |
+| 19/11 | không có khoảng đứt trong giờ giao dịch | 15/15 khớp |
+| 20/11 | **phiên một phần**: không có frame quote hay trade từ 13:00 đến 14:17 (78 phút); khoảng hụt `total_vol` 183.285.100 cổ phiếu ở 555 mã | 0/15 khớp, do mất dữ liệu |
+| 23/11 | không có khoảng đứt trong giờ giao dịch | 15/15 khớp |
+| 24/11 | **ngày nghỉ lễ**: không có phiên, chỉ có sự kiện kết nối của collector | không có |
+| 25/11 | mất 13:00:00-13:01:42; khoảng hụt `total_vol` 6.290.700 cổ phiếu ở 319 mã | 0/15 khớp; chênh của cả 15 mã bằng đúng khoảng hụt `total_vol` của mã đó |
+| 26/11 | không có khoảng đứt kết nối trong giờ giao dịch; hụt `total_vol` 37.400 cổ phiếu ở 5 mã HOSE | 14/15 khớp; FPT thiếu 8.500 cổ phiếu, bằng khoảng hụt của FPT |
+
+- **Ít phiên**: 6 ngày có dữ liệu giao dịch, trong đó 20/11 là phiên một phần. Không đủ để nói gì về tính ổn định dài hạn; chưa có phiên đặc biệt nào được xét.
+- **Dữ liệu mất không khôi phục được**: không điền, không nội suy.
+- **Đối chiếu chỉ 15 mã mỗi ngày** (5 mã giá trị khớp cao nhất mỗi sàn); các mã khác chưa được kiểm chứng. Khối lượng theo chỉ số lệch với dữ liệu thu cả ở ngày không đứt và chưa giải thích được [Kiểm tra].
+
+**Ngưỡng cảnh báo**
+
+- Phương pháp variant c (z chuẩn với sàn mẫu số: spread không nhỏ hơn 10% của |trung bình| và 1 bước giá; OBI3 không nhỏ hơn 0,05829; volume không nhỏ hơn 10% của |trung bình| và 1.000 cổ phiếu, chỉ tính z khi cửa sổ có ít nhất 8 thanh có khớp), **hiệu chỉnh trên 18, 19, 23 và 25/11**. WATCH = p95, ALERT = p99 của |z|: OBI3 2,5127 / 3,9878; spread 1,4848 / 2,4823; volume 2,4567 / 7,6052.
+- Bốn phiên đó là **trong mẫu**: tỷ lệ vượt ngưỡng xấp xỉ 5% và 1% theo cấu trúc, không phải kiểm định. 25/11 được đưa vào dù đối chiếu cấp mã 0/15 khớp; đây là một nới lỏng điều kiện, ghi ở `docs/design.md` mục 2.1.
+- **Đánh giá ngoài mẫu hiện chỉ có 26/11** (20/11 cũng không dùng để hiệu chỉnh nhưng là phiên một phần, nằm trước ngày hiệu chỉnh cuối). Tỷ lệ thanh vượt WATCH / ALERT ngày 26/11, trong ngoặc là trung bình các phiên hiệu chỉnh: OBI3 4,75% / 0,91% (5,00% / 1,00%); spread 6,23% / 1,39% (5,01% / 1,00%); volume 5,13% / 0,82% (5,00% / 1,00%). Tỷ lệ thanh có ít nhất một cảnh báo là 7,48% (phiên hiệu chỉnh: 6,38%-6,62%). Một phiên chưa đủ để kết luận ngưỡng ổn định, cũng chưa biết vì sao spread vượt ngưỡng nhiều hơn.
+- ALERT cần ít nhất 2 phút liên tiếp, nên đột biến chỉ ở một phút luôn là WATCH; mã chưa khớp lũy kế 0,5 tỷ đồng trong ngày thì không có cảnh báo.
+
+**Dữ liệu và chỉ số**
+
+- **Sổ lệnh chỉ 3 mức giá đầu** được lưu và dùng cho chỉ số (frame có tới 10 mức). Mọi chỉ số mô tả phần sổ nhìn thấy, không phải toàn bộ sổ.
 - **`book_snapshot.session_flag` sai với HNX và UPCOM** (collector gắn cờ HOSE cho mọi mã). Lớp phân tích bỏ qua cột này và dùng cờ hiệu dụng theo sàn từ bảng `session_flag`. Cờ UPCOM đến trễ khoảng 1 giây ở vài mốc nên một ít snapshot đầu phiên chiều bị gán `BREAK`.
-- **`market_ref` rỗng 100%** (không có trần, sàn, tham chiếu qua WebSocket), nên kiểm tra `OUT_OF_BAND` không chạy; **`spread_ticks` rỗng** vì chưa có bảng bước giá được xác minh [Kiểm tra].
-- **Thanh phút và z-score**: snapshot trùng khung trước không được lưu, nên phút mà sổ không đổi không có thanh; cửa sổ z-score là 30 thanh (trung vị khoảng 31 phút, p99 khoảng 118 phút). z của spread có sàn σ 10% của |μ|; z của volume chưa xử lý (chuỗi thưa, đuôi nặng).
+- **`market_ref` rỗng 100%** (không có trần, sàn, tham chiếu qua WebSocket), nên kiểm tra `OUT_OF_BAND` không chạy.
+- **Bước giá** dùng cho `spread_ticks` lấy từ tài liệu của công ty chứng khoán (`docs/design.md` mục 16), cần đối chiếu lại khi quy chế đổi; dữ liệu không có cột phân biệt ETF hay chứng chỉ quỹ có mã 3 ký tự.
+- **Thanh phút và z-score**: snapshot trùng khung trước không được lưu, nên phút mà sổ không đổi không có thanh; cửa sổ z-score là 30 thanh, không phải 30 phút (trung vị 31-32 phút, p99 118-128 phút tùy phiên, bảng `07_be_rong_cua_so.csv`).
 - **Khớp mở cửa HOSE và khớp ATC** nằm trong `trade_tick` nhưng không nằm trong volume thanh; giao dịch thỏa thuận (`put`) không được thu.
-- **Ý nghĩa trường `si`** (mua hay bán chủ động) chưa xác minh [Kiểm tra]. Chưa xét ngày lễ và phiên đặc biệt.
-- **Đối chiếu `securitiesSummary`**: 15/15 mã khớp tuyệt đối ngày 18/11; tổng theo chỉ số lệch nhẹ và chưa giải thích được [Kiểm tra] (phạm vi của `totalMatch` chỉ số chưa rõ).
-- **Kết nối**: collector tự kết nối lại; các khoảng đứt được ghi trong `collector_events` và thống kê trong bảng báo cáo. Mỗi `apiKey` một phiên.
+- **Độ trễ**: đồng hồ máy thu lệch so với giờ sàn và độ lệch thay đổi trong ngày, nên bảng `14_do_tre.csv` là số thô, chưa trừ độ lệch, không đọc như độ trễ mạng. Thanh phút gán theo giờ sàn nên tin đến muộn vẫn vào đúng phút.
+- **Ý nghĩa trường `si`** (mua hay bán chủ động) chưa xác minh [Kiểm tra]. Chỉ ngày lễ 24/11 được khai báo (`config.MARKET_HOLIDAYS`); ngày lễ khác bị coi là ngày giao dịch.
+- **Kết nối**: collector tự kết nối lại, gồm cả khi kết nối còn mở nhưng im lặng 90 giây trong 09:00-11:30 và 13:00-14:45; im lặng ngoài hai khung đó không được canh. Các khoảng đứt được ghi trong `collector_events`. Mỗi `apiKey` một phiên.
 
 Danh sách đầy đủ và các điểm còn `[Kiểm tra]`: [docs/design.md](docs/design.md).
