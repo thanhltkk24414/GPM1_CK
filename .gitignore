@@ -7,3 +7,13 @@ __pycache__/
 data/smoke/
 data_sample/*.db
 data_sample/*.partial
+scratch/
+.env.*
+!.env.example
+*.zip
+*.db
+*.db-shm
+*.db-wal
+# leading slash: only the data folder at the root, not the package src/liquidity_lens/data/
+/data/
+backup/
