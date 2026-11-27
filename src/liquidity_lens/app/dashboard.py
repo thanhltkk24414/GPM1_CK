@@ -648,8 +648,8 @@ def main() -> None:
         days = _call(path, "available_days")
         if days.empty:
             status_caption = _topbar(status_row, sample, None)
-            if int(status_row.iloc[0]["frames_total"]) > 0:
-                st.info("Cơ sở dữ liệu có khung dữ liệu thô nhưng chưa có chỉ số theo phút. Chạy "
+            if int(status_row.iloc[0]["frames_total"]) > 0 or bool(status_row.iloc[0]["has_data"]):
+                st.info("Cơ sở dữ liệu có dữ liệu thu nhưng chưa có chỉ số theo phút. Chạy "
                         "`python scripts/materialize.py --date YYYY-MM-DD` rồi bấm 'Làm mới dữ liệu'.")
             else:
                 st.info("Cơ sở dữ liệu chưa có dữ liệu. Chạy collector để thu dữ liệu, rồi chạy scripts/materialize.py.")

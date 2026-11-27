@@ -68,10 +68,16 @@ def connection_status(status: pd.DataFrame, now: datetime, sample: bool = False,
     any other viewed day before today is a collected, finished session ("Dữ liệu lịch sử"), whatever today is (a holiday today does not make 23/11 a holiday);
     only the viewed day = today gets the live states (receiving, lost, lunch, closed)."""
     row = status.iloc[0]
+    has_data = bool(row.get("has_data", False))                          # rows in trade_tick, book_snapshot or metrics_1m (queries.data_status)
     if sample and (int(row["frames_total"]) == 0 or pd.isna(row["last_received_at"])):
         return ConnectionStatus("idle", "DB mẫu: không có luồng trực tiếp", "raw_message của DB mẫu để trống; các trang bên dưới đọc dữ liệu đã trích.")
-    if int(row["frames_total"]) == 0 or pd.isna(row["last_received_at"]):
-        return ConnectionStatus("none", "Chưa có dữ liệu trong cơ sở dữ liệu", "raw_message trống.")
+    holiday = day is not None and day.isoformat() in config.MARKET_HOLIDAYS
+    if has_data and int(row["frames_total"]) == 0 and not holiday:        # an export without raw frames: stored data, no live stream to judge
+        past = day is not None and day < now.astimezone(config.TZ).date()
+        label = f"Dữ liệu lịch sử · phiên {day:%d/%m/%Y}" if past else "Dữ liệu đã thu · không có luồng trực tiếp"
+        return ConnectionStatus("idle", label, "raw_message trống (cơ sở dữ liệu không kèm khung thô) nên không kiểm tra luồng trực tiếp; các trang đọc dữ liệu đã lưu.")
+    if not has_data and (int(row["frames_total"]) == 0 or pd.isna(row["last_received_at"])):
+        return ConnectionStatus("none", "Chưa có dữ liệu trong cơ sở dữ liệu", "Chưa có khung thô, tick, snapshot sổ lệnh hay thanh phút.")
     age = float(row["age_seconds"])
     event = row["last_event"] if isinstance(row["last_event"], str) else None
     last = pd.Timestamp(row["last_received_at"]).tz_convert(config.TZ) if pd.notna(row["last_received_at"]) else None

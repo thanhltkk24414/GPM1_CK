@@ -68,7 +68,7 @@ _SPEC_TIMELINE = {"minute": "ts", "n_bars": "int", "volume": "int", "spread_medi
 TREND_BLOCKS = 12            # 09:00 to 15:00 in 30-minute blocks
 _SPEC_STATUS = {
     "last_received_at": "ts", "age_seconds": "float", "frames_recent": "int", "window_minutes": "int",
-    "frames_total": "int", "last_event": "str", "last_event_at": "ts",
+    "frames_total": "int", "last_event": "str", "last_event_at": "ts", "has_data": "bool",
 }
 _SPEC_SLIPPAGE = {"side": "str", "q": "int", "vwap": "float", "slippage_bps": "float", "filled_qty": "int", "levels_used": "int",
                   "reason": "str", "snapshot_ts": "ts"}
@@ -709,7 +709,8 @@ def data_gaps(conn: sqlite3.Connection, day: date) -> pd.DataFrame:
 def data_status(conn: sqlite3.Connection, now: datetime | None = None, window_minutes: int = 5) -> pd.DataFrame:
     """One row describing how fresh the collected data is, for the dashboard's connection status.
 
-    Columns: last_received_at (newest raw_message), age_seconds (now - last_received_at; NaN without data),
+    Columns: last_received_at (newest raw_message; without raw frames the newest receive time of trade_tick and book_snapshot), age_seconds
+    (now - last_received_at; NaN without data), has_data (trade_tick, book_snapshot or metrics_1m has a row: an export without raw frames is not empty),
     frames_recent (frames received in the last `window_minutes` before `now`; counts within the newest
     RECENT_FRAME_SCAN_LIMIT rows), window_minutes, frames_total, last_event / last_event_at (newest collector_events
     row, e.g. CONNECT, DISCONNECT). It only reports what is in the file; whether the collector is alive now is for the
@@ -727,6 +728,10 @@ def data_status(conn: sqlite3.Connection, now: datetime | None = None, window_mi
     )
     event = _rows(conn, "SELECT event, ts FROM collector_events ORDER BY id DESC LIMIT 1")
     last_ts = last[0]["received_at"] if last else None
+    if last_ts is None:                                                    # an export without raw frames: the newest stored row says how recent the data is
+        newest = [_rows(conn, f"SELECT received_at FROM {t} ORDER BY rowid DESC LIMIT 1") for t in ("trade_tick", "book_snapshot")]
+        last_ts = max((r[0]["received_at"] for r in newest if r), default=None)
+    has_data = any(_rows(conn, f"SELECT 1 FROM {t} LIMIT 1") for t in ("trade_tick", "book_snapshot", "metrics_1m"))
     age = (now - datetime.fromisoformat(last_ts).astimezone(config.TZ)).total_seconds() if last_ts else float("nan")
     return _frame({
         "last_received_at": [last_ts] if last_ts else [None],
@@ -736,4 +741,5 @@ def data_status(conn: sqlite3.Connection, now: datetime | None = None, window_mi
         "frames_total": [total[0]["n"] if total else 0],
         "last_event": [event[0]["event"] if event else None],
         "last_event_at": [event[0]["ts"] if event else None],
+        "has_data": [has_data],
     }, _SPEC_STATUS)
