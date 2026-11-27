@@ -25,7 +25,7 @@ Tên zip đổi từ mẫu `MSSV_HoTen_NEOAPI_FinTech.zip` của đề vì dự 
    - OBI và z-score không phải tín hiệu dự báo giá hay bằng chứng thao túng; không khuyến nghị mua bán.
    - Phụ lục: tin nhắn của giảng viên về việc dùng SSI thay NEO API (`docs/design.md` mục 1).
 5. [ ] **Video demo 3-5 phút.** Chạy dashboard với `--server.address localhost`; đi qua đủ 5 trang, một cảnh báo, ghi chú gián đoạn 20/11, nêu giới hạn. Không để lộ `.env`, khóa hay token trên màn hình.
-6. [ ] **Chọn ảnh cho báo cáo** từ `docs/ui-screenshots/` hoặc chụp lại trên giao diện hiện tại (ảnh cũ có thể không còn đúng giao diện `[Kiểm tra]`).
+6. [ ] **Chọn ảnh cho báo cáo:** `reports/screenshots/` (5 trang trên DB đầy đủ, không nằm trong zip) hoặc `docs/ui-screenshots/` (5 trang trên DB mẫu, có nhãn ở chân ảnh).
 7. [ ] **Đọc lại `README.md`** như người chấm chưa biết gì: không còn `TODO`.
 
 ## 3. Kiểm tra tự động trên zip cuối cùng

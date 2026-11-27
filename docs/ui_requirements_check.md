@@ -5,6 +5,8 @@ Kiểm trên nhánh `main` với dữ liệu thu đến phiên 26/11: dashboard 
 - **DB mẫu** `data_sample/liquidity_lens_sample.db` (40 mã, 18-19/11) cho 8 mục dưới đây.
 - **DB đầy đủ không kèm `raw_message`** cho ghi chú gián đoạn 20/11, thanh trạng thái và các câu đối chiếu.
 
+Ảnh 5 trang trên DB mẫu: `docs/ui-screenshots/` (`01_ranking.png` đến `05_methods.png`, mỗi ảnh có nhãn ở chân ảnh; trang Kiểm chứng và một phần trang Phương pháp hiện số của dữ liệu đầy đủ, nhãn ghi rõ).
+
 ## 1. Mục tối thiểu của đề và kết quả
 
 | # | Mục của đề | Vị trí trên giao diện | Kết quả |
