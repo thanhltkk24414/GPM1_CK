@@ -1,43 +1,47 @@
-# Rà soát giao diện theo mục 6 của đề (24/11/2026)
+# Rà soát giao diện theo mục 6 của đề
 
-Giao diện ở nhánh `ui-light`, chạy từ worktree `D:\GPM1_CK_ui`, đọc DB chính ở chế độ chỉ đọc. Ảnh ở `reports/ui_compare/` (`v5_*`).
+Kiểm trên nhánh `main` với dữ liệu thu đến phiên 26/11: dashboard chạy tại máy (`--server.address localhost`), trình duyệt tự động (Edge, không giao diện) đọc trang. Hai cơ sở dữ liệu, đều chỉ đọc:
 
-## 1. Mục tối thiểu của đề và vị trí trên giao diện
+- **DB mẫu** `data_sample/liquidity_lens_sample.db` (40 mã, 18-19/11) cho 8 mục dưới đây.
+- **DB đầy đủ không kèm `raw_message`** cho ghi chú gián đoạn 20/11, thanh trạng thái và các câu đối chiếu.
 
-| Mục của đề | Vị trí trên giao diện | Kết quả |
-|---|---|---|
-| Tên, mục tiêu, đối tượng | Khối đầu mọi trang (`ll-appheader`): "Liquidity Lens", dòng Mục tiêu, dòng Đối tượng; chi tiết thêm ở trang "Phương pháp & giới hạn" | Đạt |
-| Giờ cập nhật và trạng thái kết nối | Dải màu hồng trên cùng: chip phiên + trạng thái (Đang nhận dữ liệu / Mất kết nối / collector dừng / Nghỉ trưa / Ngoài giờ giao dịch / Ngày nghỉ lễ) và chip "Cập nhật gần nhất" (giờ khung cuối) | Đạt (trạng thái suy ra từ dữ liệu, có ghi chú) |
-| Ít nhất 3 chỉ số tổng hợp | Hàng 4 thẻ KPI trang Xếp hạng (GTGD khớp, mã có cảnh báo, khối lượng khớp liên tục, spread trung vị); 4 thẻ ở trang Chi tiết mã và trang Cảnh báo; thẻ chế độ phát lại | Đạt |
-| Ít nhất 2 biểu đồ | Trang Xếp hạng: top 20 theo tiêu chí đang chọn và spread-độ sâu; trang Chi tiết mã: chuỗi 3 phần (spread, OBI3, khối lượng, có đánh dấu WATCH/ALERT) và sổ lệnh 3 mức; trang Cảnh báo: số đợt theo khung 30 phút | Đạt |
-| Bộ lọc | Khung "Bộ lọc thanh khoản đa tầng" (sàn, bộ lọc nhanh, hướng OBI3, slippage, khung giờ, sắp xếp, số dòng, GTGD tối thiểu); thanh bên (ngày, mã); trang Cảnh báo (chỉ số, theo đợt hoặc từng cảnh báo) | Đạt |
-| Khu phân tích, cảnh báo, xếp hạng | Bảng xếp hạng + thẻ "Đợt cảnh báo nổi bật" ở cột phải; trang Cảnh báo; trang Chi tiết mã; trang Kiểm chứng dữ liệu | Đạt |
-| Ghi chú phương pháp và giới hạn | Trang "Phương pháp & giới hạn" (công thức, z-score, ngưỡng, giới hạn đã biết, các câu đối chiếu tính từ DB); chú thích ngay dưới bảng (slippage, thứ tự, GTGD); chip "ngưỡng tạm thời"; dòng cuối mọi trang | Đạt |
-| Xử lý không có dữ liệu hoặc lỗi | Đường dẫn DB sai: thông báo lỗi, không hiện số; DB chưa có chỉ số: hướng dẫn chạy `materialize`; ngày có đoạn gián đoạn: banner cảnh báo; bộ lọc ra danh sách rỗng: thông báo; ngày nghỉ lễ: trạng thái nghỉ lễ; DB mẫu: banner "dữ liệu mẫu trích" | Đạt (đã sửa ngày nghỉ lễ, xem mục 2) |
+## 1. Mục tối thiểu của đề và kết quả
 
-## 2. Các trạng thái đã thử và chụp
+| # | Mục của đề | Vị trí trên giao diện | Kết quả |
+|---|---|---|---|
+| 1 | Tên, mục tiêu, đối tượng | Khối đầu mọi trang: "Liquidity Lens", dòng Mục tiêu, dòng Đối tượng; lặp lại ở trang "Phương pháp & giới hạn" | Đạt, cả 5 trang |
+| 2 | Giờ cập nhật và trạng thái kết nối | Dải trên cùng: phiên + trạng thái và "Cập nhật gần nhất". DB đang thu: Đang nhận dữ liệu / Mất kết nối / collector dừng / Nghỉ trưa / Ngoài giờ / Ngày nghỉ lễ. DB không có khung thô: "Dữ liệu lịch sử" hoặc "không có luồng trực tiếp" | Đạt (trạng thái suy ra từ dữ liệu, có ghi chú) |
+| 3 | Ít nhất 3 chỉ số tổng hợp | 4 thẻ ở trang Xếp hạng, 4 ở Chi tiết mã, 4 ở Cảnh báo | Đạt |
+| 4 | Ít nhất 2 biểu đồ | Xếp hạng 2, Chi tiết mã 2, Cảnh báo 1 | Đạt |
+| 5 | Bộ lọc | Khung lọc trang Xếp hạng (sàn, bộ lọc nhanh, hướng OBI3, slippage, khung giờ, sắp xếp, số dòng, GTGD tối thiểu); thanh bên (ngày, mã); trang Cảnh báo (chỉ số, theo đợt hoặc từng cảnh báo) | Đạt |
+| 6 | Khu phân tích, cảnh báo, xếp hạng | Bảng xếp hạng + thẻ "Đợt cảnh báo nổi bật"; trang Cảnh báo; Chi tiết mã; Kiểm chứng dữ liệu | Đạt |
+| 7 | Ghi chú phương pháp và giới hạn | Trang "Phương pháp & giới hạn" (công thức, z-score, ngưỡng, giới hạn, đối chiếu khối lượng tính từ DB, đánh giá ngoài mẫu đọc từ bảng 13 và 05); chú thích dưới bảng (slippage, thứ tự, GTGD); nhãn ngưỡng; dòng cuối mọi trang | Đạt |
+| 8 | Xử lý không có dữ liệu hoặc lỗi | Xem mục 2 | Đạt |
 
-| Trạng thái | Ảnh | Kết quả |
-|---|---|---|
-| Đường dẫn DB sai (`D:\khong_co_file\sai_duong_dan.db`, nhập ở thanh bên) | `v5_state_bad_db.png` | Hiện "Không mở được cơ sở dữ liệu: database file not found: ... Kiểm tra đường dẫn ở thanh bên (hoặc biến môi trường LL_DB_PATH). Không có số liệu nào được hiển thị." Không có bảng, không có số giả. Đạt |
-| Ngày 24/11/2026 (nghỉ lễ) | `v5_state_holiday_before.png` (trước), `v5_state_holiday_after.png` (sau) | Đo trên DB chính lúc 09:39 ngày 24/11: DB có 2 COLLECTOR_START, 14 CONNECT, 12 RECONNECT_WAIT, 4 SILENCE_WARNING, 12 SILENCE_RECONNECT, 2 SESSION_SUMMARY; 0 khung, 0 tick, 0 snapshot, 0 thanh phút. **Ngày này không có trong danh sách "Ngày"** (chỉ có 23/11, 20/11, 19/11, 18/11) vì danh sách lấy từ `metrics_1m`. **Trước khi sửa, dải trạng thái báo nhầm "Mất kết nối / collector dừng"** (đang trong giờ giao dịch mà khung cuối là 23/11 15:00): đó là báo nhầm sự cố. Banner gián đoạn theo ngày (mất dữ liệu) không hiện vì không chọn được ngày này. **Đã sửa ở tầng hiển thị**: `config.MARKET_HOLIDAYS` (24/11/2026, Ngày Văn hóa Việt Nam, theo chủ dự án) + `view_logic.market_phase` trả "holiday"; trạng thái nay là "Ngày nghỉ lễ, thị trường không giao dịch", chi tiết ghi rõ "không phải sự cố" và nêu collector vẫn có thể ghi sự kiện kết nối. Không đổi truy vấn, công thức hay dữ liệu. Ngày lễ nào chưa có trong danh sách vẫn bị coi là ngày giao dịch |
-| Bộ lọc cho danh sách rỗng ("GTGD tối thiểu" = 100000 tỷ) | `v5_state_empty_filter.png` | "Không có mã nào khớp bộ lọc nhanh hoặc bộ lọc đã chọn. Chọn 'Tất cả', hạ GTGD tối thiểu hoặc đổi sàn, khung giờ." Không vỡ bố cục. Đạt |
-| Ngày 20/11/2026 (mất dữ liệu 13:00–14:18) | `v5_state_gap_20_11.png` | Banner vàng: "Ngày 20/11/2026 có khoảng mất dữ liệu: không có snapshot nào của cả thị trường từ 13:00 đến 14:17 (78 phút); collector mất kết nối từ 13:35 đến 14:18 ...". Đúng sự thật (sự cố đã ghi ở design.md mục 12). Đạt |
+## 2. Các trạng thái đã thử
 
-Các màn hình chính: `v5_app_view.png`, `v5_app_tall.png`, `v5_detail.png`, `v5_alerts.png`, `v5_validation.png`, `v5_replay.png`, `v5_hover.png`, bản bật reduced-motion `v5_reduced_motion.png`; ảnh của vòng trước giữ ở `v5_prev_round_*.png`. Hiệu ứng: `v5_motion_*.gif`, `v5_motion_reduced.png`.
+| Trạng thái | Kết quả |
+|---|---|
+| Đường dẫn DB sai, nhập ở thanh bên | "Không mở được cơ sở dữ liệu: ... Không có số liệu nào được hiển thị." Không có bảng. Đạt |
+| Bộ lọc ra danh sách rỗng ("GTGD tối thiểu" = 100000 tỷ) | "Không có mã nào khớp bộ lọc nhanh hoặc bộ lọc đã chọn..." Đạt |
+| DB mẫu | Nhãn "Đang xem dữ liệu mẫu trích..."; trạng thái "DB mẫu: không có luồng trực tiếp"; "Cập nhật gần nhất" là giờ nhận mới nhất trong tick và snapshot. Đạt |
+| DB đầy đủ không kèm `raw_message` | "Dữ liệu lịch sử · phiên ..." kèm giờ nhận mới nhất của cả DB; không báo "chưa có dữ liệu". 5 trang không lỗi. Đạt |
+| Ngày 20/11 (mất dữ liệu) | Ghi chú "Ngày 20/11/2026 có khoảng mất dữ liệu..." Đạt |
+| Đối chiếu khối lượng (Phương pháp, Kiểm chứng) | Các phiên lệch ghi số mã lệch bằng khoảng hụt `total_vol` đo được. Đạt |
+| Bảng so sánh z-score | Chú thích ghi bảng tính trên các phiên nào, đọc từ chính bảng. Đạt |
+| DB rỗng; DB có dữ liệu thu nhưng chưa có chỉ số; ngày nghỉ lễ 24/11 | Kiểm bằng test (`tests/test_status_without_raw.py`, `tests/test_step1_display.py`, `tests/test_task4.py`), không kiểm lại trên trình duyệt |
 
 ## 3. Rà soát chữ trên giao diện
 
-Quét mọi chuỗi trong `app/*.py` (test `tests/test_style_round2.py`) và đọc lại các chỗ hiển thị:
-- Không có câu nào đọc như tín hiệu mua/bán, dự báo giá hay bằng chứng thao túng: mọi câu có "dự báo", "khuyến nghị" hoặc "thao túng" đều phủ định ("không dự báo giá", "không phải khuyến nghị đầu tư", "không kết luận về nguyên nhân").
-- **Đã sửa (test viết trước, thấy FAIL):**
-  1. Bộ lọc OBI3 "Áp lực mua > +0.3" / "Áp lực bán < -0.3" đọc như áp lực giao dịch → "Sổ nghiêng về bên mua (OBI3 > +0,3)" và "Sổ nghiêng về bên bán (OBI3 < -0,3)" (chỉ mô tả phía nào có nhiều khối lượng hơn ở 3 mức).
-  2. Chú thích dưới bảng xếp hạng còn mô tả cách cũ ("slippage mua 100 triệu tăng dần ... lấy ở snapshot cuối cùng của khung giờ") trong khi bảng đã đổi sang trung vị slippage mua 1 tỷ theo từng phút: đã viết lại cho đúng cách tính hiện tại.
-  3. Nhãn ngưỡng: banner trang Cảnh báo nay ghi "ngưỡng tạm thời, hiệu chỉnh trong mẫu, cho đến khi hiệu chỉnh chính thức" và trang Phương pháp ghi hiệu chỉnh chính thức dự kiến sau phiên 24/11 (18, 19, 23, 24/11) và đánh giá ngoài mẫu từ 25/11.
-  4. Ô lọc slippage có chú giải "ước lượng từ sổ 3 mức, không phải giá khớp thực tế, không phải dự báo".
-- Slippage luôn đi kèm câu "ước lượng ... 3 mức giá tốt nhất của sổ lệnh" (cột bảng xếp hạng, bảng chi tiết mã, trang Phương pháp).
+Test `tests/test_style_round2.py` quét chuỗi trong `app/*.py`.
+
+- Không viết OBI hay z-score như tín hiệu mua bán, dự báo giá hay bằng chứng thao túng; các câu có "dự báo", "khuyến nghị", "thao túng" đều phủ định.
+- Bộ lọc OBI3 mô tả phía nào của sổ có nhiều khối lượng hơn ("Sổ nghiêng về bên mua / bên bán").
+- Nhãn ngưỡng: "ngưỡng p95/p99 hiệu chỉnh trên N phiên" khi đủ số phiên, "ngưỡng tạm thời" khi ít hơn (DB mẫu). Ngưỡng chính thức hiệu chỉnh trên 18, 19, 23 và 25/11; trang ghi đánh giá ngoài mẫu mới có 1 phiên (26/11), chưa đủ để kết luận.
+- Slippage luôn đi kèm câu ước lượng từ 3 mức giá tốt nhất, không phải giá khớp thực tế.
 
 ## 4. Khung "Chất lượng dữ liệu"
 
-Đã có: trang **Kiểm chứng dữ liệu** (làm ở Task 5, `analytics/validation_report.py`, `scripts/run_validation.py`, đọc `docs/validation/`): khoảng đứt kết nối theo ngày (mất kết nối), độ phủ theo phiên và sàn và theo mã, chất lượng snapshot (thiếu một phía, sổ chéo, snapshot dư), đối chiếu khối lượng với securitiesSummary (15 mã mỗi ngày, ghi rõ giới hạn), tính nguyên spread_ticks, so sánh z-score, tóm tắt kiểm thử.
-Chưa có trên trang: bảng "đoạn thiếu snapshot" của cả thị trường theo phút (hàm `gap_report.missing_snapshot_runs` đã có; chỉ cần đưa vào `run_all` và thêm một bảng ở trang). Ước lượng: khoảng nửa ngày làm kèm test. Chưa làm.
+Trang **Kiểm chứng dữ liệu** (đọc `docs/validation/`): khoảng đứt kết nối, độ phủ theo phiên, sàn và mã, chất lượng snapshot, đối chiếu khối lượng với `securitiesSummary` (15 mã mỗi ngày), khoảng hụt `total_vol`, tính nguyên `spread_ticks`, so sánh z-score, tóm tắt kiểm thử.
+
+Chưa có trên trang: bảng "đoạn thiếu snapshot" của cả thị trường theo phút (hàm `gap_report.missing_snapshot_runs` đã có, chưa đưa vào trang).

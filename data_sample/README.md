@@ -24,12 +24,12 @@ Số dòng mỗi bảng:
 - `symbol_board`: 40 dòng
 
 Giới hạn cần biết:
-- Bảng `raw_message` (khung thô) để trống nên mục trạng thái kết nối của dashboard báo chưa có dữ liệu mới; không ảnh hưởng đến các trang còn lại.
+- Bảng `raw_message` (khung thô) để trống nên thanh trạng thái của dashboard ghi "DB mẫu: không có luồng trực tiếp"; không ảnh hưởng đến các trang còn lại.
 - `metrics_1m`, `alerts` của các mã được chọn giữ nguyên giá trị đã tính trên toàn bộ thị trường. Ngưỡng cảnh báo hiển thị trên dashboard được tính lại
   từ z-score còn trong mẫu này, nên có thể khác ngưỡng của toàn bộ dữ liệu (`docs/design.md` mục 2.1); ngưỡng vẫn là tạm thời.
 - `collector_events` và `session_flag` giữ đủ các ngày trên, gồm cả các sự kiện kết nối.
 - `daily_summary` chỉ có các mã trong mẫu và ba chỉ số (VNINDEX, HNXINDEX, UPCOMINDEX); chênh lệch của chỉ số chỉ được ghi lại, không dùng làm bằng chứng.
 - Không có số liệu của ngày 20/11 (phiên có gián đoạn 13:00-14:18) trong mẫu này.
 
-Chạy dashboard với mẫu: đặt biến môi trường `LL_DB_PATH` trỏ tới `data_sample/liquidity_lens_sample.db` rồi `streamlit run src/liquidity_lens/app/dashboard.py`
+Chạy dashboard với mẫu: đặt biến môi trường `LL_DB_PATH` trỏ tới `data_sample/liquidity_lens_sample.db` rồi `streamlit run src/liquidity_lens/app/dashboard.py --server.address localhost`
 (hoặc nhập đường dẫn ở ô "Cơ sở dữ liệu SQLite" trên thanh bên).

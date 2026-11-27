@@ -358,6 +358,23 @@ def out_of_sample_sentence(exceed: pd.DataFrame | None, alerts: pd.DataFrame | N
     return " ".join(out)
 
 
+def zscore_days_note(table: pd.DataFrame | None) -> str:
+    """Which sessions the stored z-score comparison table is about, read from its "Ngày" column (session dates, and "calibration <date>" on the threshold
+    rows). "" without a table."""
+    if table is None or table.empty or "Ngày" not in table:
+        return ""
+    values = [str(x) for x in table["Ngày"].dropna()]
+    days = sorted({x for x in values if len(x) == 10 and x[:4].isdigit()})
+    calibration = sorted({x.split()[-1] for x in values if x.startswith("calibration ")})
+    if not days:
+        return ""
+    out = f"Bảng này tính trên các phiên {_join_vi([_dm(d) for d in days])}"
+    if calibration:
+        out += f" (ngưỡng của bảng hiệu chỉnh trên {_join_vi([_dm(d) for d in calibration])}"
+        out += ", khác ngưỡng chính thức hiện nay)" if set(calibration) != set(config.CALIBRATION_DATES) else ")"
+    return out + "; đây là số liệu lưu từ lần so sánh đó, chưa tính lại cho phiên khác."
+
+
 # ------------------------------------------------------------------------------------------------ quick filters
 BOARD_FILTERS = ("Tất cả",) + config.BOARDS
 PRESET_LABELS = {

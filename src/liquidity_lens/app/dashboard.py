@@ -161,6 +161,9 @@ def page_validation() -> None:
     st.subheader("5. So sánh 3 phương án z-score")
     st.caption("Số cảnh báo, số đợt, số ALERT, số mã, ngưỡng, |z| lớn nhất và số thanh phút có |z| > 50 theo chỉ số, của 3 phương án (a, b, c) và trạng thái cũ (0):")
     st.markdown("\n".join(f"- {line}" for line in vr.ZSCORE_LEGEND))
+    days_note = v.zscore_days_note(frames.get("zscore"))
+    if days_note:
+        st.caption(days_note)
     show("zscore")
     st.subheader("6. Kiểm thử")
     st.caption(f"Số test thu thập được: {v.md_escape(meta.get('tests_collected', 0))}; kết quả lần chạy gần nhất: {v.md_escape(meta.get('tests_result') or '(chưa chạy trong lần xuất này)')}.")
