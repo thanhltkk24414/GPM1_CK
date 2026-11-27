@@ -1,7 +1,7 @@
 """Builds the submission zip (scripts/make_submission.py) and scans it for keys and tokens.
 
 The zip is written OUTSIDE the repository. It holds the source, tests, scripts, docs, the newest report tables, the project files and
-data_sample/. It never holds .env, .git, .venv, caches, the collected databases or any backup. A scan of every file of the zip (text and
+data_sample/. It never holds .env, .git, .venv, caches, egg-info build folders, the collected databases or any backup. A scan of every file of the zip (text and
 binary, including the sample database) looks for keys, tokens and the actual values of SSI_API_KEY / SSI_API_SECRET of this machine; a hit
 stops the build, nothing is left behind and the report names the file and the rule only, never the value.
 """
@@ -47,7 +47,7 @@ class SecretsFound(Exception):
 def _skipped(rel: Path) -> bool:
     parts = rel.parts
     name = rel.name
-    if any(p in SKIP_DIRS for p in parts):
+    if any(p in SKIP_DIRS or p.endswith(".egg-info") for p in parts):
         return True
     if name == ".env" or name.endswith(SKIP_SUFFIXES):
         return True

@@ -14,7 +14,7 @@ from liquidity_lens.app import view_logic as v
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "src" / "liquidity_lens" / "app"
-NOTE = "Chưa đánh giá ngoài mẫu; đánh giá từ 26/11"
+NOTE = "đánh giá ngoài mẫu mới có 1 phiên (26/11), chưa đủ để kết luận ngưỡng ổn định"
 MIN = config.THRESHOLD_FINAL_MIN_SESSIONS
 
 

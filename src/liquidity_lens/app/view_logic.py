@@ -199,7 +199,8 @@ chưa khớp tổng cộng 0,5 tỷ đồng trong ngày (tính đến hết phú
 thành một đợt khi hiển thị.
 
 **Giới hạn đã biết.**
-- Ngưỡng được hiệu chỉnh chính thức trên 4 phiên 18, 19, 23 và 25/11 (24/11 là ngày nghỉ lễ), nên các ngày này là trong mẫu: tỷ lệ cảnh báo trong mẫu bằng mục tiêu theo cấu trúc. Chưa đánh giá ngoài mẫu; đánh giá từ 26/11. Phiên 25/11 vào hiệu chỉnh dù đối chiếu cấp mã với `securitiesSummary` có 0/15 mã khớp: đây là một nới lỏng điều kiện "đối chiếu khớp", vì chênh lệch được giải thích hoàn toàn bằng khoảng đứt 13:00:00-13:01:42 của collector (kết nối nhàn rỗi qua giờ nghỉ trưa), không phải vì 25/11 khớp.
+- Ngưỡng được hiệu chỉnh chính thức trên 4 phiên 18, 19, 23 và 25/11 (24/11 là ngày nghỉ lễ), nên các ngày này là trong mẫu: tỷ lệ cảnh báo trong mẫu bằng mục tiêu theo cấu trúc. Phiên 25/11 vào hiệu chỉnh dù đối chiếu cấp mã với `securitiesSummary` có 0/15 mã khớp: đây là một nới lỏng điều kiện "đối chiếu khớp", vì chênh lệch được giải thích hoàn toàn bằng khoảng đứt 13:00:00-13:01:42 của collector (kết nối nhàn rỗi qua giờ nghỉ trưa), không phải vì 25/11 khớp.
+- {OUT_OF_SAMPLE}
 - Ngày nghỉ lễ không có phiên giao dịch: các ngày trong `config.MARKET_HOLIDAYS` (hiện có 24/11/2026, Ngày Văn hóa Việt Nam, theo chủ dự án) được báo là ngày nghỉ lễ chứ không phải mất kết nối; ngày lễ khác chưa có trong danh sách sẽ bị coi là ngày giao dịch.
 - Mới có ít phiên dữ liệu; khối lượng chỉ được đối chiếu với `securitiesSummary` cho một số mã mỗi ngày (xem dòng `volume` ở trên).
 - Cờ phiên UPCOM đến trễ khoảng 1 giây ở một số mốc đổi phiên nên một ít snapshot đầu phiên bị loại.
@@ -217,9 +218,10 @@ def _vi_floor(x: float, digits: int) -> str:
     return f"{x:.{digits}f}".replace(".", ",")
 
 
-def methods_markdown(volume_check: str = NO_RECONCILE_DATA, late_alerts: str = NO_ALERT_RATE_DATA) -> str:
-    """The methods text with the two evidence sentences filled in (computed from the database by volume_sentence and late_alert_sentence)."""
-    text = _METHODS_TEMPLATE.replace("{VOLUME_CHECK}", volume_check).replace("{LATE_ALERTS}", late_alerts)
+def methods_markdown(volume_check: str = NO_RECONCILE_DATA, late_alerts: str = NO_ALERT_RATE_DATA, out_of_sample: str = labels.OUT_OF_SAMPLE_NOTE) -> str:
+    """The methods text with the evidence sentences filled in: two computed from the database (volume_sentence, late_alert_sentence) and the out-of-sample
+    one from the exported tables (out_of_sample_sentence)."""
+    text = _METHODS_TEMPLATE.replace("{VOLUME_CHECK}", volume_check).replace("{LATE_ALERTS}", late_alerts).replace("{OUT_OF_SAMPLE}", out_of_sample)
     for token, value in (("{SPREAD_FLOOR}", _vi_floor(config.SPREAD_SIGMA_FLOOR_TICKS, 0)), ("{OBI3_FLOOR}", _vi_floor(config.OBI3_SIGMA_FLOOR_ABS, 3)),
                          ("{VOLUME_FLOOR}", f"{config.VOLUME_SIGMA_FLOOR_ABS:,.0f}".replace(",", "."))):
         text = text.replace(token, value)
@@ -286,6 +288,41 @@ def late_alert_sentence(rates: pd.DataFrame, exclude_days=None) -> str:
     elif other:
         out.append(f"Tỷ lệ phút có cảnh báo ở 14:00–14:29 không cao hơn giữa buổi (10:00–11:29) ở {_join_vi([desc(d) for d in other])}.")
     out.append(f"Chênh lệch nhỏ, mới có {len(days)} phiên, nguyên nhân chưa kiểm chứng.")
+    return " ".join(out)
+
+
+_OOS_METRICS = (("obi3", "OBI3"), ("spread_bps", "spread"), ("volume", "volume"))
+
+
+def _share(x: float) -> str:
+    return f"{100 * x:.2f}".replace(".", ",") + "%"
+
+
+def out_of_sample_sentence(exceed: pd.DataFrame | None, alerts: pd.DataFrame | None, source: str = "") -> str:
+    """The out-of-sample evaluation from the exported tables 13 (`exceed`) and 05 (`alerts`): the sessions labelled "ngoài mẫu" after the last calibration
+    session, their share of bars at or over WATCH and ALERT per metric (all boards) next to the mean of the calibration sessions, and their share of bars
+    with an alert next to the range over the calibration sessions. A session before the last calibration one (a partial day) is not an evaluation day.
+    Without the tables or such a session: the short note."""
+    if exceed is None or alerts is None or exceed.empty or alerts.empty:
+        return labels.OUT_OF_SAMPLE_NOTE
+    calibration = [d.strip() for d in str(exceed["Ngày hiệu chỉnh ngưỡng"].iloc[0]).split(",")]
+    whole = exceed[exceed["Sàn"] == "tất cả"].set_index(["Ngày", "Chỉ số"])
+    mean_day = "TB hiệu chỉnh"
+    label = exceed.drop_duplicates("Ngày").set_index("Ngày")["Trong mẫu / ngoài mẫu"]
+    days = sorted(d for d, s in label.items() if s == "ngoài mẫu" and d > max(calibration))
+    if not days:
+        return labels.OUT_OF_SAMPLE_NOTE
+    per_day = alerts[alerts["Chỉ số"] == "tất cả"].set_index("Ngày")["Tỉ lệ thanh có ít nhất một cảnh báo"]
+    in_sample = per_day[per_day.index.isin(calibration)]
+    count = f"hiện chỉ có 1 phiên ({_dm(days[0])})" if len(days) == 1 else f"hiện có {len(days)} phiên ({_join_vi([_dm(d) for d in days])})"
+    out = [f"Đánh giá ngoài mẫu {count}. Dưới đây là tỷ lệ thanh có |z| đạt ngưỡng WATCH / ALERT, trong ngoặc là trung bình các phiên hiệu chỉnh."]
+    for day in days:
+        parts = [f"{name} {_share(whole.loc[(day, m), 'Tỷ lệ |z| >= WATCH'])} / {_share(whole.loc[(day, m), 'Tỷ lệ |z| >= ALERT'])} "
+                 f"({_share(whole.loc[(mean_day, m), 'Tỷ lệ |z| >= WATCH'])} / {_share(whole.loc[(mean_day, m), 'Tỷ lệ |z| >= ALERT'])})" for m, name in _OOS_METRICS]
+        out.append(f"Phiên {_dm(day)}: {'; '.join(parts)}. Tỷ lệ thanh có ít nhất một cảnh báo: {_share(per_day[day])} "
+                   f"(các phiên hiệu chỉnh: {_share(in_sample.min())}–{_share(in_sample.max())}).")
+    out.append("Số phiên này chưa đủ để kết luận ngưỡng ổn định.")
+    out.append(f"Nguồn: bảng 13 và 05 trong {source}/, xuất từ dữ liệu đầy đủ.")
     return " ".join(out)
 
 

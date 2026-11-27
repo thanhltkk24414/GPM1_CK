@@ -109,7 +109,7 @@ def page_validation() -> None:
     if not frames:
         st.info("Chưa có báo cáo kiểm chứng. Chạy `python scripts/run_validation.py` (sau 15:00, ngoài giờ thu; mất vài phút) để tạo các bảng trong docs/validation/.")
         return
-    st.caption(f"Báo cáo tạo lúc {v.md_escape(meta.get('generated_at', '?'))} từ {v.md_escape(meta.get('database', '?'))}; các ngày: {v.md_escape(', '.join(meta.get('days', [])))}. "
+    st.caption(f"Báo cáo {v.md_escape(vr.source_text(meta))}; các ngày: {v.md_escape(', '.join(meta.get('days', [])))}. "
                "Đọc từ docs/validation/, tạo bằng scripts/run_validation.py; trang này không tính lại.")
 
     def show(key: str, frame: pd.DataFrame | None = None) -> None:
@@ -174,7 +174,8 @@ def page_methods(path: str, status_caption: str | None = None) -> None:
     st.markdown(f"**Đối tượng.** {v.PRODUCT_AUDIENCE}")
     if status_caption:
         st.caption(v.md_escape(status_caption) + " Múi giờ Asia/Ho_Chi_Minh.")
-    st.markdown(v.methods_markdown(v.volume_sentence(_call(path, "volume_reconcile")), v.late_alert_sentence(_call(path, "alert_rates_halfhour"))))
+    st.markdown(v.methods_markdown(v.volume_sentence(_call(path, "volume_reconcile")), v.late_alert_sentence(_call(path, "alert_rates_halfhour")),
+                                   v.out_of_sample_sentence(*vr.load_out_of_sample())))
     st.caption(v.DISCLAIMER)
 
 

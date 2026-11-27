@@ -14,12 +14,12 @@ from liquidity_lens.data.store import init_db
 from liquidity_lens.data.symbol_board import save_symbol_board
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "delete_day.py"
-DAY = "2026-11-27"
+DAY = "2026-03-10"
 DATED = ("raw_message", "market_ref", "session_flag", "trade_tick", "book_snapshot", "metrics_1m", "alerts", "collector_events", "daily_summary")
 # the first and last millisecond of the day (deleted) and of its neighbours (kept)
-STAMPS = ("2026-11-26T09:15:00.000+07:00", "2026-11-26T23:59:59.999+07:00", "2026-11-27T00:00:00.000+07:00", "2026-11-27T09:15:00.000+07:00",
-          "2026-11-27T23:59:59.999+07:00", "2026-11-28T00:00:00.000+07:00")
-DATES = ("2026-11-26", "2026-11-27", "2026-11-28")
+STAMPS = ("2026-03-09T09:15:00.000+07:00", "2026-03-09T23:59:59.999+07:00", "2026-03-10T00:00:00.000+07:00", "2026-03-10T09:15:00.000+07:00",
+          "2026-03-10T23:59:59.999+07:00", "2026-03-11T00:00:00.000+07:00")
+DATES = ("2026-03-09", "2026-03-10", "2026-03-11")
 
 
 @pytest.fixture(scope="module")
@@ -117,10 +117,10 @@ def test_apply_deletes_exactly_the_day_and_nothing_else(tool, db):
 
 
 @pytest.mark.parametrize("spoil", [
-    pytest.param(lambda c: _tick(c, "2026-11-27T09:00:00.000+07:00", "2026-11-26T09:00:00.000+07:00"), id="tick-of-the-day-received-another-day"),
-    pytest.param(lambda c: _book(c, "2026-11-26T14:00:00.000+07:00", "2026-11-27T08:00:00.000+07:00"), id="book-of-another-day-received-on-the-day"),
-    pytest.param(lambda c: c.execute("INSERT INTO collector_events (ts, event) VALUES ('2026-11-26T20:00:00.000+00:00', 'CONNECT')"), id="not-plus-07"),
-    pytest.param(lambda c: (c.execute("CREATE TABLE notes (written TEXT)"), c.execute("INSERT INTO notes VALUES ('2026-11-27')")), id="unknown-table"),
+    pytest.param(lambda c: _tick(c, "2026-03-10T09:00:00.000+07:00", "2026-03-09T09:00:00.000+07:00"), id="tick-of-the-day-received-another-day"),
+    pytest.param(lambda c: _book(c, "2026-03-09T14:00:00.000+07:00", "2026-03-10T08:00:00.000+07:00"), id="book-of-another-day-received-on-the-day"),
+    pytest.param(lambda c: c.execute("INSERT INTO collector_events (ts, event) VALUES ('2026-03-09T20:00:00.000+00:00', 'CONNECT')"), id="not-plus-07"),
+    pytest.param(lambda c: (c.execute("CREATE TABLE notes (written TEXT)"), c.execute("INSERT INTO notes VALUES ('2026-03-10')")), id="unknown-table"),
 ])
 def test_refuses_when_the_filter_could_be_wrong(tool, db, capsys, spoil):
     conn = sqlite3.connect(db)
@@ -155,7 +155,7 @@ def test_bad_input_touches_nothing(tool, db, tmp_path):
     assert tool.main(["--date", DAY, "--db", str(missing), "--apply"]) == 2
     assert not missing.exists()
     before = _dump(db)
-    for bad in ("27/11/2026", "2026-11", "2026-11-%"):
+    for bad in ("10/03/2026", "2026-03", "2026-03-%"):
         assert tool.main(["--date", bad, "--db", str(db), "--apply"]) == 2
     assert _dump(db) == before
     with pytest.raises(SystemExit):

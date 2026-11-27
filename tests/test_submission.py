@@ -34,7 +34,8 @@ def project(tmp_path):
     drop = [".env", ".git/config", ".venv/lib/x.py", "src/liquidity_lens/__pycache__/a.cpython-313.pyc", "tests/__pycache__/t.pyc",
             "data/liquidity_lens.db", "data/liquidity_lens.db-wal", "data/liquidity_lens.db-shm", "data/other.db", "docs/old.db",
             "backup/liquidity_lens_20261120_before_materialize.db", "scripts/copy.db", "scratch/measure.py", ".vscode/settings.json",
-            "reports/gaps_2026-11-20.md", "reports/tables_2026-11-20/01.csv", "CLAUDE.md", "src/node_modules/x.js", ".pytest_cache/v/x"]
+            "reports/gaps_2026-11-20.md", "reports/tables_2026-11-20/01.csv", "CLAUDE.md", "src/node_modules/x.js", ".pytest_cache/v/x",
+            "src/liquidity_lens.egg-info/PKG-INFO", "src/liquidity_lens.egg-info/SOURCES.txt"]
     for rel in keep + drop:
         _write(root, rel, "# nothing secret here\n" if rel.endswith((".py", ".md", ".toml", ".txt", ".csv")) else "x")
     _write(root, ".env.example", "SSI_API_KEY=\nSSI_API_SECRET=")

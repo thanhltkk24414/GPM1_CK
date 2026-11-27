@@ -311,15 +311,36 @@ def _md(df: pd.DataFrame, limit: int = 30) -> str:
     return "\n".join(lines) + more
 
 
+def source_text(meta: dict, mark: str = "") -> str:
+    """Where a report comes from: "tạo lúc <time> từ <database>", or only "từ <database>" when the report carries no generation time."""
+    made = meta.get("generated_at")
+    source = f"từ {mark}{meta.get('database') or '?'}{mark}"
+    return f"tạo lúc {made} {source}" if made else source
+
+
+OUT_OF_SAMPLE_FILES = ("13_vuot_nguong_theo_san.csv", "05_canh_bao.csv")
+
+
+def load_out_of_sample(root: Path = ROOT) -> tuple[pd.DataFrame | None, pd.DataFrame | None, str]:
+    """Exported tables 13 (share of bars over the thresholds) and 05 (alerts) from the newest reports/tables* folder that has both, and that folder
+    relative to `root`; (None, None, "") when no folder has them."""
+    for folder in sorted((Path(root) / "reports").glob("tables*"), reverse=True):
+        if all((folder / f).is_file() for f in OUT_OF_SAMPLE_FILES):
+            t13, t05 = (pd.read_csv(folder / f, encoding="utf-8-sig") for f in OUT_OF_SAMPLE_FILES)
+            return t13, t05, folder.relative_to(root).as_posix()
+    return None, None, ""
+
+
 def summary_markdown(out_dir: Path, meta: dict) -> str:
     frames, _ = load_report(out_dir)
     f = lambda k: frames.get(k, pd.DataFrame())  # noqa: E731
     tests = f("tests")
     funcs = f("functions")
     n_tested = int(funcs["Có test"].sum()) if not funcs.empty else 0
+    source = source_text(meta, mark="`")
     return "\n".join([
         "# Kiểm chứng dữ liệu (Liquidity Lens)", "",
-        f"Tạo lúc {meta.get('generated_at', '')} từ `{meta.get('database', '')}`; các ngày: {', '.join(meta.get('days', []))}. Mọi bảng chỉ đọc từ cơ sở dữ liệu thu được; "
+        f"{source[0].upper()}{source[1:]}; các ngày: {', '.join(meta.get('days', []))}. Mọi bảng chỉ đọc từ cơ sở dữ liệu thu được; "
         "dữ liệu mẫu trong `tests/fixtures/` không được dùng ở đây.", "",
         "## 1. Độ phủ theo phút", "Độ phủ = số thanh phút có snapshot dùng được / số phút khớp liên tục của sàn "
         "(HOSE 225, HNX 240, UPCOM 270 phút); chỉ tính mã có ít nhất một thanh. **Độ phủ thấp ở phần lớn mã không phải mất dữ liệu:** thanh phút chỉ có khi sổ lệnh đổi trong phút "

@@ -1,7 +1,7 @@
 """Delete every row of ONE trading date from the collector database, and nothing else. Dry-run unless --apply is given.
 
-    python scripts/delete_day.py --date 2026-11-27 --db data/liquidity_lens.db            # dry-run: read-only, prints the counts
-    python scripts/delete_day.py --date 2026-11-27 --db data/liquidity_lens.db --apply    # deletes, in one transaction
+    python scripts/delete_day.py --date YYYY-MM-DD --db data/liquidity_lens.db            # dry-run: read-only, prints the counts
+    python scripts/delete_day.py --date YYYY-MM-DD --db data/liquidity_lens.db --apply    # deletes, in one transaction
 
 This cannot be undone: back the database up first and make sure no collector is running. Offline: it never reads credentials and
 never touches the network. symbol_board holds no date and is not touched. The script refuses to do anything (exit 3) when the
