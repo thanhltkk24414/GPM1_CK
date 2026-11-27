@@ -245,8 +245,21 @@ def _join_vi(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " và " + items[-1]
 
 
-def volume_sentence(table: pd.DataFrame) -> str:
-    """Reconciliation of the whole-day tick quantity with totalMatch of securitiesSummary, from validation.volume_reconcile_table."""
+def _gap_explained(day: str, mismatches: pd.DataFrame | None, gaps: pd.DataFrame | None) -> int:
+    """How many mismatched symbols of `day` have a measured total_vol gap equal to their difference: the gap table has the same day, symbol and
+    difference (so it is about the same data) and a residual of 0."""
+    if mismatches is None or gaps is None or mismatches.empty or gaps.empty:
+        return 0
+    closed = gaps[(gaps["day"] == day) & (gaps["residual"] == 0)]
+    measured = {(s, int(d)) for s, d in zip(closed["symbol"], closed["diff"])}
+    mine = mismatches[(mismatches["day"] == day) & mismatches["diff"].notna()]
+    return sum((s, int(d)) in measured for s, d in zip(mine["symbol"], mine["diff"]))
+
+
+def volume_sentence(table: pd.DataFrame, mismatches: pd.DataFrame | None = None, gaps: pd.DataFrame | None = None) -> str:
+    """Reconciliation of the whole-day tick quantity with totalMatch of securitiesSummary, from validation.volume_reconcile_table. A day that does not
+    match says how many of its differences equal the measured total_vol gap of the symbol (`mismatches`: validation.volume_mismatches; `gaps`:
+    validation_report.load_volume_gaps); without such a measurement the difference stays unexplained."""
     if table is None or table.empty:
         return NO_RECONCILE_DATA
     full = table[(table["n_total"] > 0) & (table["n_match"] == table["n_total"])]
@@ -254,8 +267,21 @@ def volume_sentence(table: pd.DataFrame) -> str:
     n = int(table["n_total"].max())
     out = "Đối chiếu tổng cả ngày (gồm ATO/ATC) với totalMatch của securitiesSummary: "
     out += f"{n}/{n} mã khớp đúng ở các phiên {_join_vi([_dm(d) for d in full['day']])}." if len(full) else "không phiên nào khớp hết."
+    measured = False
     for r in rest.itertuples():
-        out += (f" Phiên {_dm(r.day)} không khớp do {r.note}." if r.note else f" Phiên {_dm(r.day)} lệch ({int(r.n_match)}/{int(r.n_total)} mã khớp, chưa giải thích được).")
+        n_match, n_bad = int(r.n_match), int(r.n_total) - int(r.n_match)
+        k = _gap_explained(r.day, mismatches, gaps)
+        measured = measured or k > 0
+        who = f"cả {k} mã" if k == n_bad and (k > 1 or n_match == 0) else f"{k} mã"
+        found = f"{who} lệch bằng khoảng hụt total_vol đo được" + (f", {n_bad - k} mã chưa giải thích được" if k < n_bad else "")
+        if r.note:
+            out += f" Phiên {_dm(r.day)} không khớp do {r.note}." + (f" {found[0].upper()}{found[1:]}." if k else "")
+        elif k:
+            out += f" Phiên {_dm(r.day)}: {n_match}/{int(r.n_total)} mã khớp đúng; {found}."
+        else:
+            out += f" Phiên {_dm(r.day)} lệch ({n_match}/{int(r.n_total)} mã khớp, chưa giải thích được)."
+    if measured:
+        out += " Khoảng hụt total_vol là khối lượng sàn đã đếm mà dữ liệu thu không có tick nào."
     return out + f" Các mã ngoài {n} mã đối chiếu mỗi ngày chưa được kiểm chứng."
 
 

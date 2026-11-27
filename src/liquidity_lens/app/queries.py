@@ -656,6 +656,11 @@ def volume_reconcile(conn: sqlite3.Connection) -> pd.DataFrame:
     return pd.DataFrame(val.volume_reconcile_table(conn), columns=["day", "n_match", "n_total", "note"])
 
 
+def volume_mismatches(conn: sqlite3.Connection) -> pd.DataFrame:
+    """analytics.validation.volume_mismatches as a frame (day, symbol, diff)."""
+    return pd.DataFrame(val.volume_mismatches(conn), columns=["day", "symbol", "diff"])
+
+
 def alert_rates_halfhour(conn: sqlite3.Connection) -> pd.DataFrame:
     """analytics.validation.alert_rate_by_halfhour as a frame (day, bin, n_bars, n_alert_bars, rate)."""
     return pd.DataFrame(val.alert_rate_by_halfhour(conn), columns=["day", "bin", "n_bars", "n_alert_bars", "rate"])

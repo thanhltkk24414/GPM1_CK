@@ -331,6 +331,30 @@ def load_out_of_sample(root: Path = ROOT) -> tuple[pd.DataFrame | None, pd.DataF
     return None, None, ""
 
 
+def load_volume_gaps(out_dir: Path | None = None) -> pd.DataFrame | None:
+    """The measured total_vol gaps of the reconciled symbols (total_vol_gaps_reconcile.csv of scripts/total_vol_gaps.py: day, symbol, diff, gap_shares,
+    residual, ...) from a report folder; None when the folder has no such file."""
+    path = Path(out_dir or REPORT_DIR) / FILES["volgaps_reconcile"]
+    return pd.read_csv(path, encoding="utf-8-sig") if path.is_file() else None
+
+
+def load_reconcile(out_dir: Path | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The reconciliation tables of a report folder in the shape of view_logic.volume_sentence: per day (day, n_match, n_total, note) and the symbols that
+    do not match (day, symbol, diff). A missing file gives an empty frame."""
+    out_dir = Path(out_dir or REPORT_DIR)
+    days = pd.DataFrame(columns=["day", "n_match", "n_total", "note"])
+    bad = pd.DataFrame(columns=["day", "symbol", "diff"])
+    path = out_dir / FILES["reconcile_days"]
+    if path.is_file():
+        days = pd.read_csv(path, encoding="utf-8-sig").rename(columns=dict(zip(val.VOLUME_RECONCILE_HEADER, days.columns)))
+        days["note"] = days["note"].astype("object").fillna("")      # an all-empty column is read as numbers
+    path = out_dir / FILES["reconcile_symbol"]
+    if path.is_file():
+        rows = pd.read_csv(path, encoding="utf-8-sig").rename(columns={VI[c]: c for c in ("day", "symbol", "diff", "match")})
+        bad = rows.loc[~rows["match"].astype(str).str.lower().isin(("true", "1")), ["day", "symbol", "diff"]].reset_index(drop=True)
+    return days, bad
+
+
 def summary_markdown(out_dir: Path, meta: dict) -> str:
     frames, _ = load_report(out_dir)
     f = lambda k: frames.get(k, pd.DataFrame())  # noqa: E731

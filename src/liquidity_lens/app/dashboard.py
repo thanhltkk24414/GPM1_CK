@@ -140,8 +140,9 @@ def page_validation() -> None:
                "Snapshot có CROSSED, BID_ORDER, ASK_ORDER, OUT_OF_BAND hoặc BAD_QTY bị loại khỏi thanh phút.")
     show("quality")
     st.subheader("3. Đối chiếu khối lượng với securitiesSummary")
-    st.caption("Giới hạn: chỉ 15 mã mỗi ngày (5 mã có giá trị khớp cao nhất mỗi sàn) được đối chiếu, nên kết quả không nói gì về các mã còn lại. "
-               "Ngày 20/11 không khớp vì mất dữ liệu 13:00–14:18.")
+    reconciled, mismatches = vr.load_reconcile(vr.REPORT_DIR)
+    st.caption("Giới hạn: chỉ 15 mã mỗi ngày (5 mã có giá trị khớp cao nhất mỗi sàn) được đối chiếu. "
+               + v.volume_sentence(reconciled.assign(note=reconciled["note"].map(v.md_escape)), mismatches, vr.load_volume_gaps(vr.REPORT_DIR)))
     show("reconcile_days")
     show("reconcile_symbol")
     if frames.get("volgaps_board") is not None:
@@ -174,7 +175,8 @@ def page_methods(path: str, status_caption: str | None = None) -> None:
     st.markdown(f"**Đối tượng.** {v.PRODUCT_AUDIENCE}")
     if status_caption:
         st.caption(v.md_escape(status_caption) + " Múi giờ Asia/Ho_Chi_Minh.")
-    st.markdown(v.methods_markdown(v.volume_sentence(_call(path, "volume_reconcile")), v.late_alert_sentence(_call(path, "alert_rates_halfhour")),
+    volume = v.volume_sentence(_call(path, "volume_reconcile"), _call(path, "volume_mismatches"), vr.load_volume_gaps())
+    st.markdown(v.methods_markdown(volume, v.late_alert_sentence(_call(path, "alert_rates_halfhour")),
                                    v.out_of_sample_sentence(*vr.load_out_of_sample())))
     st.caption(v.DISCLAIMER)
 
