@@ -79,6 +79,12 @@ def test_readme_streamlit_target_and_pip_extras_exist():
             assert {e.strip() for e in m.group(1).split(",")} <= set(extras)
 
 
+def test_pyproject_requires_the_python_version_the_readme_states():
+    stated = re.search(r"[Cc]ần Python từ (3\.\d+)", README).group(1)
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert project["requires-python"] == f">={stated}"
+
+
 def test_readme_relative_links_exist():
     for target in re.findall(r"\]\(([^)#\s]+)\)", README):
         if not re.match(r"[a-z]+://", target):
