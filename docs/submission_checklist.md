@@ -15,8 +15,8 @@ Tên zip đổi từ mẫu `MSSV_HoTen_NEOAPI_FinTech.zip` của đề vì dự 
 
 ## 2. Việc làm tay, theo thứ tự
 
-1. [ ] **Tải DB đầy đủ lên Google Drive**, đặt quyền xem cho người chấm. Tải ngược về một bản và so SHA-256 với giá trị trong `README.md` (`Get-FileHash <tệp> -Algorithm SHA256`).
-2. [ ] **Dán link Drive** vào `README.md` ở chỗ `TODO: dán link Drive`, commit.
+1. [x] **DB đầy đủ trên Google Drive**, ai có link được quyền "Người xem". Ngày 30/11 tải lại bằng link ẩn danh: 905.523.200 byte, SHA-256 khớp giá trị trong `README.md`.
+2. [x] **Link Drive** đã dán vào `README.md` (mục "DB đầy đủ").
 3. [ ] **Dựng lại zip** sau bước 2 (link nằm trong `README.md` của zip), rồi làm lại mục 3 trên zip mới.
 4. [ ] **Báo cáo 8-12 trang.** Số liệu lấy từ `reports/tables_2026-11-26/`, không điền tay: quy mô và chất lượng dữ liệu (bảng 01, 03, `validation/`), sự cố (`su_co/`, `total_vol_gaps/`, bảng 15), cảnh báo và ngưỡng (bảng 05, 13), đối chiếu (bảng 08), độ trễ thô (bảng 14), slippage (bảng 11, 12). Phải nêu:
    - Các phiên 18, 19, 20 (một phần), 23, 25, 26/11; 24/11 nghỉ lễ. Đề cần tối thiểu 5 phiên, ưu tiên 10.
@@ -26,7 +26,7 @@ Tên zip đổi từ mẫu `MSSV_HoTen_NEOAPI_FinTech.zip` của đề vì dự 
    - Phụ lục: tin nhắn của giảng viên về việc dùng SSI thay NEO API (`docs/design.md` mục 1).
 5. [ ] **Video demo 3-5 phút.** Chạy dashboard với `--server.address localhost`; đi qua đủ 5 trang, một cảnh báo, ghi chú gián đoạn 20/11, nêu giới hạn. Không để lộ `.env`, khóa hay token trên màn hình.
 6. [ ] **Chọn ảnh cho báo cáo:** `reports/screenshots/` (5 trang trên DB đầy đủ, không nằm trong zip) hoặc `docs/ui-screenshots/` (5 trang trên DB mẫu, có nhãn ở chân ảnh).
-7. [ ] **Đọc lại `README.md`** như người chấm chưa biết gì: không còn `TODO`.
+7. [ ] **Đọc lại `README.md`** như người chấm chưa biết gì; mở link Drive trong cửa sổ ẩn danh.
 
 ## 3. Kiểm tra tự động trên zip cuối cùng
 

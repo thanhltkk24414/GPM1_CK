@@ -185,7 +185,7 @@ Chạy `materialize.py` cho từng ngày (ngày hiệu chỉnh ngưỡng trướ
 
 ## DB đầy đủ (không kèm raw_message)
 
-- Tệp `liquidity_lens_full_20261126.db`, 905.523.200 byte (863,6 MB), không nằm trong repo hay gói zip. Tải từ Google Drive: **TODO: dán link Drive**
+- Tệp `liquidity_lens_full_20261126.db`, 905.523.200 byte (863,6 MB), không nằm trong repo hay gói zip. Tải từ thư mục Google Drive: <https://drive.google.com/drive/folders/1hYQDtz1OmQN7FsUj5-0yvYzFn75qLPGC>
 - SHA-256: `2372365a9f7ae3bd943f38d68530e85c8706088234ba006899fa4c26e4dcc8bb`
 - **Kiểm hash sau khi tải về** (đứng trong thư mục chứa tệp). PowerShell in `True` nếu khớp:
 
