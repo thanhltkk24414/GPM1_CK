@@ -1,9 +1,10 @@
 """Builds the submission zip (scripts/make_submission.py) and scans it for keys and tokens.
 
 The zip is written OUTSIDE the repository. It holds the source, tests, scripts, docs, the newest report tables, the project files and
-data_sample/. It never holds .env, .git, .venv, caches, egg-info build folders, the collected databases or any backup. A scan of every file of the zip (text and
-binary, including the sample database) looks for keys, tokens and the actual values of SSI_API_KEY / SSI_API_SECRET of this machine; a hit
-stops the build, nothing is left behind and the report names the file and the rule only, never the value.
+data_sample/. It never holds .env, .git, .venv, caches, egg-info build folders, the collected databases, any backup or the internal submission
+checklist. A scan of every file of the zip (text and binary, including the sample database) looks for keys, tokens and the actual values of
+SSI_API_KEY / SSI_API_SECRET of this machine; a hit stops the build, nothing is left behind and the report names the file and the rule only,
+never the value.
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ INCLUDE_FILES = ("README.md", "pyproject.toml", ".env.example", "all3.txt", "hos
                  "watchlist.txt", "watchlist_all.csv")                               # the lists are read by tests and scripts
 SKIP_DIRS = frozenset({"__pycache__", "node_modules", ".git", ".venv", ".pytest_cache", ".mypy_cache", ".ruff_cache"})
 SKIP_SUFFIXES = (".pyc", ".pyo", "-wal", "-shm", "-journal")
+SKIP_FILES = frozenset({"docs/submission_checklist.md"})        # internal to-do list: stays in the repository only
 SAMPLE_DIR = "data_sample"
 MIN_KNOWN_VALUE_LEN = 8
 ENV_NAMES = ("SSI_API_KEY", "SSI_API_SECRET")
@@ -49,7 +51,7 @@ def _skipped(rel: Path) -> bool:
     name = rel.name
     if any(p in SKIP_DIRS or p.endswith(".egg-info") for p in parts):
         return True
-    if name == ".env" or name.endswith(SKIP_SUFFIXES):
+    if name == ".env" or name.endswith(SKIP_SUFFIXES) or rel.as_posix() in SKIP_FILES:
         return True
     if "backup" in name.lower() or any("backup" in p.lower() for p in parts):
         return True

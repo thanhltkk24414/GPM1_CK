@@ -71,6 +71,14 @@ def test_only_the_newest_report_tables_folder_is_shipped(project, tmp_path):
     assert any("reports/tables_2026-11-21/" in n for n in names) and not any("reports/tables_2026-11-20/" in n for n in names)
 
 
+def test_the_internal_checklist_stays_in_the_repository_and_out_of_the_zip(project, tmp_path):
+    root, _, _ = project
+    _write(root, "docs/submission_checklist.md", "# to do\n")
+    names = {n.split("/", 1)[1] for n in zipfile.ZipFile(sub.build_zip(root, tmp_path / "out")).namelist()}
+    assert "docs/submission_checklist.md" not in names and "docs/design.md" in names
+    assert (root / "docs" / "submission_checklist.md").is_file()
+
+
 def test_output_inside_the_repository_is_refused(project):
     root, _, _ = project
     with pytest.raises(sub.OutputInsideProject):
