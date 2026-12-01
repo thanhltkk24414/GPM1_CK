@@ -11,6 +11,11 @@ scratch/
 .env.*
 !.env.example
 *.zip
+!sample_db/liquidity_lens_sample.zip
+# local only
+CLAUDE.md
+.vscode/
+docs/submission_checklist.md
 *.db
 *.db-shm
 *.db-wal

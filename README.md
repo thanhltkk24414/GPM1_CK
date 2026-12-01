@@ -38,9 +38,16 @@ Trên macOS/Linux dùng `source .venv/bin/activate`. Cần Python từ 3.11 đ�
 
 ## Chạy thử nhanh không cần khóa SSI
 
-Không cần khóa SSI và không cần `.env`; chỉ bước `pip install` cần mạng để tải gói. Gói nộp có `data_sample/liquidity_lens_sample.db` (DB trích từ dữ liệu thu thật ngày 18-19/11/2026, 40 mã, không phải toàn thị trường; xem `data_sample/README.md`). File DB mẫu **có trong gói zip nhưng không nằm trong Git** (`.gitignore`; lớn hơn 100 MB), nên bản lấy từ Git không có nó: dùng gói zip hoặc DB đầy đủ (mục [DB đầy đủ](#db-đầy-đủ-không-kèm-raw_message)).
+Không cần khóa SSI và không cần `.env`; chỉ bước `pip install` cần mạng để tải gói. Gói nộp có `data_sample/liquidity_lens_sample.db` (DB trích từ dữ liệu thu thật ngày 18-19/11/2026, 40 mã, không phải toàn thị trường; xem `data_sample/README.md`). File `.db` này **có sẵn trong gói zip**. Trên GitHub nó lớn hơn 100 MB nên được lưu dạng nén `sample_db/liquidity_lens_sample.zip`, cần giải nén một lần (lệnh bên dưới).
 
-Giải nén zip, mở terminal trong thư mục `K244141644_LeTranKimThanh_SSIAPI_FinTech` vừa giải nén.
+Có hai cách lấy mã nguồn:
+
+- **Gói zip:** giải nén, mở terminal trong thư mục `K244141644_LeTranKimThanh_SSIAPI_FinTech` vừa giải nén. DB mẫu đã có sẵn.
+- **GitHub:** tải về (hoặc `git clone https://github.com/thanhltkk24414/GPM1_CK`), mở terminal trong thư mục dự án, rồi giải nén DB mẫu một lần:
+
+```
+python -m zipfile -e sample_db/liquidity_lens_sample.zip data_sample
+```
 
 ```
 # Windows (PowerShell)
@@ -206,7 +213,7 @@ Không dùng cột `book_snapshot.session_flag` khi tự truy vấn (xem [Hạn 
 ## Dữ liệu mẫu và dữ liệu thật
 
 - `tests/fixtures/` và các DB dựng trong test là **dữ liệu mẫu có nhãn** (mã bịa như AAA, H1, U1; số bịa; mẫu cấu trúc theo tài liệu SSI). Không phải dữ liệu thị trường và không dùng để phân tích.
-- `data_sample/` (trong gói nộp) là DB rút gọn **trích từ dữ liệu thu thật** ngày 18-19/11/2026 (40 mã, không phải toàn bộ), kèm `README.md` và `symbols.txt` (Git chỉ giữ hai tệp này, không giữ tệp `.db`); tạo bởi `scripts/build_data_sample.py`, còn gói nộp do `scripts/make_submission.py` tạo (ngoài thư mục dự án, có quét khóa).
+- `data_sample/` (trong gói nộp) là DB rút gọn **trích từ dữ liệu thu thật** ngày 18-19/11/2026 (40 mã, không phải toàn bộ), kèm `README.md` và `symbols.txt` (trên Git, tệp `.db` được lưu dạng nén ở `sample_db/`); tạo bởi `scripts/build_data_sample.py`, còn gói nộp do `scripts/make_submission.py` tạo (ngoài thư mục dự án, có quét khóa).
 - Dữ liệu thu thật nằm ở `data/liquidity_lens.db` (không commit, `.gitignore`). Phiên 2026-11-17 là phiên dượt (collector bắt đầu muộn) và bị loại khỏi bảng báo cáo.
 
 ## DB đầy đủ (không kèm raw_message)

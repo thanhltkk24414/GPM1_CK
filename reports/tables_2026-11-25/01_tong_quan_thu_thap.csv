@@ -1,6 +1,0 @@
-﻿Ngày,Frame quote,Frame trade,Frame market_flag,Snapshot sổ lệnh,Số mã có snapshot HOSE,Số mã có snapshot HNX,Số mã có snapshot UPCOM,Số mã có snapshot ngoài symbol_board,Thanh phút (metrics_1m),Frame quote không thành snapshot (trùng khung trước),Gián đoạn kết nối trong giờ giao dịch (số khoảng),Gián đoạn kết nối trong giờ giao dịch (giây)
-2026-11-18,853426,383238,35,656562,407,280,612,0,68502,196864,0,0
-2026-11-19,810485,342172,35,615499,407,277,608,0,67717,194986,0,0
-2026-11-20,595491,249813,27,447620,407,283,700,0,47417,147871,1,2549
-2026-11-23,737403,302864,35,548139,407,276,608,0,65060,189264,0,0
-2026-11-25,664391,285523,27,499603,407,276,608,0,64000,164788,0,0
