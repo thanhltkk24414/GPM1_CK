@@ -6,7 +6,7 @@ Theo dữ liệu thu đến phiên 26/11. Mục chưa xác minh ghi `[Kiểm tra
 
 | # | File | Cách tạo | Nơi nộp |
 |---|---|---|---|
-| 1 | `K244141644_LeTranKimThanh_SSI_FinTech.zip`: mã nguồn, test, tài liệu, bảng số liệu (`reports/tables_2026-11-26/`), `data_sample/`. Không có báo cáo viết và video. | `python scripts/make_submission.py --out <thư mục mới ngoài dự án>` | Hệ thống nộp bài |
+| 1 | `K244141644_LeTranKimThanh_SSIAPI_FinTech.zip`: mã nguồn, test, tài liệu, bảng số liệu (`reports/tables_2026-11-26/`), `data_sample/`. Không có báo cáo viết và video. | `python scripts/make_submission.py --out <thư mục mới ngoài dự án>` | Hệ thống nộp bài |
 | 2 | Báo cáo 8-12 trang: `K244141644_LeTranKimThanh_BaoCao.pdf` (hoặc `.docx`) | Viết tay | Hệ thống nộp bài |
 | 3 | Video demo 3-5 phút: `K244141644_LeTranKimThanh_Demo.mp4` (hoặc đường dẫn video) | Quay tay | Hệ thống nộp bài |
 | 4 | DB đầy đủ không kèm `raw_message`: `liquidity_lens_full_20261126.db` (863,6 MB) | `scripts/export_full_db.py` (đã tạo) | Google Drive, link dán vào `README.md` |

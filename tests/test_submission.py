@@ -12,7 +12,7 @@ import pytest
 from liquidity_lens import submission as sub
 
 ROOT = Path(__file__).resolve().parents[1]
-STEM = "K244141644_LeTranKimThanh_SSI_FinTech"
+STEM = "K244141644_LeTranKimThanh_SSIAPI_FinTech"
 _PIECE = "abcd1234" + "efgh5678" + "ijkl9012" + "mnop3456"      # invented; looks like a key only once assembled
 _PIECE = "abcd1234" + "efgh5678" + "ijkl9012" + "mnop3456"      # invented, looks like a key only once assembled
 
@@ -77,6 +77,11 @@ def test_the_internal_checklist_stays_in_the_repository_and_out_of_the_zip(proje
     names = {n.split("/", 1)[1] for n in zipfile.ZipFile(sub.build_zip(root, tmp_path / "out")).namelist()}
     assert "docs/submission_checklist.md" not in names and "docs/design.md" in names
     assert (root / "docs" / "submission_checklist.md").is_file()
+
+
+def test_the_readme_names_the_folder_the_zip_unpacks_to():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"`{STEM}`" in readme and sub.ZIP_STEM == STEM
 
 
 def test_output_inside_the_repository_is_refused(project):

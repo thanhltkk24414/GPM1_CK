@@ -40,7 +40,7 @@ Trên macOS/Linux dùng `source .venv/bin/activate`. Cần Python từ 3.11 đ�
 
 Không cần khóa SSI và không cần `.env`; chỉ bước `pip install` cần mạng để tải gói. Gói nộp có `data_sample/liquidity_lens_sample.db` (DB trích từ dữ liệu thu thật ngày 18-19/11/2026, 40 mã, không phải toàn thị trường; xem `data_sample/README.md`). File DB mẫu **có trong gói zip nhưng không nằm trong Git** (`.gitignore`; lớn hơn 100 MB), nên bản lấy từ Git không có nó: dùng gói zip hoặc DB đầy đủ (mục [DB đầy đủ](#db-đầy-đủ-không-kèm-raw_message)).
 
-Giải nén zip, mở terminal trong thư mục `K244141644_LeTranKimThanh_SSI_FinTech` vừa giải nén.
+Giải nén zip, mở terminal trong thư mục `K244141644_LeTranKimThanh_SSIAPI_FinTech` vừa giải nén.
 
 ```
 # Windows (PowerShell)
@@ -176,6 +176,32 @@ python scripts/export_report_tables.py --db data/liquidity_lens.db --out reports
 ```
 
 Chạy `materialize.py` cho từng ngày (ngày hiệu chỉnh ngưỡng trước), rồi xuất bảng. Kết quả phụ thuộc vào dữ liệu thu, `config.py` (ngưỡng, cửa sổ z-score, `SPREAD_SIGMA_FLOOR_REL`, `CALIBRATION_DATES`) và danh sách mã. Khi chưa có DB thật, test dùng dữ liệu mẫu (xem dưới).
+
+## Cấu trúc dữ liệu
+
+Dữ liệu nằm trong một tệp SQLite (chế độ WAL), mặc định `data/liquidity_lens.db`. Quy ước chung:
+
+- Thời gian là chuỗi ISO-8601 theo `Asia/Ho_Chi_Minh` (`+07:00`). Giá và giá trị là VND; giá lưu dạng số nguyên.
+- Khối lượng khớp (`qty`, `total_vol`) và khối lượng chờ (`bid_q1` đến `ask_q3`) ghi theo đơn vị cổ phiếu **[Giả định]**: tài liệu SSI không nêu đơn vị cho các trường này. Riêng khối lượng khớp có bằng chứng gián tiếp từ đối chiếu với `securitiesSummary` (bảng 08 trong `reports/`).
+- `NULL` nghĩa là không có hoặc không tính được, không phải 0.
+- Không có khóa ngoại: các bảng nối với nhau theo `symbol` và thời gian; sàn của mã lấy từ `symbol_board`.
+
+Luồng dữ liệu: collector ghi `raw_message`, `trade_tick`, `book_snapshot`, `session_flag`, `collector_events`; `scripts/materialize.py` tính `metrics_1m` rồi `alerts` (chạy lại được); `daily_summary` lấy từ REST để đối chiếu.
+
+| Bảng | Loại | Một dòng là | Cột |
+| --- | --- | --- | --- |
+| `raw_message` | dữ liệu thu | một khung WebSocket nguyên bản | `id`, `received_at`, `kind`, `payload` |
+| `trade_tick` | dữ liệu thu | một bản tin khớp lệnh | `symbol`, `ts`, `price`, `qty`, `side`, `total_vol`, `received_at` |
+| `book_snapshot` | dữ liệu thu | sổ lệnh 3 mức tốt nhất mỗi phía của một mã (khung trùng khung trước không lưu) | `symbol`, `ts`, `received_at`, `bid_p1`, `bid_p2`, `bid_p3`, `bid_q1`, `bid_q2`, `bid_q3`, `ask_p1`, `ask_p2`, `ask_p3`, `ask_q1`, `ask_q2`, `ask_q3`, `n_bids`, `n_asks`, `session_flag`, `flags` |
+| `session_flag` | dữ liệu thu | một thông điệp cờ phiên của một sàn | `board`, `ts`, `flag` |
+| `collector_events` | dữ liệu thu | một sự kiện vận hành của collector | `id`, `ts`, `event`, `detail` |
+| `market_ref` | dữ liệu thu, đang rỗng | giá trần, sàn, tham chiếu theo ngày và mã | `trading_date`, `symbol`, `board`, `ceiling`, `floor`, `ref` |
+| `symbol_board` | ánh xạ nạp ngoài collector | sàn của một mã | `symbol`, `board` |
+| `metrics_1m` | dẫn xuất | chỉ số của một mã trong một phút (từ snapshot dùng được cuối phút, phiên khớp liên tục) | `symbol`, `minute`, `spread_abs`, `spread_bps`, `spread_ticks`, `obi1`, `obi3`, `depth_bid3`, `depth_ask3`, `depth_val_bid3`, `depth_val_ask3`, `volume`, `z_obi3`, `z_spread_bps`, `z_volume`, `n_obs`, `slip_buy_100m`, `slip_sell_100m`, `slip_buy_1b`, `slip_sell_1b` |
+| `alerts` | dẫn xuất | một chỉ số của một thanh phút đạt ngưỡng cảnh báo | `id`, `symbol`, `minute`, `metric`, `value`, `z`, `severity`, `message` |
+| `daily_summary` | nguồn REST | tổng hợp ngày của một mã hoặc chỉ số | `kind`, `code`, `trading_date`, `total_match`, `total_match_value`, `total_deal`, `total_deal_value`, `open`, `high`, `low`, `close`, `fetched_at`, `raw` |
+
+Không dùng cột `book_snapshot.session_flag` khi tự truy vấn (xem [Hạn chế đã biết](#hạn-chế-đã-biết)). DB đầy đủ có cùng các bảng, riêng `raw_message` để trống; DB mẫu có thêm bảng `data_sample_info` ghi phạm vi trích. Mô tả chi tiết từng cột: [docs/data_dictionary.md](docs/data_dictionary.md).
 
 ## Dữ liệu mẫu và dữ liệu thật
 

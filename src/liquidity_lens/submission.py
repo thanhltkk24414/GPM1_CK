@@ -17,7 +17,7 @@ from typing import Iterable, Sequence
 
 from liquidity_lens.envfile import parse_env
 
-ZIP_STEM = "K244141644_LeTranKimThanh_SSI_FinTech"
+ZIP_STEM = "K244141644_LeTranKimThanh_SSIAPI_FinTech"
 INCLUDE_DIRS = ("src", "tests", "scripts", "docs", ".streamlit", "data_sample")     # app/ lives in src/liquidity_lens/app
 INCLUDE_FILES = ("README.md", "pyproject.toml", ".env.example", "all3.txt", "hose_all.txt", "hnx_all.txt", "upcom_all.txt",
                  "watchlist.txt", "watchlist_all.csv")                               # the lists are read by tests and scripts

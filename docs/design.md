@@ -334,7 +334,7 @@ Hai tiến trình: **collector** (WebSocket → raw → chuẩn hóa → SQLite,
 
 ## 7. Yêu cầu của đề cần chứng minh
 
-NEO/SSI là lõi dữ liệu; có lớp logic tài chính; sản phẩm chạy được; có kiểm chứng; ≥1 luồng WebSocket có lưu trữ; ≥3 trường dữ liệu; **≥5 phiên (ưu tiên 10)**; múi giờ Asia/Ho_Chi_Minh; không lộ khóa; không gửi lệnh thật; báo cáo 8–12 trang; tên tệp nộp theo mẫu của đề `MSSV_HoTen_NEOAPI_FinTech.zip` (đã đổi thành `K244141644_LeTranKimThanh_SSI_FinTech.zip` ngày 22/11 vì nguồn dữ liệu là SSI; [Kiểm tra] người chấm có chấp nhận).
+NEO/SSI là lõi dữ liệu; có lớp logic tài chính; sản phẩm chạy được; có kiểm chứng; ≥1 luồng WebSocket có lưu trữ; ≥3 trường dữ liệu; **≥5 phiên (ưu tiên 10)**; múi giờ Asia/Ho_Chi_Minh; không lộ khóa; không gửi lệnh thật; báo cáo 8–12 trang; tên tệp nộp theo mẫu của đề `MSSV_HoTen_NEOAPI_FinTech.zip` (đã đổi thành `K244141644_LeTranKimThanh_SSI_FinTech.zip` ngày 22/11 vì nguồn dữ liệu là SSI, và thành `K244141644_LeTranKimThanh_SSIAPI_FinTech.zip` ngày 01/12; [Kiểm tra] người chấm có chấp nhận).
 
 ## 8. Quy trình chạy collector
 
@@ -400,7 +400,7 @@ Một lệnh sinh 12 bảng CSV (UTF-8 có BOM, tiêu đề tiếng Việt) và 
 
 **Hiệu chỉnh ngưỡng chính thức (đã thực hiện 25/11/2026; kế hoạch cập nhật 24/11/2026 vì 24/11 nghỉ lễ).** Dùng các phiên **18, 19, 23 và 25/11** (đủ `THRESHOLD_FINAL_MIN_SESSIONS` = 4); **20/11 không dùng** vì là phiên một phần. `config.CALIBRATION_DATES` nay là bốn ngày đó; đánh giá ngoài mẫu từ 26/11 [Giả định]. 25/11 vào hiệu chỉnh dù đối chiếu cấp mã 0/15 khớp (nới lỏng điều kiện, mục 2.1 và mục 18).
 
-**Gói nộp và `data_sample/`.** `scripts/make_submission.py` tạo `K244141644_LeTranKimThanh_SSI_FinTech.zip` ngoài thư mục dự án và quét khóa; `data_sample/` là DB trích từ dữ liệu thu thật 18-19/11/2026 (40 mã, `scripts/build_data_sample.py`). Giới hạn kích thước mặc định của mẫu là 200 MB [Giả định] (đề thi không nêu giới hạn dung lượng nộp bài; bản hiện tại 114,9 MB giải nén, zip khoảng 18 MB). DB mẫu có thêm bảng `data_sample_info` (chỉ trong DB mẫu, schema dự án không đổi) để dashboard hiện dòng nhãn "Đang xem dữ liệu mẫu trích ..." và ghi "DB mẫu: không có luồng trực tiếp" thay cho trạng thái kết nối.
+**Gói nộp và `data_sample/`.** `scripts/make_submission.py` tạo `K244141644_LeTranKimThanh_SSIAPI_FinTech.zip` ngoài thư mục dự án và quét khóa; `data_sample/` là DB trích từ dữ liệu thu thật 18-19/11/2026 (40 mã, `scripts/build_data_sample.py`). Giới hạn kích thước mặc định của mẫu là 200 MB [Giả định] (đề thi không nêu giới hạn dung lượng nộp bài; bản hiện tại 114,9 MB giải nén, zip khoảng 18 MB). DB mẫu có thêm bảng `data_sample_info` (chỉ trong DB mẫu, schema dự án không đổi) để dashboard hiện dòng nhãn "Đang xem dữ liệu mẫu trích ..." và ghi "DB mẫu: không có luồng trực tiếp" thay cho trạng thái kết nối.
 
 **Ghi chú gián đoạn trên dashboard.** `app/queries.data_gaps` (chỉ đọc, không gọi mạng) lấy từ `collector_events` các khoảng mất kết nối, `SILENCE_RECONNECT`, `SILENCE_WARNING` trong giờ giao dịch và các phút (trong khoảng giữa snapshot đầu và cuối của ngày) mà cả thị trường không có snapshot; `view_logic.gap_notice` ghi thành một dòng cảnh báo trên trang kèm câu "Dữ liệu trong khoảng này không có, không được điền bù.". Một `SILENCE_WARNING` đơn lẻ (kết nối được giữ) không bị coi là mất dữ liệu. Ghi chú ngày 20/11 được kiểm lại trên trình duyệt với DB đầy đủ (`docs/ui_requirements_check.md` mục 2); ảnh chụp của giao diện cũ đã được gỡ.
 
