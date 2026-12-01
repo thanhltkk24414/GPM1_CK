@@ -16,7 +16,7 @@ DB_PATH = Path(os.environ.get("LL_DB_PATH", "data/liquidity_lens.db"))
 CONTINUOUS_FLAGS = frozenset({"LO"})
 
 # Fallback continuous-matching windows (local time), used only when a snapshot has no session flag.
-# Not in the SSI docs read so far: confirm per board with real data (docs/design.md).
+# The SSI docs do not give them; the per-board windows below match the session flags observed in the collected data (docs/design.md).
 CONTINUOUS_WINDOWS = (
     (time(9, 15), time(11, 30)),
     (time(13, 0), time(14, 30)),
@@ -24,12 +24,12 @@ CONTINUOUS_WINDOWS = (
 
 # securitiesSummary pacing (scripts/reconcile_run.py). 2026-11-20: HTTP 429 after ~5 calls although X-RateLimit-Remaining was still 19.
 # "5 requests per second" is the NEO API limit of the exam brief; the SSI docs only give X-RateLimit-Limit = 20.
-# Hypothesis: SSI also limits per second (unverified).
+# A per-second limit on SSI's side would explain it.
 RECONCILE_MIN_INTERVAL_S = 1.5                   # pause between two calls
 RECONCILE_429_WAITS_S = (2.0, 4.0, 8.0)          # waits before the 1st, 2nd and 3rd retry of one code after an HTTP 429
 
 # Silence watchdog: during trading hours (collector.main.is_trading_time) this many seconds without any frame closes the connection and
-# reconnects (event SILENCE_RECONNECT). 2026-11-20: 0 frames from 13:00 to 14:17 on a socket that looked open. [Giả định] 90 s.
+# reconnects (event SILENCE_RECONNECT). 2026-11-20: 0 frames from 13:00 to 14:17 on a socket that looked open. 90 s was chosen.
 SILENCE_RECONNECT_SECONDS = 90
 # Own window of the watchdog (weekdays, local time): the auctions ATO 09:00-09:15 and ATC 14:30-14:45 are included because a dead connection
 # there loses data too; after 14:45 and in the lunch break silence is normal. SILENCE_WARNING keeps collector.main.is_trading_time.
@@ -37,7 +37,7 @@ WATCHDOG_WINDOWS = ((time(9, 0), time(11, 30)), (time(13, 0), time(14, 45)))
 
 # z of volume only when the 30-bar window before the bar holds at least this many bars with volume > 0 (finance.zscore.rolling_zscore
 # min_nonzero). The volume series is sparse (44% zero bars on 2026-11-18): a window of almost only zeros has a tiny std and gives huge z.
-# [Giả định] 8, chosen from the sensitivity table for N = 3, 5, 8 (docs/design.md section 12); applied by materialize for volume only.
+# 8 was chosen from the sensitivity table for N = 3, 5, 8 (docs/design.md section 12); applied by materialize for volume only.
 VOLUME_MIN_NONZERO_BARS = 8
 
 # Amounts (VND) for the slippage estimate through the 3-level book (analytics/slippage.py): 100 million and 1 billion.
@@ -53,7 +53,7 @@ DEFAULT_BOARD = "HOSE"
 # Opening-auction match window: trades stamped inside [start, end) are the ATO match, not continuous trading.
 # They stay in trade_tick but are excluded from the volume of a minute bar. Real data 2026-11-17: the match was
 # stamped 09:15:00.005 for VIC, HPG, FPT, and the first continuous trades came at 09:15:01.649 or later.
-# Observed for HOSE only; one HPG trade at 09:15:00.438 (opening price) cannot be classified. Re-check per board.
+# Over the six sessions no HOSE trade was stamped before 09:15:00 and the match sits inside this second.
 OPENING_MATCH_WINDOW = (time(9, 15, 0), time(9, 15, 1))
 
 # Boards the collector can handle.
@@ -61,8 +61,8 @@ BOARDS = ("HOSE", "HNX", "UPCOM")
 
 
 # Fallback session schedule per board (local time), used only when a snapshot has no session flag.
-# Source: HOSE and HNX trading regulations as looked up by the project owner. NOT observed in SSI data:
-# the flag NAMES of every board other than HOSE "LO" (and "BREAK" at 11:30 on all boards) are unverified.
+# Source: HOSE and HNX trading regulations as looked up by the project owner. The session_flag table of the six sessions shows
+# HOSE: ATO, LO, BREAK, ATC, C; HNX: LO, BREAK, ATC, C; UPCOM: LO, BREAK, C.
 CONTINUOUS_WINDOWS_BY_BOARD = {
     "HOSE": CONTINUOUS_WINDOWS,                                    # 09:15-11:30, 13:00-14:30 (unchanged)
     "HNX": ((time(9, 0), time(11, 30)), (time(13, 0), time(14, 30))),

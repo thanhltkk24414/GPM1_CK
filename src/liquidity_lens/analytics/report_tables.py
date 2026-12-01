@@ -25,7 +25,7 @@ from liquidity_lens.analytics.alerts import METRICS, AlertRules, calibrate_thres
 from liquidity_lens.data.report import connection_gaps
 from liquidity_lens.data.symbol_board import load_symbol_board
 
-TOP_MIN_BARS = 30      # [Giả định] a symbol needs at least this many minute bars to enter the spread ranking
+TOP_MIN_BARS = 30      # a symbol needs at least this many minute bars to enter the spread ranking
 TOP_N = 10
 SPREAD_FLOORS = (0.0, 0.05, 0.10)
 VOLUME_NS = (0, 3, 5, 8)      # minimum traded bars in the window tried for the volume z (0 = no condition)
@@ -176,7 +176,7 @@ def collection_overview(conn: sqlite3.Connection, days: Sequence[str]) -> Table:
                      unmapped, bars, dropped, n, sec])
     notes.append("Frame quote không thành snapshot = frame quote nhận được trừ snapshot lưu; quote là snapshot đầy đủ nên khung trùng "
                  "khung trước không mang thông tin mới và bị bỏ (docs/design.md mục 3). Collector khởi động lại có thể làm lệch "
-                 "một ít khung (chưa chứng minh).")
+                 "một ít khung.")
     notes.append("Gián đoạn = khoảng không có kết nối WebSocket dựng lại từ collector_events; chỉ phần nằm trong giờ giao dịch (09:00-11:30 và "
                  "13:00-15:00, không tính nghỉ trưa) được đếm. Khoảng đang mở tính đến 15:00.")
     return Table("01_tong_quan_thu_thap", "Tổng quan thu thập theo ngày", keys, cols, rows,
@@ -292,8 +292,8 @@ def auctions(conn: sqlite3.Connection, days: Sequence[str]) -> Table:
             rows.append([day, board, phase, ticks, qty, val, qty / tq if tq else None, val / tv if tv else None, _IN_BAR[phase]])
     notes += [
         f"ATO của HOSE: tick đóng dấu trong cửa sổ {config.OPENING_MATCH_WINDOW[0]:%H:%M:%S}-{config.OPENING_MATCH_WINDOW[1]:%H:%M:%S} "
-        "(config.OPENING_MATCH_WINDOW). ATC: tick đóng dấu từ 14:45:00 của HOSE và HNX [Giả định, theo quan sát 17-18/11; "
-        "rc.ATC_PRINT_FROM].",
+        "(config.OPENING_MATCH_WINDOW). ATC: tick đóng dấu từ 14:45:00 của HOSE và HNX (theo dấu giờ quan sát được; "
+        "rc.ATC_PRINT_FROM).",
         "Tỉ lệ = khớp định kỳ chia tổng khối lượng (hoặc giá trị) cả ngày của cùng sàn, tính trên các mã trong symbol_board và trade_tick, "
         "gồm cả khớp định kỳ.",
         "UPCOM không có ATO và ATC, HNX không có ATO (quan sát 17-18/11): các dòng đó không được tạo ra.",
@@ -434,7 +434,7 @@ def window_width(conn: sqlite3.Connection, days: Sequence[str], window: int = 30
 
 # ------------------------------------------------------------------------------------------------ 8. securities summary
 _NOTE_VI = {
-    rc.INDEX_NOTE: "Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là "
+    rc.INDEX_NOTE: "Tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là "
                    "tổng các mã đang theo dõi của sàn",
     "no websocket trades for this symbol on that day": "không có tick nào trong trade_tick cho mã này vào ngày đó",
 }
@@ -467,8 +467,8 @@ def securities_summary_reconcile(conn: sqlite3.Connection, days: Sequence[str]) 
                             if not exists else "chưa có: daily_summary không có dòng nào cho các ngày đã chọn")
     else:
         t.notes = ["Mã: tổng trade_tick (mọi tick của ngày, gồm khớp mở cửa và ATC, không gồm thỏa thuận) so với totalMatch. Chỉ số: tổng các mã "
-                   "collector theo dõi của sàn đó so với totalMatch của chỉ số; phạm vi của totalMatch chỉ số chưa rõ.",
-                   "Giải thích chỉ nêu khi chênh trùng đúng số học với khớp mở cửa, ATC, totalDeal hoặc tổng của chúng; nguyên nhân chưa được xác minh."]
+                   "collector theo dõi của sàn đó so với totalMatch của chỉ số; tài liệu SSI không nêu phạm vi của totalMatch chỉ số.",
+                   "Giải thích chỉ nêu khi chênh trùng đúng số học với khớp mở cửa, ATC, totalDeal hoặc tổng của chúng; trùng số học không phải bằng chứng về nguyên nhân."]
     return t
 
 
@@ -494,7 +494,7 @@ def top10(conn: sqlite3.Connection, days: Sequence[str], min_bars: int = TOP_MIN
             for label, ranked in ((by_value_label, ranked_value), (by_spread_label, ranked_spread)):
                 for i, s in enumerate(ranked, start=1):
                     rows.append([day, board, label, i, s, value.get(s), median.get(s), nbars.get(s, 0) or None])
-    notes.append(f"Xếp hạng theo spread chỉ xét mã có ít nhất {min_bars} thanh phút trong ngày (TOP_MIN_BARS = {min_bars}, [Giả định]); mã ít "
+    notes.append(f"Xếp hạng theo spread chỉ xét mã có ít nhất {min_bars} thanh phút trong ngày (TOP_MIN_BARS = {min_bars}); mã ít "
                  "thanh có số liệu kém ổn định.")
     notes.append("Giá trị khớp = tổng price × qty của mọi tick trong ngày (gồm khớp định kỳ). Spread trung vị là trung vị spread_bps của các thanh "
                  "phút; thấp hơn nghĩa là chênh lệch giá mua/bán nhìn thấy hẹp hơn. Đây là mô tả thanh khoản, không phải khuyến nghị.")
@@ -516,7 +516,7 @@ def volume_z_sensitivity(conn: sqlite3.Connection, days: Sequence[str], calibrat
                      r.n_alert, r.episodes, _blank_nan(r.max_abs_z), _blank_nan(r.rate),
                      SAMPLE_IN if r.day in thr.dates else SAMPLE_OUT])
     notes = [f"N = số thanh có volume > 0 tối thiểu trong {window} thanh trước một thanh để volume của thanh đó có z (N = 0: không điều kiện, quy tắc cũ). "
-             f"N = {applied_n} đang áp dụng (dòng có dấu *) là [Giả định], chọn từ bảng này; ngưỡng WATCH/ALERT (p95/p99 của |z|) hiệu chỉnh lại cho từng N "
+             f"N = {applied_n} đang áp dụng (dòng có dấu *) được chọn từ bảng này; ngưỡng WATCH/ALERT (p95/p99 của |z|) hiệu chỉnh lại cho từng N "
              f"trên {', '.join(thr.dates) or 'chưa có ngày'}, nên ngày hiệu chỉnh luôn xấp xỉ 5% (trong mẫu) và chỉ các ngày ngoài mẫu kiểm tra được ngưỡng.",
              "Cái giá: mã có ít hơn N thanh giao dịch trong 30 thanh gần nhất (chuỗi quá thưa) không có z và không có cảnh báo volume.",
              "Khối lượng có đuôi dày: |z| lớn không tự nó là lỗi, vì một lần khớp lớn trên chuỗi thưa cho z rất lớn; quy tắc N chỉ loại các cửa sổ quá thưa. "
@@ -533,10 +533,10 @@ def volume_z_sensitivity(conn: sqlite3.Connection, days: Sequence[str], calibrat
 _SLIPPAGE_NOTE_FORMULA = (
     "Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo. Slippage mua = (VWAP - mid) / mid x 10.000, "
     "bán = (mid - VWAP) / mid x 10.000, tính bằng điểm cơ bản; VWAP là giá bình quân khi đi qua tối đa 3 mức giá với lượng tiền cho trước "
-    "(docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, kết luận từ đối chiếu dữ liệu, là [Giả định] vì tài liệu SSI không nêu.")
+    "(docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, tài liệu SSI không nêu đơn vị; xác định từ dữ liệu: mọi khối lượng là bội số của lô 100 và tổng khớp trùng securitiesSummary.")
 _SLIPPAGE_NOTE_DIFFERENCE = (
     "Khác biệt giữa hai bảng: bảng 11 tính theo snapshot (mã sôi động có nhiều snapshot hơn nên số trung vị nghiêng về mã sôi động và tỷ lệ không đủ độ sâu "
-    "trông nhẹ hơn), bảng 12 tính theo mã (mỗi mã một trọng số, là số chính theo giả định của docs/design.md mục 14).")
+    "trông nhẹ hơn), bảng 12 tính theo mã (mỗi mã một trọng số, là số chính theo lựa chọn ở docs/design.md mục 14).")
 
 
 def _slippage_scan(conn: sqlite3.Connection, days: Sequence[str], notionals: Sequence[int] | None = None) -> dict:

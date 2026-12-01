@@ -364,7 +364,7 @@ def volume_sensitivity(
 
 def format_volume_sensitivity(rows: Sequence[VolumeSensitivityRow], calibration_dates: Sequence[str]) -> str:
     L = [f"Độ nhạy của z volume theo N = số thanh có volume > 0 tối thiểu trong cửa sổ 30 thanh trước (ngưỡng p95/p99 hiệu chỉnh lại cho từng N trên {', '.join(calibration_dates)}; "
-         "N = 0 là quy tắc đang dùng). Đo trên bản sao, chưa áp dụng cho materialize; N mặc định 5 là [Giả định].", "",
+         "N = 0 là quy tắc không điều kiện). Đo trên bản sao, chưa áp dụng cho materialize; N đang dùng đặt ở config.VOLUME_MIN_NONZERO_BARS.", "",
          "| N | ngày | mẫu | WATCH | ALERT | thanh có z | cảnh báo (WATCH+ALERT) | trong đó ALERT | đợt | max abs z | cảnh báo / thanh có z |",
          "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for r in rows:

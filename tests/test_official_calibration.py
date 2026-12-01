@@ -44,4 +44,4 @@ def test_design_md_has_the_incident_section_of_25_11():
     for must in ("nhàn rỗi", "nghỉ trưa", "90 giây", "13:00:00", "13:01:42", "LO", "session_flag", "tầng phân tích", "total_vol", "độ lệch đồng hồ",
                  "14:03", "không làm lệch thanh phút", "0/15", "5.505.100", "456.700"):
         assert must.lower() in body.lower(), must
-    assert "chưa xác minh" in body
+    assert "khả dĩ" in body

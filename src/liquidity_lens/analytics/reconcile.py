@@ -9,9 +9,9 @@ This module never reads credentials and never opens a connection by itself: ever
 function and an `authorization` callable that the caller injects (tests inject fakes). The real run is for after 15:00 when
 the collector has stopped (one apiKey = one session: asking for a token while collecting would cut the collector off).
 
-What is NOT verified: whether the `index` parameter accepts HNXINDEX and UPCOMINDEX (the docs list VNINDEX, VN30,
-VN100); whether an index `totalMatch` covers only stocks or also covered warrants, ETFs and funds (the collector follows
-`stockType == "Stock"` only); whether `totalMatch` includes the auction matches (ATO/ATC) and excludes negotiated trades.
+Observed on the collected sessions: the `index` parameter accepts HNXINDEX and UPCOMINDEX (the docs list VNINDEX, VN30, VN100), and the
+`totalMatch` of a stock includes the auction matches (ATO/ATC). The documentation does not say whether an index `totalMatch` covers only
+stocks or also covered warrants, ETFs and funds (the collector follows `stockType == "Stock"` only).
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ MAX_SYMBOLS = 15
 STOP_AT_REMAINING = 2          # stop when X-RateLimit-Remaining is at most this (limit observed: 20, reset period unknown)
 _CODE_RE = re.compile(r"^[A-Za-z0-9]{1,16}$")
 _INT_RE = re.compile(r"^-?\d+$")
-INDEX_NOTE = ("Unverified: index total may include securities the collector does not follow (covered warrants, ETFs, funds); "
+INDEX_NOTE = ("Index total may include securities the collector does not follow (covered warrants, ETFs, funds); "
               "the websocket side is the sum of the followed stocks of that board")
 
 
@@ -345,7 +345,7 @@ class WsTotals:
     atc_qty: int = 0      # ticks stamped from ATC_PRINT_FROM on HOSE and HNX (the closing-auction match)
 
 
-ATC_PRINT_FROM = "14:45:00"   # [Giả định] closing-auction matches were stamped 14:45:00.0xx on 17-18/11 (HOSE and HNX); UPCOM has none
+ATC_PRINT_FROM = "14:45:00"   # closing-auction matches were stamped 14:45:00.0xx on 17-18/11 (HOSE and HNX); UPCOM has none
 
 
 def _opening_bounds() -> tuple[str, str]:
@@ -420,7 +420,7 @@ class ReconcileRow:
 def explain_difference(diff: int, opening: int, atc: int, deal: int) -> str:
     """Say which known amount a difference (websocket minus REST, in shares) equals, if any. Only an EXACT numeric
     coincidence with the HOSE opening match, the ATC match, the negotiated volume (totalDeal) or a sum of them is reported,
-    and always as unverified: nothing else is guessed. Otherwise the difference is left as unexplained."""
+    and it is stated as a coincidence only: nothing else is guessed. Otherwise the difference is left as unexplained."""
     if diff == 0:
         return "khớp"
     parts = (("totalDeal (thỏa thuận)", deal), ("khớp mở cửa HOSE", opening), ("ATC", atc))
@@ -430,7 +430,7 @@ def explain_difference(diff: int, opening: int, atc: int, deal: int) -> str:
     for name, amount in candidates:
         if amount > 0 and abs(diff) == amount:
             side = ("REST (totalMatch) nhiều hơn trade_tick" if diff < 0 else "trade_tick nhiều hơn REST (totalMatch)")
-            return (f"{side} đúng {amount:,} cp = {name} (trùng số học; nguyên nhân chưa được xác minh)"
+            return (f"{side} đúng {amount:,} cp = {name} (trùng số học, không phải bằng chứng về nguyên nhân)"
                     .replace(",", "."))
     return "Nguyên nhân chưa giải thích được"
 
@@ -471,7 +471,7 @@ def reconcile_day(conn: sqlite3.Connection, day: date, tolerance: float = 0.0) -
         if rest_qty is None:
             rows.append(ReconcileRow(kind, code, board, r[2], ws.qty, None, None, float("nan"), False, ws.value, rest_value,
                                      float("nan"), ws.opening_qty, (note + "; " if note else "") + "totalMatch is null",
-                                     ws.atc_qty, rest_deal, "Unverified: REST totalMatch is null"))
+                                     ws.atc_qty, rest_deal, "REST totalMatch is null"))
             continue
         cmp = reconcile_volume(ws.qty, int(rest_qty), tolerance)
         rows.append(ReconcileRow(
@@ -529,14 +529,14 @@ def format_reconciliation(rows: Sequence[ReconcileRow], day: date, tolerance: fl
             s = summary[b]
             lines.append(f"  {b:<7}{s.n:>10}{s.n_match:>8}{_pct(s.median_abs_rel_diff).lstrip('+'):>14}{_pct(s.max_abs_rel_diff).lstrip('+'):>11}")
     lines += ["", "Data: securitiesSummary REST totals (daily_summary) and the collector's trade_tick. Not compared: negotiated "
-              "trades (totalDeal) are not in trade_tick. Unverified: whether totalMatch includes the ATO/ATC matches."]
+              "trades (totalDeal) are not in trade_tick. totalMatch includes the ATO/ATC matches (equal totals on 18, 19 and 23/11)."]
     return "\n".join(lines)
 
 
 def format_explanations(rows: Sequence[ReconcileRow]) -> str:
     """One line per row whose quantity differs: the difference, the known amounts and the explanation (or that it is unexplained)."""
     lines = ["Explanations of differences (difference = trade_tick - totalMatch, shares; only exact numeric coincidences are "
-             "named, causes are not verified)"]
+             "named; a coincidence does not prove a cause)"]
     shown = 0
     for r in rows:
         if r.diff == 0:

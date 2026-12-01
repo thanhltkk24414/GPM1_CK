@@ -52,7 +52,7 @@ def build(conn, days: list[str]) -> tuple[list[str], pd.DataFrame, pd.DataFrame]
             for r in sil.itertuples():
                 lines.append(f"- Im lặng của cả thị trường trong giờ giao dịch: {r.start[11:]} đến {r.end[11:]} ({_n(r.seconds)} giây).")
         lines.append(f"- Khoảng hụt total_vol: {_n(len(gaps))} lần ở {_n(gaps['symbol'].nunique() if len(gaps) else 0)} mã, {_n(gaps['gap_shares'].sum() if len(gaps) else 0)} cổ phiếu "
-                     f"(giá trị ước tính {_n(gaps['est_value'].sum() if len(gaps) else 0)} đồng, [Giả định] khối lượng hụt nhân giá của tick lộ ra khoảng hụt).")
+                     f"(giá trị ước tính {_n(gaps['est_value'].sum() if len(gaps) else 0)} đồng, bằng khối lượng hụt nhân giá của tick lộ ra khoảng hụt).")
         lines.append("")
         lines.append("| Sàn | Số lần | Số mã | Cổ phiếu hụt | Giá trị ước tính (đồng) |")
         lines.append("|---|---|---|---|---|")
@@ -79,7 +79,7 @@ def build(conn, days: list[str]) -> tuple[list[str], pd.DataFrame, pd.DataFrame]
             lines.append("")
             idx = tg.index_vs_gaps(conn, day)
             if not idx.empty:
-                lines.append("Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi (chưa xác minh)):")
+                lines.append("Chỉ số (chỉ ghi lại; phần dư là chênh giữa tổng của chỉ số và tổng các mã collector theo dõi):")
                 lines.append("")
                 lines.append("| Sàn | Chỉ số | KL websocket của sàn | totalMatch (REST) | Chênh | Khoảng hụt total_vol của sàn | Phần dư |")
                 lines.append("|---|---|---|---|---|---|---|")
@@ -91,7 +91,7 @@ def build(conn, days: list[str]) -> tuple[list[str], pd.DataFrame, pd.DataFrame]
                 lines.append(f"So với ước lượng cũ của 20/11 (docs/design.md mục 12): websocket thiếu {_n(old['missing_shares'])} cp trên {_n(old['total_shares'])} ({old['share_pct']:+.2f}%) và "
                              f"{_n(old['missing_value'])} đồng trên {_n(old['total_value'])} ({old['value_pct']:+.2f}%) cho 15 mã. Đo mới: chênh {_n(-tot['diff'])} cp thiếu trên {_n(tot['rest_total'])} "
                              f"({_pct(tot['diff_share_of_rest'])}), khoảng hụt total_vol {_n(tot['gap_shares'])} cp ({_pct(-tot['gap_share_of_rest'])} của REST). "
-                             f"Giá trị ước tính của khoảng hụt của 15 mã: {_n(tg.estimated_value(gaps, rec['symbol']))} đồng (ước tính [Giả định], khối lượng hụt nhân giá của tick lộ ra) so với "
+                             f"Giá trị ước tính của khoảng hụt của 15 mã: {_n(tg.estimated_value(gaps, rec['symbol']))} đồng (ước tính bằng khối lượng hụt nhân giá của tick lộ ra) so với "
                              f"{_n(old['missing_value'])} đồng của ước lượng cũ (chênh giá trị REST - websocket).")
                 lines.append("")
     by_board_all = pd.concat(boards, ignore_index=True) if boards else pd.DataFrame()

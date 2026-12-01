@@ -6,7 +6,7 @@ frames per minute is compared with the median of the same segment of the day, to
 so. Minute bars (metrics_1m) missing in those minutes are counted and the symbols affected are named by number; nothing is filled in or
 interpolated.
 
-The ratio threshold (default 0.25: a minute with fewer than a quarter of the segment median is flagged) is an assumption [Giả định].
+The ratio threshold (default 0.25: a minute with fewer than a quarter of the segment median is flagged) is a design choice.
 Segment medians are taken per kind (quote, trade) over all minutes of the segment; the opening auction (09:00-09:15), the closing auction
 (14:30-14:45) and the stretch after 14:45 (only UPCOM trades) each have their own baseline. A minute with zero frames is flagged whenever its segment median is above zero.
 """
@@ -366,7 +366,7 @@ def render(conn: sqlite3.Connection, day: date, ratio: float = DEFAULT_RATIO, re
             f"{g.start} đến {g.end or '?'} ({g.cause}{', nghỉ trưa' if '11:30' <= g.start < '13:00' else ''})" for g in outside)]
     L += ["", "## Phút thiếu theo số frame", ""]
     if mr.segments:
-        L += [f"Ngưỡng: phút có số frame quote hoặc trade dưới {ratio:.0%} trung vị cùng đoạn bị gắn cờ [Giả định]. Mỗi pha có đường cơ sở riêng: mở cửa 09:00-09:15 (HOSE ATO), ATC 14:30-14:45 và sau 14:45 (chỉ UPCOM còn khớp) có ít lệnh khớp hơn khớp liên tục.", "",
+        L += [f"Ngưỡng: phút có số frame quote hoặc trade dưới {ratio:.0%} trung vị cùng đoạn bị gắn cờ (ngưỡng chọn khi thiết kế). Mỗi pha có đường cơ sở riêng: mở cửa 09:00-09:15 (HOSE ATO), ATC 14:30-14:45 và sau 14:45 (chỉ UPCOM còn khớp) có ít lệnh khớp hơn khớp liên tục.", "",
               "| Đoạn | Từ | Đến | Số phút | Trung vị quote/phút | Trung vị trade/phút |", "| --- | --- | --- | --- | --- | --- |"]
         L += [f"| {s.name} | {s.start} | {s.end} | {s.n_minutes} | {s.median_quote:g} | {s.median_trade:g} |" for s in mr.segments]
     if mr.note:

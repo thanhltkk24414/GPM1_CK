@@ -13,7 +13,7 @@ tests/test_dashboard_logic.py,21
 tests/test_data_gaps.py,9
 tests/test_data_sample.py,14
 tests/test_delete_day.py,9
-tests/test_docs.py,18
+tests/test_docs.py,22
 tests/test_envfile.py,12
 tests/test_export_full_db.py,3
 tests/test_frame_mapping.py,8
@@ -27,6 +27,7 @@ tests/test_materialize_cli.py,13
 tests/test_metrics.py,6
 tests/test_normalize.py,11
 tests/test_official_calibration.py,4
+tests/test_out_of_sample.py,7
 tests/test_pipeline.py,13
 tests/test_quality.py,8
 tests/test_queries.py,20
@@ -35,11 +36,13 @@ tests/test_rail_overflow.py,7
 tests/test_ranking_v2.py,15
 tests/test_real_frames.py,11
 tests/test_reconcile.py,36
+tests/test_reconcile_explained.py,13
 tests/test_reconcile_run.py,26
 tests/test_redact.py,7
-tests/test_replay_controls.py,9
+tests/test_replay_controls.py,10
 tests/test_replay_motion.py,14
 tests/test_replay_table.py,8
+tests/test_report_notes.py,3
 tests/test_report_tables.py,41
 tests/test_report_tables_extra.py,4
 tests/test_round4.py,7
@@ -50,12 +53,13 @@ tests/test_slippage_ui.py,9
 tests/test_speed.py,23
 tests/test_speed2.py,9
 tests/test_stale_break.py,11
+tests/test_status_without_raw.py,12
 tests/test_step1_display.py,30
 tests/test_store.py,4
 tests/test_stream.py,28
 tests/test_style_round.py,24
 tests/test_style_round2.py,22
-tests/test_submission.py,10
+tests/test_submission.py,12
 tests/test_symbol_board.py,9
 tests/test_task1.py,14
 tests/test_task1b.py,10
@@ -69,6 +73,7 @@ tests/test_terminal_ui.py,11
 tests/test_threshold_label.py,12
 tests/test_total_vol_gaps.py,16
 tests/test_ui_logic.py,19
+tests/test_validation_page_data.py,6
 tests/test_validation_report.py,17
 tests/test_volume_z.py,15
 tests/test_zscore.py,4

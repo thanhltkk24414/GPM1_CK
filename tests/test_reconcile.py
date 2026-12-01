@@ -292,14 +292,14 @@ def test_reconcile_day_by_symbol(tmp_path):
     assert rows["AAA"].note == ""
 
 
-def test_reconcile_day_index_rows_compare_with_the_board_total_and_are_marked_unverified(tmp_path):
+def test_reconcile_day_index_rows_compare_with_the_board_total_and_carry_the_scope_note(tmp_path):
     conn = _db(tmp_path)
     rc.save_summary(conn, "index", "VNINDEX", [rc.parse_summary_record(S.record("VNINDEX", "2026/11/18", 1_700_000, 1))], NOW)
     rc.save_summary(conn, "index", "HNXINDEX", [rc.parse_summary_record(S.record("HNXINDEX", "2026/11/18", 200_000, 1))], NOW)
     rows = {r.code: r for r in rc.reconcile_day(conn, DAY)}
     assert rows["VNINDEX"].board == "HOSE" and rows["VNINDEX"].ws_qty == 1_550_000 and rows["VNINDEX"].diff == -150_000
     assert rows["HNXINDEX"].match and rows["HNXINDEX"].board == "HNX"
-    assert "Unverified" in rows["VNINDEX"].note                                    # index total may include securities the collector does not follow
+    assert rows["VNINDEX"].note.startswith("Index total may include")                                    # index total may include securities the collector does not follow
 
 
 def test_reconcile_day_ignores_other_days_and_unknown_symbols(tmp_path):

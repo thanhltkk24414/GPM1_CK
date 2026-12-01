@@ -189,7 +189,7 @@ Chạy `materialize.py` cho từng ngày (ngày hiệu chỉnh ngưỡng trướ
 Dữ liệu nằm trong một tệp SQLite (chế độ WAL), mặc định `data/liquidity_lens.db`. Quy ước chung:
 
 - Thời gian là chuỗi ISO-8601 theo `Asia/Ho_Chi_Minh` (`+07:00`). Giá và giá trị là VND; giá lưu dạng số nguyên.
-- Khối lượng khớp (`qty`, `total_vol`) và khối lượng chờ (`bid_q1` đến `ask_q3`) ghi theo đơn vị cổ phiếu **[Giả định]**: tài liệu SSI không nêu đơn vị cho các trường này. Riêng khối lượng khớp có bằng chứng gián tiếp từ đối chiếu với `securitiesSummary` (bảng 08 trong `reports/`).
+- Khối lượng khớp (`qty`, `total_vol`) và khối lượng chờ (`bid_q1` đến `ask_q3`) tính bằng cổ phiếu. Tài liệu SSI không nêu đơn vị cho các trường này; đề tài xác định từ dữ liệu: mọi khối lượng khớp và khối lượng ở giá tốt nhất đều là bội số của lô 100, và ở 18, 19, 23/11 tổng khối lượng khớp của 15 mã mỗi ngày trùng `securitiesSummary` (bảng 08 trong `reports/`).
 - `NULL` nghĩa là không có hoặc không tính được, không phải 0.
 - Không có khóa ngoại: các bảng nối với nhau theo `symbol` và thời gian; sàn của mã lấy từ `symbol_board`.
 
@@ -248,13 +248,13 @@ Số liệu của mục này lấy từ [reports/tables_2026-11-26/](reports/tab
 
 - **Ít phiên**: 6 ngày có dữ liệu giao dịch, trong đó 20/11 là phiên một phần. Không đủ để nói gì về tính ổn định dài hạn; chưa có phiên đặc biệt nào được xét.
 - **Dữ liệu mất không khôi phục được**: không điền, không nội suy.
-- **Đối chiếu chỉ 15 mã mỗi ngày** (5 mã giá trị khớp cao nhất mỗi sàn); các mã khác chưa được kiểm chứng. Khối lượng theo chỉ số lệch với dữ liệu thu cả ở ngày không đứt và chưa giải thích được.
+- **Đối chiếu chỉ 15 mã mỗi ngày** (5 mã giá trị khớp cao nhất mỗi sàn); kết quả không suy rộng cho các mã khác. Khối lượng theo chỉ số lệch với dữ liệu thu cả ở ngày không đứt và chưa giải thích được.
 
 **Ngưỡng cảnh báo**
 
 - Phương pháp variant c (z chuẩn với sàn mẫu số: spread không nhỏ hơn 10% của |trung bình| và 1 bước giá; OBI3 không nhỏ hơn 0,05829; volume không nhỏ hơn 10% của |trung bình| và 1.000 cổ phiếu, chỉ tính z khi cửa sổ có ít nhất 8 thanh có khớp), **hiệu chỉnh trên 18, 19, 23 và 25/11**. WATCH = p95, ALERT = p99 của |z|: OBI3 2,5127 / 3,9878; spread 1,4848 / 2,4823; volume 2,4567 / 7,6052.
 - Bốn phiên đó là **trong mẫu**: tỷ lệ vượt ngưỡng xấp xỉ 5% và 1% theo cấu trúc, không phải kiểm định. 25/11 được đưa vào dù đối chiếu cấp mã 0/15 khớp; đây là một nới lỏng điều kiện, ghi ở `docs/design.md` mục 2.1.
-- **Đánh giá ngoài mẫu hiện chỉ có 26/11** (20/11 cũng không dùng để hiệu chỉnh nhưng là phiên một phần, nằm trước ngày hiệu chỉnh cuối). Tỷ lệ thanh vượt WATCH / ALERT ngày 26/11, trong ngoặc là trung bình các phiên hiệu chỉnh: OBI3 4,75% / 0,91% (5,00% / 1,00%); spread 6,23% / 1,39% (5,01% / 1,00%); volume 5,13% / 0,82% (5,00% / 1,00%). Tỷ lệ thanh có ít nhất một cảnh báo là 7,48% (phiên hiệu chỉnh: 6,38%-6,62%). Một phiên chưa đủ để kết luận ngưỡng ổn định, cũng chưa biết vì sao spread vượt ngưỡng nhiều hơn.
+- **Đánh giá ngoài mẫu hiện chỉ có 26/11** (20/11 cũng không dùng để hiệu chỉnh nhưng là phiên một phần, nằm trước ngày hiệu chỉnh cuối). Tỷ lệ thanh vượt WATCH / ALERT ngày 26/11, trong ngoặc là trung bình các phiên hiệu chỉnh: OBI3 4,75% / 0,91% (5,00% / 1,00%); spread 6,23% / 1,39% (5,01% / 1,00%); volume 5,13% / 0,82% (5,00% / 1,00%). Tỷ lệ thanh có ít nhất một cảnh báo là 7,48% (phiên hiệu chỉnh: 6,38%-6,62%). Một phiên chưa đủ để kết luận ngưỡng ổn định, đề tài cũng không xác định vì sao spread vượt ngưỡng nhiều hơn.
 - ALERT cần ít nhất 2 phút liên tiếp, nên đột biến chỉ ở một phút luôn là WATCH; mã chưa khớp lũy kế 0,5 tỷ đồng trong ngày thì không có cảnh báo.
 
 **Dữ liệu và chỉ số**
@@ -268,7 +268,7 @@ Số liệu của mục này lấy từ [reports/tables_2026-11-26/](reports/tab
 - **Thanh phút và z-score**: snapshot trùng khung trước không được lưu, nên phút mà sổ không đổi không có thanh; cửa sổ z-score là 30 thanh, không phải 30 phút (trung vị 31-32 phút, p99 118-128 phút tùy phiên, bảng `07_be_rong_cua_so.csv`).
 - **Khớp mở cửa HOSE và khớp ATC** nằm trong `trade_tick` nhưng không nằm trong volume thanh; giao dịch thỏa thuận (`put`) không được thu.
 - **Độ trễ**: đồng hồ máy thu lệch so với giờ sàn và độ lệch thay đổi trong ngày, nên bảng `14_do_tre.csv` là số thô, chưa trừ độ lệch, không đọc như độ trễ mạng. Thanh phút gán theo giờ sàn nên tin đến muộn vẫn vào đúng phút.
-- **Ý nghĩa trường `si`** (mua hay bán chủ động) chưa xác minh. Chỉ ngày lễ 24/11 được khai báo (`config.MARKET_HOLIDAYS`); ngày lễ khác bị coi là ngày giao dịch.
+- **Trường `si`**: theo tài liệu SSI, B là mua chủ động và S là bán chủ động; phiên 18/11 có 84,3% tick B khớp từ giá bán tốt nhất trở lên và 80,7% tick S khớp từ giá mua tốt nhất trở xuống (so với sổ lưu ngay trước tick). Chỉ ngày lễ 24/11 được khai báo (`config.MARKET_HOLIDAYS`); ngày lễ khác bị coi là ngày giao dịch.
 - **Kết nối**: collector tự kết nối lại, gồm cả khi kết nối còn mở nhưng im lặng 90 giây trong 09:00-11:30 và 13:00-14:45; im lặng ngoài hai khung đó không được canh. Các khoảng đứt được ghi trong `collector_events`. Mỗi `apiKey` một phiên.
 
-Danh sách đầy đủ và các điểm chưa xác minh: [docs/design.md](docs/design.md).
+Chi tiết thiết kế và giới hạn: [docs/design.md](docs/design.md).

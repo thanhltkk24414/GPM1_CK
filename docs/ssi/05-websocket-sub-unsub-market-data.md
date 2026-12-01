@@ -318,5 +318,5 @@ Sample output:
 
 ## Ghi chú của dự án (không thuộc tài liệu SSI)
 
-- [Xác nhận từ mã nguồn SDK, chưa thử thật] Topic `market.flag` trả cờ phiên của mọi sàn. Ví dụ subscribe: `{"method":"SUBSCRIBE","channel":"DATA","topics":["quote.SSI","trade.SSI","market.SSI","market.flag"]}`.
+- [Xác nhận từ mã nguồn SDK và thực nghiệm 2026-11-17] Topic `market.flag` trả cờ phiên của mọi sàn. Ví dụ subscribe: `{"method":"SUBSCRIBE","channel":"DATA","topics":["quote.SSI","trade.SSI","market.SSI","market.flag"]}`.
 - **[Xác nhận bằng thực nghiệm 2026-11-17]** Payload `market.FLAG` đúng dạng `{b,t,f}`; `quote`/`trade` tính bằng đồng (mẫu 45.45 trong tài liệu là thang nghìn đồng, KHÔNG đúng với thực tế); `quote` luôn có 10 mức/phía với mức đệm `["0","0"]`, 3 mức đầu là thật. Chi tiết: `04`.

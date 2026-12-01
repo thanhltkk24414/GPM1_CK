@@ -1,7 +1,7 @@
 """Statistics over raw WebSocket frames, used by the smoke test.
 
 Classification looks at the documented payload fields (docs/ssi/05), wherever they sit inside the frame,
-because the real envelope of a data frame is still unverified. Everything printed is masked first.
+so it does not depend on the envelope of a data frame. Everything printed is masked first.
 """
 from __future__ import annotations
 

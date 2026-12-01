@@ -51,7 +51,7 @@ def _rates():
 def test_late_session_sentence_is_built_from_the_rates_and_skips_a_partial_day():
     s = v.late_alert_sentence(_rates())
     assert s == ("Tỷ lệ phút có cảnh báo ở 14:00–14:29 cao hơn giữa buổi (10:00–11:29) ở 18/11 (14,3% so với 9,8–11,0%) và 19/11 (12,8% so với 10,4–11,6%). "
-                 "Ở 23/11 thì không cao hơn (12,3% so với 10,2–13,1%). Chênh lệch nhỏ, mới có 3 phiên, nguyên nhân chưa kiểm chứng.")
+                 "Ở 23/11 thì không cao hơn (12,3% so với 10,2–13,1%). Chênh lệch nhỏ, mới có 3 phiên, đề tài không xác định nguyên nhân.")
     assert "20/11" not in s                                                                      # 14:00 bin had under half of the usual bars
     full = _rates()
     full.loc[full["day"] == "2026-11-20", "n_bars"] = 1000                                      # enough bars, but a day of config.KNOWN_DATA_LOSS
@@ -65,7 +65,7 @@ def test_volume_sentence():
     s = v.volume_sentence(table)
     assert "15/15 mã khớp đúng ở các phiên 18/11, 19/11 và 23/11" in s
     assert "Phiên 20/11 không khớp do mất dữ liệu 13:00–14:18." in s
-    assert "Các mã ngoài 15 mã đối chiếu mỗi ngày chưa được kiểm chứng." in s
+    assert "Kết quả đối chiếu chỉ áp dụng cho 15 mã được chọn mỗi ngày." in s
     assert "chưa có dữ liệu" in v.volume_sentence(table.iloc[0:0]).lower()
 
 

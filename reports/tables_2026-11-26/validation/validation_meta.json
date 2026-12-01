@@ -8,6 +8,6 @@
     "2026-11-25",
     "2026-11-26"
   ],
-  "tests_collected": 1028,
-  "tests_result": ""
+  "tests_collected": 1076,
+  "tests_result": "1076 passed, 4 warnings in 157.67s (0:02:37)"
 }

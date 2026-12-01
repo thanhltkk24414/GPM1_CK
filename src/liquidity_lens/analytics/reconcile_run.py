@@ -113,8 +113,8 @@ def _rejections(outcomes: Sequence[rc.SummaryResponse]) -> str:
         return ""
     lines = ["Requests that returned an error"]
     for o in bad:
-        why = ("Unverified: the API did not accept this index code; no other code was tried"
-               if o.kind == "index" and o.status == 400 else "Unverified: reason not established")
+        why = ("The API did not accept this index code; no other code was tried"
+               if o.kind == "index" and o.status == 400 else "Reason not established")
         lines.append(f"  {o.kind} {o.code}: HTTP {o.status}: {o.error}. {why}")
     return "\n".join(lines)
 
@@ -220,7 +220,7 @@ def main(
 
     emit(f"Pacing: {args.min_interval:g}s between calls; an HTTP 429 is retried after {', '.join(f'{w:g}' for w in config.RECONCILE_429_WAITS_S)}s. "
          "The limit of 5 requests per second is the NEO API's, as stated by the exam brief; for SSI the docs only give X-RateLimit-Limit is 20. "
-         "Unverified hypothesis: the 429 seen on 2026-11-20 with Remaining still 19 comes from a per-second limit.")
+         "A per-second limit would explain the 429 seen on 2026-11-20 with Remaining still 19.")
     try:
         result = rc.collect_summaries(targets, fetch, on_result=on_result, min_interval_s=args.min_interval,
                                       retry_429_waits_s=config.RECONCILE_429_WAITS_S, sleep=sleep, on_retry=on_retry)

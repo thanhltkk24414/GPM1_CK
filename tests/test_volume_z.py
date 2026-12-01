@@ -118,7 +118,7 @@ def test_volume_sensitivity_rows(tmp_path):
 def test_format_volume_sensitivity_has_a_row_per_n_and_the_caveat(tmp_path):
     conn = _db(tmp_path)
     text = cal.format_volume_sensitivity(cal.volume_sensitivity(conn, [D1], [D1, D2], ns=(0, 3, 5)), [D1])
-    for needle in ("N", "in-sample", "out-of-sample", "WATCH", "ALERT", "chưa áp dụng", "[Giả định]"):
+    for needle in ("N", "in-sample", "out-of-sample", "WATCH", "ALERT", "chưa áp dụng", "VOLUME_MIN_NONZERO_BARS"):
         assert needle in text, needle
 
 

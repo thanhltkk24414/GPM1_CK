@@ -192,7 +192,7 @@ def test_cli_without_out_writes_nothing(db, tmp_path):
 def test_documentation_says_what_total_vol_is():
     d = (ROOT / "docs" / "design.md").read_text(encoding="utf-8")
     assert "total_vol" in d and "lũy kế do sàn gửi" in d and "docs/ssi/05" in d and "Tổng khối lượng khớp trong ngày" in d
-    assert "chưa xác minh" in d.split("total_vol_gaps")[1] if "total_vol_gaps" in d else False
+    assert "không nói rõ" in d and "2.568 cặp mã-ngày" in d          # what the documentation leaves open, and what the data show
 
 
 # ------------------------------------------------------------------------------------------ the validation report reads the two CSV files when they exist

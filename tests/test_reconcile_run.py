@@ -77,10 +77,10 @@ def test_plan_ignores_other_days_and_caps_the_number_of_calls(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------ explanations
-def test_explain_difference_only_states_numeric_coincidences_and_marks_the_rest_unverified():
+def test_explain_difference_only_states_numeric_coincidences_and_leaves_the_rest_unexplained():
     assert rr.explain_difference(0, opening=100, atc=50, deal=7) == "khớp"
     t = rr.explain_difference(-7, opening=100, atc=50, deal=7)
-    assert "totalDeal" in t and "7" in t and "chưa được xác minh" in t
+    assert "totalDeal" in t and "7" in t and "trùng số học" in t
     assert "ATC" in rr.explain_difference(50, opening=100, atc=50, deal=7)
     assert "khớp mở cửa" in rr.explain_difference(-100, opening=100, atc=50, deal=7)
     assert "khớp mở cửa + ATC" in rr.explain_difference(-150, opening=100, atc=50, deal=7)
@@ -217,7 +217,7 @@ def test_report_shows_quantity_and_value_differences_and_explains_only_what_it_c
     _, text = _run(path, FakeSSI(rest))
     assert "-150" in text and "khớp mở cửa + ATC" in text                  # H01
     x01 = next(line for line in text.splitlines() if "X01" in line and "totalDeal" in line)
-    assert "chưa được xác minh" in x01
+    assert "trùng số học" in x01
     h03 = next(line for line in text.splitlines() if "H03" in line and "chưa giải thích" in line)
     assert h03.count("chưa giải thích") >= 1
     assert "Explanations of differences" in text
@@ -226,14 +226,14 @@ def test_report_shows_quantity_and_value_differences_and_explains_only_what_it_c
     assert not any("H05" in line and "chưa giải thích" in line for line in text.splitlines())
 
 
-def test_a_rejected_index_is_reported_as_unverified_and_the_run_continues(tmp_path):
+def test_a_rejected_index_is_reported_and_the_run_continues(tmp_path):
     path = _db(tmp_path)
     ssi = FakeSSI(_rest_matching_the_stream(path), reject={"HNXINDEX", "UPCOMINDEX"})
     code, text = _run(path, ssi)
     assert code == 0
     assert len(ssi.summary_codes()) == 16                                   # no retry, no other index code tried
     assert "HNXINDEX" in text and "UPCOMINDEX" in text and "index not accepted" in text
-    rejected = [line for line in text.splitlines() if "HNXINDEX" in line and "Unverified" in line]
+    rejected = [line for line in text.splitlines() if "HNXINDEX" in line and "did not accept" in line]
     assert rejected
     assert not any(c in ssi.summary_codes() for c in ("HNX30", "HNXINDEX2", "VN30"))
 
@@ -421,9 +421,9 @@ def test_run_paces_the_calls_by_default_and_retries_a_429(tmp_path):
     assert code == 0 and "Stopped:" not in text and ssi.throttled
     assert ssi.n == n + 1                                                   # every code answered; the fake was asked once more (the 429)
     assert pauses.count(1.5) == n - 1 and pauses.count(2.0) == 1            # 1.5 s between the codes, one 2 s back-off for the 429
-    assert "429" in text and "retry" in text.lower() and "Unverified" in text
+    assert "429" in text and "retry" in text.lower() and "per-second limit" in text
     pacing = [ln for ln in text.splitlines() if ln.startswith("Pacing:")][0]
-    assert "NEO API" in pacing and "X-RateLimit-Limit is 20" in pacing and "Unverified" in pacing      # where "5 per second" comes from, and what SSI states
+    assert "NEO API" in pacing and "X-RateLimit-Limit is 20" in pacing and "per-second limit" in pacing      # where "5 per second" comes from, and what SSI states
     assert "recalls" not in pacing and "not in the copied docs" not in pacing                         # the old wording is gone
 
 

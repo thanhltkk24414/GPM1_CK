@@ -282,7 +282,7 @@ def volume_sentence(table: pd.DataFrame, mismatches: pd.DataFrame | None = None,
             out += f" Phiên {_dm(r.day)} lệch ({n_match}/{int(r.n_total)} mã khớp, chưa giải thích được)."
     if measured:
         out += " Khoảng hụt total_vol là khối lượng sàn đã đếm mà dữ liệu thu không có tick nào."
-    return out + f" Các mã ngoài {n} mã đối chiếu mỗi ngày chưa được kiểm chứng."
+    return out + f" Kết quả đối chiếu chỉ áp dụng cho {n} mã được chọn mỗi ngày."
 
 
 def _pct(x: float) -> str:
@@ -319,7 +319,7 @@ def late_alert_sentence(rates: pd.DataFrame, exclude_days=None) -> str:
         out.append(f"Ở {_join_vi([_dm(d[0]) for d in other])} thì không cao hơn {detail if len(other) == 1 else '(' + detail + ')'}.")
     elif other:
         out.append(f"Tỷ lệ phút có cảnh báo ở 14:00–14:29 không cao hơn giữa buổi (10:00–11:29) ở {_join_vi([desc(d) for d in other])}.")
-    out.append(f"Chênh lệch nhỏ, mới có {len(days)} phiên, nguyên nhân chưa kiểm chứng.")
+    out.append(f"Chênh lệch nhỏ, mới có {len(days)} phiên, đề tài không xác định nguyên nhân.")
     return " ".join(out)
 
 

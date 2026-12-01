@@ -423,7 +423,7 @@ def test_securities_summary_index_note_is_in_vietnamese(tmp_path):
     c = rt.connect_ro(path)
     r = one(rt.securities_summary_reconcile(c, [R.D18]), day=R.D18, code="VNINDEX")
     assert r["ws_qty"] == 3_050 and r["diff"] == 0
-    assert "chứng quyền" in r["note"] and "index total" not in r["note"] and "Chưa xác minh" in r["note"]
+    assert "chứng quyền" in r["note"] and "index total" not in r["note"] and r["note"].startswith("Tổng của chỉ số có thể")
     c.close()
 
 
@@ -460,7 +460,7 @@ def test_volume_z_sensitivity_table(conn):
     direct = cal.volume_sensitivity(conn, list(config.CALIBRATION_DATES), [R.D18, R.D19], (0, 3, 5, 8))
     for row, d in zip(t.as_dicts(), direct):
         assert (row["bars_with_z"] or 0) == d.bars_with_z and row["n_alerts"] == d.n_watch and row["sample"] in ("trong mẫu", "ngoài mẫu")
-    assert any("[Giả định]" in n for n in t.notes) and any("đuôi dày" in n for n in t.notes)
+    assert any("được chọn từ bảng này" in n for n in t.notes) and any("đuôi dày" in n for n in t.notes)
 
 
 def test_an_interrupted_day_gets_the_footnote_in_every_per_day_table_and_a_clean_day_does_not(conn):

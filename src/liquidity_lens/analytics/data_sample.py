@@ -17,7 +17,7 @@ from liquidity_lens.data import symbol_board as sb
 from liquidity_lens.data.store import init_db
 
 SAMPLE_DB_NAME = "liquidity_lens_sample.db"
-MAX_BYTES = 200 * 1024 * 1024       # [Giả định] size limit of the sample; the exam states no limit on the submission size
+MAX_BYTES = 200 * 1024 * 1024       # size limit chosen for the sample; the exam states no limit on the submission size
 PER_BOARD = {"HOSE": 14, "HNX": 13, "UPCOM": 13}     # 40 symbols
 SYMBOL_TABLES = (("book_snapshot", "ts"), ("trade_tick", "ts"), ("metrics_1m", "minute"), ("alerts", "minute"))
 DAY_TABLES = (("session_flag", "ts"), ("collector_events", "ts"))
@@ -80,7 +80,7 @@ chỉ dùng cho học tập và kiểm chứng đồ án.
 - Mã: {len(result.symbols)} mã ({boards}); danh sách ở `symbols.txt`. Chọn theo từng sàn: ưu tiên các mã dùng để đối chiếu với `securitiesSummary`,
   rồi các mã có giá trị khớp cao nhất trong hai ngày. Mã còn lại của thị trường không có trong gói này.
 - File: `{SAMPLE_DB_NAME}` (SQLite, schema giữ nguyên như dự án, thêm một bảng nhỏ `{INFO_TABLE}` để dashboard nhận biết đây là DB mẫu;
-  kích thước {result.size_bytes / 1024 / 1024:.1f} MB). Giới hạn kích thước mặc định của script là {MAX_BYTES // 1024 // 1024} MB [Giả định]: đề thi không nêu
+  kích thước {result.size_bytes / 1024 / 1024:.1f} MB). Giới hạn kích thước mặc định của script là {MAX_BYTES // 1024 // 1024} MB (chọn khi thiết kế): đề thi không nêu
   giới hạn dung lượng nộp bài; đổi bằng `--max-mb`.
 
 Số dòng mỗi bảng:

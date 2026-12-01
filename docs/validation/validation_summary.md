@@ -199,7 +199,7 @@ _(hiển thị 30 trên 90 dòng; đủ trong file CSV)_
 _(hiển thị 60 trên 62 dòng; đủ trong file CSV)_
 
 ## 6. Kiểm thử
-Số test thu thập được: 1028; kết quả lần chạy: (chưa chạy trong lần xuất này). Hàm tính toán công khai có test nhắc tới: 113/125.
+Số test thu thập được: 1076; kết quả lần chạy: 1076 passed, 4 warnings in 157.67s (0:02:37). Hàm tính toán công khai có test nhắc tới: 120/130.
 
 | File test | Số test |
 |---|---|
@@ -217,7 +217,7 @@ Số test thu thập được: 1028; kết quả lần chạy: (chưa chạy tro
 | tests/test_data_gaps.py | 9 |
 | tests/test_data_sample.py | 14 |
 | tests/test_delete_day.py | 9 |
-| tests/test_docs.py | 18 |
+| tests/test_docs.py | 22 |
 | tests/test_envfile.py | 12 |
 | tests/test_export_full_db.py | 3 |
 | tests/test_frame_mapping.py | 8 |
@@ -231,6 +231,7 @@ Số test thu thập được: 1028; kết quả lần chạy: (chưa chạy tro
 | tests/test_metrics.py | 6 |
 | tests/test_normalize.py | 11 |
 | tests/test_official_calibration.py | 4 |
+| tests/test_out_of_sample.py | 7 |
 | tests/test_pipeline.py | 13 |
 | tests/test_quality.py | 8 |
 | tests/test_queries.py | 20 |
@@ -239,11 +240,13 @@ Số test thu thập được: 1028; kết quả lần chạy: (chưa chạy tro
 | tests/test_ranking_v2.py | 15 |
 | tests/test_real_frames.py | 11 |
 | tests/test_reconcile.py | 36 |
+| tests/test_reconcile_explained.py | 13 |
 | tests/test_reconcile_run.py | 26 |
 | tests/test_redact.py | 7 |
-| tests/test_replay_controls.py | 9 |
+| tests/test_replay_controls.py | 10 |
 | tests/test_replay_motion.py | 14 |
 | tests/test_replay_table.py | 8 |
+| tests/test_report_notes.py | 3 |
 | tests/test_report_tables.py | 41 |
 | tests/test_report_tables_extra.py | 4 |
 | tests/test_round4.py | 7 |
@@ -254,14 +257,11 @@ Số test thu thập được: 1028; kết quả lần chạy: (chưa chạy tro
 | tests/test_speed.py | 23 |
 | tests/test_speed2.py | 9 |
 | tests/test_stale_break.py | 11 |
+| tests/test_status_without_raw.py | 12 |
 | tests/test_step1_display.py | 30 |
 | tests/test_store.py | 4 |
 | tests/test_stream.py | 28 |
 | tests/test_style_round.py | 24 |
 | tests/test_style_round2.py | 22 |
-| tests/test_submission.py | 10 |
-| tests/test_symbol_board.py | 9 |
-| tests/test_task1.py | 14 |
-| tests/test_task1b.py | 10 |
-_(hiển thị 60 trên 73 dòng; đủ trong file CSV)_
+_(hiển thị 60 trên 78 dòng; đủ trong file CSV)_
 

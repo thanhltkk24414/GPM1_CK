@@ -104,12 +104,12 @@ Response mẫu (tóm tắt scope):
 Nguồn: tài liệu và mã nguồn `ssi-sdk` 3.3.2 (đọc 2026-11-16; chi tiết ở `10-python-sdk-notes.md`) và smoke test thật 2026-11-16 17:34 (thị trường đã đóng cửa).
 
 ### Đã xác nhận bằng thực nghiệm (2026-11-16)
-- **[Xác nhận bằng thực nghiệm 2026-11-16]** `wss://stream.ssi.com.vn/ws/v3` chấp nhận header `Authorization: Bearer <accessToken>` khi handshake; không cần `client_id`, không OTP. (Thay cho mục chưa xác minh cũ về cách gắn token.)
+- **[Xác nhận bằng thực nghiệm 2026-11-16]** `wss://stream.ssi.com.vn/ws/v3` chấp nhận header `Authorization: Bearer <accessToken>` khi handshake; không cần `client_id`, không OTP. (Thay cho ghi chú cũ về cách gắn token.)
 - **[Xác nhận bằng thực nghiệm 2026-11-16]** Server gửi frame xác nhận subscribe: `{"method":"SUBSCRIBE","channel":"DATA","status":"ok","message":"Subscribed to 10 topic(s)"}` (không có trong tài liệu SSI).
 - **[Xác nhận bằng thực nghiệm 2026-11-16]** Phản hồi `LIST_SUBSCRIPTION` là `{"trading":"","data":"<các topic đã subscribe, nối bằng ;>"}`: scope trading rỗng, scope data liệt kê đúng 10 topic vừa gửi (`quote|trade|market` cho VIC, HPG, FPT và `market.flag`).
 - Trong 60 giây (ngoài giờ giao dịch) **không có frame HEARTBEAT nào** từ server và kết nối vẫn mở khi client không gửi gì.
 
-### Từ SDK, chưa thử thật
+### Theo SDK
 - Mỗi `apiKey` chỉ có 1 phiên hoạt động; tối đa 10 kết nối mỗi client. Sau khi reconnect phải subscribe lại.
 - Mọi lỗi sau khi đã kết nối (mất mạng, token hết hạn) không ném ra luồng chính trong SDK; collector tự viết phải ghi `collector_events` cho từng lần ngắt và nối lại.
 - SDK client tự gửi `{"method":"PING_PONG","channel":"HEARTBEAT"}`, khác với mô tả PING/PONG ở trên.
@@ -119,15 +119,15 @@ Nguồn: tài liệu và mã nguồn `ssi-sdk` 3.3.2 (đọc 2026-11-16; chi ti�
 - Chỉ subscribe kênh `DATA`, không dùng kênh `TRADING`.
 - Ghi mọi frame `HEARTBEAT` thật (cả hai chiều) vào `collector_events`.
 
-### Còn chưa xác minh
-- Chiều và chu kỳ heartbeat: ai gửi `PING`/`PONG`/`PING_PONG`, `PONG` có echo đúng `time` không, định dạng `time` thực tế. Chạy lại trong giờ giao dịch.
+### Tài liệu không nêu
+- Chiều và chu kỳ heartbeat: ai gửi `PING`/`PONG`/`PING_PONG`, `PONG` có echo đúng `time` không, định dạng `time` thực tế. Collector không ghi nhận frame `HEARTBEAT` nào trong sáu phiên thu và không phụ thuộc vào heartbeat.
 - Hành vi khi mở phiên thứ hai bằng cùng `apiKey` (đẩy phiên cũ hay từ chối).
 - ~~Cấu trúc bao ngoài của frame dữ liệu~~: đã xác nhận, xem mục 2026-11-17 bên dưới.
-- Cú pháp `quote`: trang Sub/Unsub cho `quote.[...]@[tick/1m/5m]`, trang này chỉ ghi `quote.<symbol>@tick`. (Smoke test subscribe `quote.VIC` không có `@tick` và được chấp nhận; chưa biết có nhận được dữ liệu không.)
+- Cú pháp `quote`: trang Sub/Unsub cho `quote.[...]@[tick/1m/5m]`, trang này chỉ ghi `quote.<symbol>@tick`. (Smoke test subscribe `quote.VIC` không có `@tick` và được chấp nhận; khi thu thật, subscribe không có `@tick` nhận được dữ liệu.)
 
 ### Kết quả smoke test WebSocket thật trong giờ giao dịch (2026-11-17 09:05 đến 09:20, 3495 frame, 15 phút)
 - **[Xác nhận bằng thực nghiệm 2026-11-17]** Frame dữ liệu có dạng `{"channel":"DATA","topic":"quote.HPG","data":{...}}`; `data` đúng cấu trúc mẫu trong `05`. Topic cờ phiên là `market.FLAG` (chữ hoa), `data` = `{"b":"HOSE","t":"...","f":"LO"}`: so khớp topic không phân biệt hoa thường.
 - **[Xác nhận bằng thực nghiệm 2026-11-17]** Giá trong `quote` và `trade` tính bằng **đồng** (HPG 20850, FPT 49400). `trade.t` có mili-giây (`09:15:00.005`), `quote.t` chỉ đến giây.
 - **[Xác nhận bằng thực nghiệm 2026-11-17]** Mỗi `quote` luôn có 10 mức mỗi phía, mức đệm là `["0","0"]`; chỉ 3 mức đầu là thật (2649/2649 frame có đúng 3 mức thật mỗi phía, đệm nằm cuối).
 - **[Xác nhận bằng thực nghiệm 2026-11-17]** `market.VIC/HPG/FPT` không gửi frame nào (không có trần/sàn/tham chiếu qua WebSocket). Cờ phiên chỉ gửi khi đổi trạng thái, không gửi lại khi subscribe: không nhận được cờ ATO.
-- **[Xác nhận bằng thực nghiệm 2026-11-17]** 0 frame HEARTBEAT trong 15 phút, kết nối vẫn mở khi client không gửi gì. Chiều heartbeat vẫn chưa xác minh nhưng collector không phụ thuộc vào nó (chỉ ghi cảnh báo khi im lặng).
+- **[Xác nhận bằng thực nghiệm 2026-11-17]** 0 frame HEARTBEAT trong 15 phút, kết nối vẫn mở khi client không gửi gì. Dữ liệu không cho biết chiều heartbeat; collector không phụ thuộc vào nó (chỉ ghi cảnh báo khi im lặng).

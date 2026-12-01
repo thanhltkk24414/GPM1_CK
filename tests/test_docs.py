@@ -96,7 +96,7 @@ def test_readme_relative_links_exist():
 
 def test_readme_states_the_required_notices_and_has_no_secret():
     for needle in ("không phải khuyến nghị đầu tư", "không dự báo giá", "bằng chứng thao túng", "Trading API", "SSI_API_KEY", "SSI_API_SECRET",
-                   "tests/fixtures", "data_sample", "dữ liệu mẫu", "chưa xác minh", "Asia/Ho_Chi_Minh", ".env.example", "docs/data_dictionary.md",
+                   "tests/fixtures", "data_sample", "dữ liệu mẫu", "không nêu", "Asia/Ho_Chi_Minh", ".env.example", "docs/data_dictionary.md",
                    "Hạn chế"):
         assert needle in README, needle
     for value in re.findall(r"SSI_API_(?:KEY|SECRET)=(\S*)", README):
@@ -157,7 +157,7 @@ def test_readme_data_structure_section_lists_every_table_and_column(tmp_path):
     assert set(rows) == set(tables)
     for table, columns in tables.items():
         assert set(re.findall(r"`(\w+)`", rows[table])) == columns, table
-    for needle in ("Asia/Ho_Chi_Minh", "VND", "[Giả định]", "docs/data_dictionary.md", "data_sample_info", "book_snapshot.session_flag"):
+    for needle in ("Asia/Ho_Chi_Minh", "VND", "không nêu", "docs/data_dictionary.md", "data_sample_info", "book_snapshot.session_flag"):
         assert needle in section, needle
 
 
@@ -190,11 +190,11 @@ def test_dictionary_describes_the_rules_the_config_applies_today():
     text = DICT_PATH.read_text(encoding="utf-8")
     for stale in ("Rỗng 100%** (0 dòng có giá trị)", "`spread_ticks` rỗng", "ngưỡng tạm thời, hiệu chỉnh trong mẫu", "chưa có bảng tick", "OBI3 và volume không có sàn"):
         assert stale not in text, stale
-    assert "[Giả định]" in text.split("## Quy ước chung", 1)[1].split("\n## ", 1)[0]
+    assert "không nêu" in text.split("## Quy ước chung", 1)[1].split("\n## ", 1)[0]
 
 
 def test_dictionary_states_conventions_and_known_defects():
     text = DICT_PATH.read_text(encoding="utf-8")
-    for needle in ("Asia/Ho_Chi_Minh", "+07:00", "VND", "số nguyên", "chưa xác minh", "book_snapshot.session_flag", "cờ HOSE", "cờ hiệu dụng",
+    for needle in ("Asia/Ho_Chi_Minh", "+07:00", "VND", "số nguyên", "không nêu", "book_snapshot.session_flag", "cờ HOSE", "cờ hiệu dụng",
                    "market_ref", "100%", "spread_ticks", "n_bids", "10 mức", "tính lại", "Trading API"):
         assert needle in text, needle

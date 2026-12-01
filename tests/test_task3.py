@@ -50,7 +50,7 @@ def test_the_source_file_of_the_config_has_the_decided_values():
     text = open(config.__file__, encoding="utf-8").read()
     assert 'ZSCORE_METHOD = "standard"' in text and "ALERT_MIN_CONSECUTIVE_MINUTES = 2" in text and "ALERT_MIN_CUM_TRADE_VALUE_VND = 500_000_000" in text
     assert "OBI3_SIGMA_FLOOR_ABS = 0.05829" in text and "SPREAD_SIGMA_FLOOR_ABS_BPS = 0.0" in text and "SPREAD_SIGMA_FLOOR_TICKS = 1.0" in text
-    assert "VOLUME_SIGMA_FLOOR_ABS = 1000.0" in text and "10 round lots" in text and "[Giả định] 1,000" not in text
+    assert "VOLUME_SIGMA_FLOOR_ABS = 1000.0" in text and "10 round lots" in text
 
 
 def test_the_floor_source_names_the_date_and_the_session():
