@@ -1,4 +1,4 @@
-"""HTML pieces of the light dashboard (look taken from docs/ui-prototype): top bar, KPI row, ranking table, right-rail cards.
+"""HTML pieces of the light dashboard (look taken from an earlier interface prototype): top bar, KPI row, ranking table, right-rail cards.
 
 Pure functions: they take plain values or DataFrames and return HTML strings for st.html. Every text is escaped. Sparklines are SVG images
 embedded as data URIs (st.html removes inline <svg> tags but keeps <img src="data:image/svg+xml;base64,...">), so nothing is fetched from the network.

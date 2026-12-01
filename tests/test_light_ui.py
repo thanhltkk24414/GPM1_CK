@@ -1,4 +1,4 @@
-"""Light mint-and-teal look taken from docs/ui-prototype: HTML pieces (data-URI sparklines, KPI row, ranking table, alert and board-value cards),
+"""Light mint-and-teal look taken from an earlier interface prototype: HTML pieces (data-URI sparklines, KPI row, ranking table, alert and board-value cards),
 the local Plus Jakarta Sans font, the two new read-only trade queries and the "dash instead of None" fix.
 
 SAMPLE DATA only (tests/fixtures/sample_db.py: invented symbols) and tiny hand-made frames.

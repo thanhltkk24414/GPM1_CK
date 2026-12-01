@@ -140,7 +140,7 @@ Nguồn: Bảng DB: trade_tick, book_snapshot (cột ts, received_at). Ngày: 20
 | 2026-11-26 | sổ lệnh | chiều | 339.313 | -2,488 | -1,853 | -1,301 | 19,24 | 27,799 | 9.070 | 0 |
 
 - Độ trễ = received_at (collector đóng dấu khi lấy frame ra) trừ ts (sàn đóng dấu). Con số GỒM CẢ độ lệch giữa đồng hồ máy thu và đồng hồ sàn, nên có thể âm; trung vị và nhỏ nhất cho thấy mức lệch đó.
-- [KẾT QUẢ] Độ trễ đã trừ độ lệch đồng hồ: chưa tính tự động, vì độ lệch của đồng hồ máy thu thay đổi cả trong một ngày; không ước lượng ở đây. Phép đo thủ công theo đoạn của một ngày: reports/latency_path_2026-11-26.txt.
+- [KẾT QUẢ] Độ trễ đã trừ độ lệch đồng hồ: chưa tính tự động, vì độ lệch của đồng hồ máy thu thay đổi cả trong một ngày; không ước lượng ở đây. Phép đo thủ công theo đoạn của một ngày không kèm trong repo.
 - ts của sổ lệnh chỉ chính xác đến giây, nên độ trễ sổ lệnh gồm thêm tối đa 1 giây. book_snapshot chỉ giữ sổ đã đổi (khung quote lặp không lưu). Số '> 5 giây' và '> 30 giây' tính trên số chưa trừ lệch đồng hồ.
 - Phiên 2026-11-20 có gián đoạn (mất kết nối 13:35-14:18; không có snapshot nào của cả thị trường 13:00-14:17 (78 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.
 - Phiên 2026-11-25 có gián đoạn (không có snapshot nào của cả thị trường 13:00-13:00 (1 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.

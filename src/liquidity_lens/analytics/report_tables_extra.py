@@ -121,7 +121,7 @@ def latency(conn: sqlite3.Connection, days: Sequence[str]) -> rt.Table:
         "Độ trễ = received_at (collector đóng dấu khi lấy frame ra) trừ ts (sàn đóng dấu). Con số GỒM CẢ độ lệch giữa đồng hồ máy thu và đồng hồ sàn, nên có thể âm; "
         "trung vị và nhỏ nhất cho thấy mức lệch đó.",
         "[KẾT QUẢ] Độ trễ đã trừ độ lệch đồng hồ: chưa tính tự động, vì độ lệch của đồng hồ máy thu thay đổi cả trong một ngày; không ước lượng ở đây. "
-        "Phép đo thủ công theo đoạn của một ngày: reports/latency_path_2026-11-26.txt.",
+        "Phép đo thủ công theo đoạn của một ngày không kèm trong repo.",
         "ts của sổ lệnh chỉ chính xác đến giây, nên độ trễ sổ lệnh gồm thêm tối đa 1 giây. book_snapshot chỉ giữ sổ đã đổi (khung quote lặp không lưu). "
         "Số '> 5 giây' và '> 30 giây' tính trên số chưa trừ lệch đồng hồ.",
         *([f"Không có dữ liệu (không tạo dòng): {'; '.join(empty)}."] if empty else []),

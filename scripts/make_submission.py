@@ -2,7 +2,7 @@ r"""Build the submission zip K244141644_LeTranKimThanh_SSIAPI_FinTech.zip OUTSID
 
     python scripts/make_submission.py [--root .] [--out D:\GPM1_CK_backup\submission]
 
-Included: src (with the app), tests, scripts, docs (with ui-prototype and ui-screenshots), .streamlit, the newest reports/tables*, README.md,
+Included: src (with the app), tests, scripts, docs (with ui-screenshots), .streamlit, the newest reports/tables*, README.md,
 pyproject.toml, .env.example, the symbol lists, data_sample/. Never included: .env, .git, .venv, caches, any other database, any backup.
 The scan covers every file of the zip; on a hit the build stops, no zip is left and only the file and the rule are printed. Nothing is
 sent anywhere: this only writes the zip.

@@ -20,7 +20,7 @@ from liquidity_lens.envfile import parse_env
 ZIP_STEM = "K244141644_LeTranKimThanh_SSIAPI_FinTech"
 INCLUDE_DIRS = ("src", "tests", "scripts", "docs", ".streamlit", "data_sample")     # app/ lives in src/liquidity_lens/app
 INCLUDE_FILES = ("README.md", "pyproject.toml", ".env.example", "all3.txt", "hose_all.txt", "hnx_all.txt", "upcom_all.txt",
-                 "watchlist.txt", "watchlist_all.csv")                               # the lists are read by tests and scripts
+                 "watchlist.txt")                               # the lists are read by tests and scripts
 SKIP_DIRS = frozenset({"__pycache__", "node_modules", ".git", ".venv", ".pytest_cache", ".mypy_cache", ".ruff_cache"})
 SKIP_SUFFIXES = (".pyc", ".pyo", "-wal", "-shm", "-journal")
 SKIP_FILES = frozenset({"docs/submission_checklist.md"})        # internal to-do list: stays in the repository only

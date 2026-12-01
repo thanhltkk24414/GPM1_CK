@@ -299,7 +299,7 @@ def test_reconcile_day_index_rows_compare_with_the_board_total_and_are_marked_un
     rows = {r.code: r for r in rc.reconcile_day(conn, DAY)}
     assert rows["VNINDEX"].board == "HOSE" and rows["VNINDEX"].ws_qty == 1_550_000 and rows["VNINDEX"].diff == -150_000
     assert rows["HNXINDEX"].match and rows["HNXINDEX"].board == "HNX"
-    assert "[Kiểm tra]" in rows["VNINDEX"].note                                    # index total may include securities the collector does not follow
+    assert "Unverified" in rows["VNINDEX"].note                                    # index total may include securities the collector does not follow
 
 
 def test_reconcile_day_ignores_other_days_and_unknown_symbols(tmp_path):

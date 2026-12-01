@@ -1,7 +1,7 @@
 """Gaps in the running volume total of the exchange (`trade_tick.total_vol`), read-only.
 
 Every trade tick carries `total_vol`, the matched volume of the symbol for the day as the exchange counts it (docs/ssi/05: "Tổng khối lượng khớp trong ngày"; the
-exchange's running total, observed equal to securitiesSummary.totalMatch at the end of 23/11 and 25/11 [Kiểm tra]: whether it includes the auction matches is not
+exchange's running total, observed equal to securitiesSummary.totalMatch at the end of 23/11 and 25/11 (not stated by the documentation): whether it includes the auction matches is not
 stated in the document). If the collector missed ticks, `total_vol` of the next tick jumps by more than that tick's own `qty`:
 
     gap = total_vol - previous total_vol - qty        (> 0: shares the exchange counted that no tick of ours carries)
@@ -24,7 +24,7 @@ from liquidity_lens import config
 GAP_COLUMNS = ["day", "symbol", "board", "from_ts", "to_ts", "gap_shares", "price", "est_value"]
 SESSIONS = ((time(9, 0), time(11, 30)), (time(13, 0), time(15, 0)))        # trading time (same as analytics.gap_report.SESSIONS): the lunch break is not a silence
 
-# The earlier estimate of the loss on 20/11 (docs/design.md section 12; reports/reconcile_2026-11-20.txt, 15 symbols), to compare the new measurement with.
+# The earlier estimate of the loss on 20/11 (docs/design.md section 12, 15 symbols), to compare the new measurement with.
 OLD_ESTIMATE_20_11 = {"missing_shares": 32_315_400, "total_shares": 121_087_900, "missing_value": 821_859_895_000, "total_value": 2_946_945_305_000,
                       "share_pct": -26.69, "value_pct": -27.89}
 
@@ -163,7 +163,7 @@ INDEX_OF_BOARD = {"HOSE": "VNINDEX", "HNX": "HNXINDEX", "UPCOM": "UPCOMINDEX"}
 def index_vs_gaps(conn: sqlite3.Connection, day: str) -> pd.DataFrame:
     """Per board that has an index row in daily_summary (kind 'index'): websocket quantity of the board's symbols, REST totalMatch of the index, diff = ws - REST, the shares
     of the board's gaps and residual = diff + gap_shares. A residual near 0 means the gaps explain the index difference; the rest is the difference of the sets of securities
-    the index and the collector cover [Kiểm tra]. The index difference is only recorded, it is not evidence of lost data by itself."""
+    the index and the collector cover (unverified). The index difference is only recorded, it is not evidence of lost data by itself."""
     cols = ["board", "index", "ws_qty", "rest_total_match", "diff", "gap_shares", "residual"]
     rest = {r[0]: int(r[1]) for r in conn.execute("SELECT code, total_match FROM daily_summary WHERE kind = 'index' AND trading_date = ? AND total_match IS NOT NULL", (day,))}
     if not rest:

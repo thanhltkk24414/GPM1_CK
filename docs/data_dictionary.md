@@ -1,10 +1,10 @@
 # Từ điển dữ liệu: `data/liquidity_lens.db`
 
-SQLite, chế độ WAL. Tài liệu này mô tả mọi bảng và cột của CSDL do collector và các script phân tích tạo ra, đối chiếu từng cột với schema thật bằng test (`tests/test_docs.py`). Điều chưa xác minh ghi `[Kiểm tra]`. Đặc tả thiết kế: [design.md](design.md).
+SQLite, chế độ WAL. Tài liệu này mô tả mọi bảng và cột của CSDL do collector và các script phân tích tạo ra, đối chiếu từng cột với schema thật bằng test (`tests/test_docs.py`). Điều chưa xác minh được ghi rõ là "chưa xác minh". Đặc tả thiết kế: [design.md](design.md).
 
 ## Quy ước chung
 
-- **Múi giờ**: mọi timestamp là chuỗi ISO-8601 theo `Asia/Ho_Chi_Minh` với hậu tố `+07:00` (ví dụ `2026-11-18T09:15:00.005+07:00`). Vì độ lệch cố định và độ chính xác cố định trong từng cột, so sánh chuỗi theo thứ tự thời gian là đúng. Trường `t` của SSI (`YYYY/MM/DD HH:mm:ss`, giả định giờ Việt Nam [Kiểm tra]) được đổi sang dạng này.
+- **Múi giờ**: mọi timestamp là chuỗi ISO-8601 theo `Asia/Ho_Chi_Minh` với hậu tố `+07:00` (ví dụ `2026-11-18T09:15:00.005+07:00`). Vì độ lệch cố định và độ chính xác cố định trong từng cột, so sánh chuỗi theo thứ tự thời gian là đúng. Trường `t` của SSI (`YYYY/MM/DD HH:mm:ss`, giả định giờ Việt Nam) được đổi sang dạng này.
 - **Độ chính xác thời gian**: `received_at`, `ts` của `trade_tick`/`book_snapshot`/`session_flag`/`collector_events` có mili-giây (`ts` của quote và cờ chỉ có độ phân giải giây); `minute` của `metrics_1m` và `alerts` chỉ có giây (`...:00+07:00`).
 - **Giá** là **VND, số nguyên** (SSI gửi giá bằng đồng: HPG 20850, FPT 49400). Khối lượng ghi theo đơn vị **cổ phiếu [Giả định]**: tài liệu SSI không nêu đơn vị cho khối lượng của `trade`, `quote` và `totalMatch` (riêng khối lượng khớp có bằng chứng gián tiếp: tổng `trade_tick` đối chiếu với `securitiesSummary`; `bid_q*`, `ask_q*` chưa có phép đối chiếu). Giá trị là VND. Chỉ số trong `daily_summary` là điểm chỉ số (số thập phân).
 - **NULL nghĩa là không tính được hoặc không có**, không phải 0 (ví dụ một phía sổ trống thì spread và OBI là NULL).
@@ -34,7 +34,7 @@ Loại: **dữ liệu thu**. Mọi khung `quote`, `trade` và `market_flag` nh�
 
 ## `trade_tick`
 
-Loại: **dữ liệu thu**. Mỗi bản tin `trade` là một dòng (một lần khớp, **không phải một lệnh đặt** [Kiểm tra]). Gồm cả khớp mở cửa (ATO) và khớp ATC; không gồm giao dịch thỏa thuận (`put`). Chỉ mục `ix_trade_tick_symbol_ts (symbol, ts)`.
+Loại: **dữ liệu thu**. Mỗi bản tin `trade` là một dòng (một lần khớp, **không phải một lệnh đặt** (chưa xác minh)). Gồm cả khớp mở cửa (ATO) và khớp ATC; không gồm giao dịch thỏa thuận (`put`). Chỉ mục `ix_trade_tick_symbol_ts (symbol, ts)`.
 
 | Cột | Kiểu | Đơn vị / định dạng | Ý nghĩa |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Loại: **dữ liệu thu**. Mỗi bản tin `trade` là một dòng (một lầ
 | `ts` | TEXT | ISO-8601, mili-giây, +07:00 | Thời điểm khớp (`t` của SSI). Khớp mở cửa HOSE đóng dấu `09:15:00.005`, khớp ATC đóng dấu `14:45:00.0xx`. |
 | `price` | INTEGER | VND | Giá khớp. |
 | `qty` | INTEGER | cổ phiếu | Khối lượng của lần khớp. |
-| `side` | TEXT | `B`, `S` hoặc rỗng | Trường `si` của SSI. Ý nghĩa mua/bán chủ động chưa xác minh [Kiểm tra]. Rỗng ở 200 trong 383.238 tick ngày 18/11 (88 lúc 14:45:00, 44 lúc 09:15:00, còn lại rải rác) [Kiểm tra]. |
+| `side` | TEXT | `B`, `S` hoặc rỗng | Trường `si` của SSI. Ý nghĩa mua/bán chủ động chưa xác minh. Rỗng ở 200 trong 383.238 tick ngày 18/11 (88 lúc 14:45:00, 44 lúc 09:15:00, còn lại rải rác), chưa rõ nguyên nhân. |
 | `total_vol` | INTEGER | cổ phiếu | Trường `v` của SSI: tổng khối lượng cộng dồn của mã trong ngày, lưu nguyên giá trị. Không dùng để tính volume theo phút. |
 | `received_at` | TEXT | ISO-8601, mili-giây, +07:00 | Thời điểm collector nhận. |
 
@@ -71,7 +71,7 @@ Loại: **dữ liệu thu**. Thông điệp cờ phiên `market.flag` (`{"b": s�
 |---|---|---|---|
 | `board` | TEXT | `HOSE`, `HNX`, `UPCOM`, `DER` | Sàn (`b`). `DER` (phái sinh) không nằm trong phạm vi và bị bỏ qua. |
 | `ts` | TEXT | ISO-8601, độ phân giải giây, +07:00 | Thời điểm đổi cờ (`t` của thông điệp). |
-| `flag` | TEXT | `ATO`, `LO`, `BREAK`, `ATC`, `C` | Cờ: ATO (khớp định kỳ mở cửa, chỉ HOSE), `LO` (khớp liên tục), `BREAK` (nghỉ trưa), `ATC` (khớp định kỳ đóng cửa, HOSE và HNX), `C` (đóng cửa). HNX có thể có `PLO` sau 14:45 nhưng chưa quan sát [Kiểm tra]. Cờ UPCOM đến trễ khoảng 1 giây ở 11:30 và 13:00 (quan sát 2 ngày). |
+| `flag` | TEXT | `ATO`, `LO`, `BREAK`, `ATC`, `C` | Cờ: ATO (khớp định kỳ mở cửa, chỉ HOSE), `LO` (khớp liên tục), `BREAK` (nghỉ trưa), `ATC` (khớp định kỳ đóng cửa, HOSE và HNX), `C` (đóng cửa). HNX có thể có `PLO` sau 14:45 nhưng chưa quan sát. Cờ UPCOM đến trễ khoảng 1 giây ở 11:30 và 13:00 (quan sát 2 ngày). |
 
 ## `market_ref`
 
@@ -121,7 +121,7 @@ Loại: **dẫn xuất, tính lại được**. Một dòng cho mỗi (mã, phú
 | `depth_bid3`, `depth_ask3` | INTEGER | cổ phiếu | Tổng khối lượng 3 mức giá tốt nhất mỗi phía. |
 | `depth_val_bid3`, `depth_val_ask3` | INTEGER | VND | Tổng `giá × khối lượng` của 3 mức mỗi phía. |
 | `volume` | INTEGER | cổ phiếu | Tổng khối lượng khớp của phút từ `trade_tick`, **không gồm** khớp mở cửa HOSE (tick trong `[09:15:00, 09:15:01)`); khớp ATC không có thanh nên không nằm ở đâu. Bằng 0 nếu phút không có lần khớp (khoảng 44% thanh ngày 18/11). |
-| `z_obi3`, `z_spread_bps`, `z_volume` | REAL | không đơn vị | Rolling z-score `(x - μ) / σ_eff` với μ và σ (mẫu, ddof = 1) của tối đa 30 thanh trước đó (tối thiểu 15) của cùng mã, cùng ngày, cùng buổi sáng/chiều. Sàn của mẫu số: OBI3 `σ_eff = max(σ; 0,05829)`; spread `σ_eff = max(σ; 0,10 × \|μ\|; 1 × tick_bps)`, với `tick_bps` là một bước giá tại mid của chính thanh đó quy ra bps; volume `σ_eff = max(σ; 0,10 × \|μ\|; 1.000)` (cổ phiếu). z của volume chỉ có khi trong cửa sổ có ít nhất 8 thanh có volume > 0 [Giả định]. NULL khi giá trị NULL, chưa đủ lịch sử hoặc không đạt điều kiện đó. **Chỉ báo mô tả**, không dự báo giá. Cửa sổ là 30 **thanh**, không phải 30 phút (trung vị 31 phút). z của volume có đuôi nặng [Kiểm tra]. |
+| `z_obi3`, `z_spread_bps`, `z_volume` | REAL | không đơn vị | Rolling z-score `(x - μ) / σ_eff` với μ và σ (mẫu, ddof = 1) của tối đa 30 thanh trước đó (tối thiểu 15) của cùng mã, cùng ngày, cùng buổi sáng/chiều. Sàn của mẫu số: OBI3 `σ_eff = max(σ; 0,05829)`; spread `σ_eff = max(σ; 0,10 × \|μ\|; 1 × tick_bps)`, với `tick_bps` là một bước giá tại mid của chính thanh đó quy ra bps; volume `σ_eff = max(σ; 0,10 × \|μ\|; 1.000)` (cổ phiếu). z của volume chỉ có khi trong cửa sổ có ít nhất 8 thanh có volume > 0 [Giả định]. NULL khi giá trị NULL, chưa đủ lịch sử hoặc không đạt điều kiện đó. **Chỉ báo mô tả**, không dự báo giá. Cửa sổ là 30 **thanh**, không phải 30 phút (trung vị 31 phút). z của volume có đuôi nặng, chưa xử lý riêng. |
 | `n_obs` | INTEGER | số quan sát | Số quan sát `obi3` không NULL đã có trước thanh này trong cửa sổ (tối đa 30), dùng để biết cửa sổ đã đủ lịch sử hay chưa. |
 | `slip_buy_100m`, `slip_sell_100m`, `slip_buy_1b`, `slip_sell_1b` | REAL | điểm cơ bản | Slippage **ước lượng** khi mua hoặc bán 100 triệu hay 1 tỷ đồng qua 3 mức giá tốt nhất của snapshot dùng cho thanh (`analytics/slippage.py`, design.md mục 14). NULL khi 3 mức không đủ độ sâu hoặc không tính được mid. Không phải giá khớp thực tế. Các cột này do `materialize` thêm vào bảng. |
 
@@ -142,7 +142,7 @@ Loại: **dẫn xuất, tính lại được**. Một dòng cho mỗi cảnh bá
 
 ## `daily_summary`
 
-Loại: **nguồn REST**, bảng thêm bằng `CREATE TABLE IF NOT EXISTS` bởi `scripts/reconcile_run.py` (không sửa bảng cũ). Kết quả `GET /api/v3/data/securitiesSummary` theo ngày cho 3 chỉ số và tối đa 15 mã, dùng để đối chiếu với `trade_tick`. Ghi lại cùng khóa thì thay thế nên chạy lại không nhân đôi. `totalMatch` đọc theo cổ phiếu [Giả định], `totalMatchValue` là VND; giao dịch thỏa thuận ở các trường `totalDeal*` riêng. Phạm vi của `totalMatch` của chỉ số chưa rõ [Kiểm tra].
+Loại: **nguồn REST**, bảng thêm bằng `CREATE TABLE IF NOT EXISTS` bởi `scripts/reconcile_run.py` (không sửa bảng cũ). Kết quả `GET /api/v3/data/securitiesSummary` theo ngày cho 3 chỉ số và tối đa 15 mã, dùng để đối chiếu với `trade_tick`. Ghi lại cùng khóa thì thay thế nên chạy lại không nhân đôi. `totalMatch` đọc theo cổ phiếu [Giả định], `totalMatchValue` là VND; giao dịch thỏa thuận ở các trường `totalDeal*` riêng. Phạm vi của `totalMatch` của chỉ số chưa rõ.
 
 | Cột | Kiểu | Đơn vị / định dạng | Ý nghĩa |
 |---|---|---|---|
@@ -162,7 +162,7 @@ Loại: **nguồn REST**, bảng thêm bằng `CREATE TABLE IF NOT EXISTS` bởi
 - **`book_snapshot.session_flag` sai với HNX và UPCOM**: collector gắn cờ HOSE cho mọi mã. Mọi phân tích dùng cờ hiệu dụng theo sàn. Không sửa collector để giữ dữ liệu đã thu nhất quán.
 - **`market_ref` rỗng 100%**: xem bảng trên.
 - **`book_snapshot` chỉ 3 mức** dù frame mang tới 10 mức (`n_bids`, `n_asks`); `raw_message` có đủ nếu cần dựng độ sâu 10 mức.
-- **Snapshot trùng khung trước không được lưu**; mất thời điểm các khung trùng (chỉ còn trong `raw_message`). Collector khởi động lại có thể làm lệch khoảng 369 khung [Kiểm tra].
+- **Snapshot trùng khung trước không được lưu**; mất thời điểm các khung trùng (chỉ còn trong `raw_message`). Collector khởi động lại có thể làm lệch khoảng 369 khung (chưa chứng minh).
 - **Các khoảng đứt kết nối** nằm trong `collector_events`; trong lúc đứt không có khung nào để lưu.
 - **Mã không có trong `symbol_board`** không có thanh phút. Chỉ cổ phiếu (`stockType == "Stock"`).
 - Phiên 2026-11-17 là phiên dượt (collector bắt đầu muộn), nằm ở CSDL riêng và bị loại khỏi bảng báo cáo.

@@ -40,7 +40,7 @@ class FrameRouter:
             self.dropped += 1
             return
         if kind == "market_ref" and payload.get("b") != "HOSE":
-            # [Kiểm tra] CONTINUOUS_WINDOWS and the watchlist are only valid for HOSE symbols.
+            # CONTINUOUS_WINDOWS and the watchlist are only valid for HOSE symbols.
             self.dropped += 1
             self.pipeline.log_event("NON_HOSE_SYMBOL", json.dumps({"symbol": symbol, "board": payload.get("b")}), received_at)
             return

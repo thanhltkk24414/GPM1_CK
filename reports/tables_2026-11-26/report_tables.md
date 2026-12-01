@@ -21,7 +21,7 @@ Nguồn: Bảng DB: raw_message, book_snapshot, metrics_1m, collector_events, sy
 | 2026-11-25 | 664.391 | 285.523 | 27 | 499.603 | 407 | 276 | 608 | 0 | 64.000 | 164.788 | 0 | 0 |
 | 2026-11-26 | 965.206 | 470.234 | 35 | 746.895 | 407 | 275 | 603 | 0 | 71.011 | 218.311 | 0 | 0 |
 
-- Frame quote không thành snapshot = frame quote nhận được trừ snapshot lưu; quote là snapshot đầy đủ nên khung trùng khung trước không mang thông tin mới và bị bỏ (docs/design.md mục 3). Collector khởi động lại có thể làm lệch một ít khung [Kiểm tra].
+- Frame quote không thành snapshot = frame quote nhận được trừ snapshot lưu; quote là snapshot đầy đủ nên khung trùng khung trước không mang thông tin mới và bị bỏ (docs/design.md mục 3). Collector khởi động lại có thể làm lệch một ít khung (chưa chứng minh).
 - Gián đoạn = khoảng không có kết nối WebSocket dựng lại từ collector_events; chỉ phần nằm trong giờ giao dịch (09:00-11:30 và 13:00-15:00, không tính nghỉ trưa) được đếm. Khoảng đang mở tính đến 15:00.
 - Phiên 2026-11-20 có gián đoạn (mất kết nối 13:35-14:18; không có snapshot nào của cả thị trường 13:00-14:17 (78 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.
 - Phiên 2026-11-25 có gián đoạn (không có snapshot nào của cả thị trường 13:00-13:00 (1 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.
@@ -323,9 +323,9 @@ Nguồn: Bảng DB: daily_summary, trade_tick, symbol_board. Ngày: 2026-11-18, 
 
 | Ngày | Loại | Mã / chỉ số | Sàn | Tổng trade_tick (cp) | totalMatch (cp) | Chênh (cp) | Chênh tương đối | Giá trị trade_tick (VND) | totalMatchValue (VND) | Chênh giá trị tương đối | Giải thích | Ghi chú |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-11-18 | index | HNXINDEX | HNX | 47.830.400 | 47.846.655 | -16.255 | -0,03% | 590.250.010.000 | 588.686.385.300 | 0,27% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-18 | index | UPCOMINDEX | UPCOM | 17.115.200 | 16.191.523 | 923.677 | 5,70% | 396.528.260.000 | 352.391.608.600 | 12,52% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-18 | index | VNINDEX | HOSE | 529.830.900 | 530.482.568 | -651.668 | -0,12% | 11.137.101.964.000 | 11.156.590.211.590 | -0,17% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-18 | index | HNXINDEX | HNX | 47.830.400 | 47.846.655 | -16.255 | -0,03% | 590.250.010.000 | 588.686.385.300 | 0,27% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-18 | index | UPCOMINDEX | UPCOM | 17.115.200 | 16.191.523 | 923.677 | 5,70% | 396.528.260.000 | 352.391.608.600 | 12,52% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-18 | index | VNINDEX | HOSE | 529.830.900 | 530.482.568 | -651.668 | -0,12% | 11.137.101.964.000 | 11.156.590.211.590 | -0,17% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
 | 2026-11-18 | symbol | ACV | UPCOM | 482.100 | 482.100 | 0 | 0,00% | 18.280.620.000 | 18.280.620.000 | 0,00% | khớp |  |
 | 2026-11-18 | symbol | CEO | HNX | 5.725.200 | 5.725.200 | 0 | 0,00% | 68.872.510.000 | 68.872.510.000 | 0,00% | khớp |  |
 | 2026-11-18 | symbol | FPT | HOSE | 16.204.800 | 16.204.800 | 0 | 0,00% | 764.594.000.000 | 764.594.000.000 | 0,00% | khớp |  |
@@ -341,9 +341,9 @@ Nguồn: Bảng DB: daily_summary, trade_tick, symbol_board. Ngày: 2026-11-18, 
 | 2026-11-18 | symbol | VGI | UPCOM | 293.000 | 293.000 | 0 | 0,00% | 20.383.700.000 | 20.383.700.000 | 0,00% | khớp |  |
 | 2026-11-18 | symbol | VIC | HOSE | 1.799.100 | 1.799.100 | 0 | 0,00% | 443.048.170.000 | 443.048.170.000 | 0,00% | khớp |  |
 | 2026-11-18 | symbol | VIX | HOSE | 29.169.100 | 29.169.100 | 0 | 0,00% | 370.484.750.000 | 370.484.750.000 | 0,00% | khớp |  |
-| 2026-11-19 | index | HNXINDEX | HNX | 47.233.500 | 47.360.607 | -127.107 | -0,27% | 585.159.930.000 | 584.002.928.200 | 0,20% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-19 | index | UPCOMINDEX | UPCOM | 16.728.200 | 15.977.498 | 750.702 | 4,70% | 260.625.060.000 | 226.222.396.600 | 15,21% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-19 | index | VNINDEX | HOSE | 445.788.000 | 446.323.173 | -535.173 | -0,12% | 9.311.850.444.000 | 9.327.875.795.490 | -0,17% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-19 | index | HNXINDEX | HNX | 47.233.500 | 47.360.607 | -127.107 | -0,27% | 585.159.930.000 | 584.002.928.200 | 0,20% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-19 | index | UPCOMINDEX | UPCOM | 16.728.200 | 15.977.498 | 750.702 | 4,70% | 260.625.060.000 | 226.222.396.600 | 15,21% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-19 | index | VNINDEX | HOSE | 445.788.000 | 446.323.173 | -535.173 | -0,12% | 9.311.850.444.000 | 9.327.875.795.490 | -0,17% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
 | 2026-11-19 | symbol | ACV | UPCOM | 436.400 | 436.400 | 0 | 0,00% | 16.460.310.000 | 16.460.310.000 | 0,00% | khớp |  |
 | 2026-11-19 | symbol | CEO | HNX | 5.234.600 | 5.234.600 | 0 | 0,00% | 61.954.100.000 | 61.954.100.000 | 0,00% | khớp |  |
 | 2026-11-19 | symbol | FPT | HOSE | 18.437.700 | 18.437.700 | 0 | 0,00% | 852.509.975.000 | 852.509.975.000 | 0,00% | khớp |  |
@@ -359,27 +359,27 @@ Nguồn: Bảng DB: daily_summary, trade_tick, symbol_board. Ngày: 2026-11-18, 
 | 2026-11-19 | symbol | VIC | HOSE | 1.778.600 | 1.778.600 | 0 | 0,00% | 428.411.800.000 | 428.411.800.000 | 0,00% | khớp |  |
 | 2026-11-19 | symbol | VIX | HOSE | 30.610.400 | 30.610.400 | 0 | 0,00% | 391.182.250.000 | 391.182.250.000 | 0,00% | khớp |  |
 | 2026-11-19 | symbol | VPB | HOSE | 16.907.300 | 16.907.300 | 0 | 0,00% | 350.454.200.000 | 350.454.200.000 | 0,00% | khớp |  |
-| 2026-11-20 | index | HNXINDEX | HNX | 32.667.700 | 51.562.644 | -18.894.944 | -36,64% | 444.382.640.000 | 650.588.885.000 | -31,70% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-20 | index | UPCOMINDEX | UPCOM | 20.027.100 | 25.411.081 | -5.383.981 | -21,19% | 210.891.860.000 | 257.807.708.300 | -18,20% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-20 | index | VNINDEX | HOSE | 362.970.300 | 521.998.819 | -159.028.519 | -30,47% | 7.264.130.165.000 | 10.681.119.636.030 | -31,99% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-20 | symbol | ACV | UPCOM | 547.100 | 845.900 | -298.800 | -35,32% | 20.117.900.000 | 30.999.910.000 | -35,10% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | CEO | HNX | 8.604.200 | 11.887.400 | -3.283.200 | -27,62% | 99.113.410.000 | 136.666.750.000 | -27,48% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | CLI | UPCOM | 293.800 | 519.200 | -225.400 | -43,41% | 8.457.150.000 | 15.006.040.000 | -43,64% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | FPT | HOSE | 10.509.900 | 15.670.800 | -5.160.900 | -32,93% | 475.725.870.000 | 707.159.915.000 | -32,73% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | HDB | HOSE | 15.785.000 | 20.050.300 | -4.265.300 | -21,27% | 342.149.505.000 | 434.497.225.000 | -21,25% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | HUT | HNX | 3.959.800 | 5.609.800 | -1.650.000 | -29,41% | 48.400.350.000 | 68.530.410.000 | -29,37% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | MBS | HNX | 2.492.500 | 3.483.100 | -990.600 | -28,44% | 38.262.350.000 | 53.414.450.000 | -28,37% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | MSR | UPCOM | 841.900 | 1.189.100 | -347.200 | -29,20% | 41.763.600.000 | 58.891.910.000 | -29,08% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | OIL | UPCOM | 1.108.500 | 1.518.400 | -409.900 | -27,00% | 13.175.610.000 | 18.054.960.000 | -27,02% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | PHP | UPCOM | 228.800 | 400.000 | -171.200 | -42,80% | 10.337.940.000 | 18.094.330.000 | -42,87% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | PVS | HNX | 2.189.100 | 2.850.700 | -661.600 | -23,21% | 58.894.280.000 | 76.684.420.000 | -23,20% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | SHS | HNX | 5.400.600 | 7.815.100 | -2.414.500 | -30,90% | 70.888.600.000 | 102.488.460.000 | -30,83% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | SSI | HOSE | 19.805.400 | 25.745.000 | -5.939.600 | -23,07% | 387.592.045.000 | 502.464.795.000 | -22,86% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | VHM | HOSE | 4.154.100 | 6.228.300 | -2.074.200 | -33,30% | 247.581.840.000 | 371.012.320.000 | -33,27% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-20 | symbol | VPB | HOSE | 12.851.800 | 17.274.800 | -4.423.000 | -25,60% | 262.624.960.000 | 352.979.410.000 | -25,60% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-23 | index | HNXINDEX | HNX | 35.570.400 | 35.696.543 | -126.143 | -0,35% | 429.852.100.000 | 429.642.800.700 | 0,05% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-23 | index | UPCOMINDEX | UPCOM | 12.696.000 | 11.342.861 | 1.353.139 | 11,93% | 265.086.010.000 | 206.641.223.100 | 28,28% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-23 | index | VNINDEX | HOSE | 418.159.700 | 418.845.688 | -685.988 | -0,16% | 8.633.324.601.000 | 8.651.174.619.860 | -0,21% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-20 | index | HNXINDEX | HNX | 32.667.700 | 51.562.644 | -18.894.944 | -36,64% | 444.382.640.000 | 650.588.885.000 | -31,70% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-20 | index | UPCOMINDEX | UPCOM | 20.027.100 | 25.411.081 | -5.383.981 | -21,19% | 210.891.860.000 | 257.807.708.300 | -18,20% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-20 | index | VNINDEX | HOSE | 362.970.300 | 521.998.819 | -159.028.519 | -30,47% | 7.264.130.165.000 | 10.681.119.636.030 | -31,99% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-20 | symbol | ACV | UPCOM | 547.100 | 845.900 | -298.800 | -35,32% | 20.117.900.000 | 30.999.910.000 | -35,10% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | CEO | HNX | 8.604.200 | 11.887.400 | -3.283.200 | -27,62% | 99.113.410.000 | 136.666.750.000 | -27,48% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | CLI | UPCOM | 293.800 | 519.200 | -225.400 | -43,41% | 8.457.150.000 | 15.006.040.000 | -43,64% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | FPT | HOSE | 10.509.900 | 15.670.800 | -5.160.900 | -32,93% | 475.725.870.000 | 707.159.915.000 | -32,73% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | HDB | HOSE | 15.785.000 | 20.050.300 | -4.265.300 | -21,27% | 342.149.505.000 | 434.497.225.000 | -21,25% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | HUT | HNX | 3.959.800 | 5.609.800 | -1.650.000 | -29,41% | 48.400.350.000 | 68.530.410.000 | -29,37% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | MBS | HNX | 2.492.500 | 3.483.100 | -990.600 | -28,44% | 38.262.350.000 | 53.414.450.000 | -28,37% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | MSR | UPCOM | 841.900 | 1.189.100 | -347.200 | -29,20% | 41.763.600.000 | 58.891.910.000 | -29,08% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | OIL | UPCOM | 1.108.500 | 1.518.400 | -409.900 | -27,00% | 13.175.610.000 | 18.054.960.000 | -27,02% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | PHP | UPCOM | 228.800 | 400.000 | -171.200 | -42,80% | 10.337.940.000 | 18.094.330.000 | -42,87% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | PVS | HNX | 2.189.100 | 2.850.700 | -661.600 | -23,21% | 58.894.280.000 | 76.684.420.000 | -23,20% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | SHS | HNX | 5.400.600 | 7.815.100 | -2.414.500 | -30,90% | 70.888.600.000 | 102.488.460.000 | -30,83% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | SSI | HOSE | 19.805.400 | 25.745.000 | -5.939.600 | -23,07% | 387.592.045.000 | 502.464.795.000 | -22,86% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | VHM | HOSE | 4.154.100 | 6.228.300 | -2.074.200 | -33,30% | 247.581.840.000 | 371.012.320.000 | -33,27% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-20 | symbol | VPB | HOSE | 12.851.800 | 17.274.800 | -4.423.000 | -25,60% | 262.624.960.000 | 352.979.410.000 | -25,60% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-23 | index | HNXINDEX | HNX | 35.570.400 | 35.696.543 | -126.143 | -0,35% | 429.852.100.000 | 429.642.800.700 | 0,05% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-23 | index | UPCOMINDEX | UPCOM | 12.696.000 | 11.342.861 | 1.353.139 | 11,93% | 265.086.010.000 | 206.641.223.100 | 28,28% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-23 | index | VNINDEX | HOSE | 418.159.700 | 418.845.688 | -685.988 | -0,16% | 8.633.324.601.000 | 8.651.174.619.860 | -0,21% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
 | 2026-11-23 | symbol | ABB | UPCOM | 780.300 | 780.300 | 0 | 0,00% | 13.324.550.000 | 13.324.550.000 | 0,00% | khớp |  |
 | 2026-11-23 | symbol | ACV | UPCOM | 978.200 | 978.200 | 0 | 0,00% | 35.703.010.000 | 35.703.010.000 | 0,00% | khớp |  |
 | 2026-11-23 | symbol | CEO | HNX | 3.897.200 | 3.897.200 | 0 | 0,00% | 44.735.030.000 | 44.735.030.000 | 0,00% | khớp |  |
@@ -395,30 +395,30 @@ Nguồn: Bảng DB: daily_summary, trade_tick, symbol_board. Ngày: 2026-11-18, 
 | 2026-11-23 | symbol | VGI | UPCOM | 255.400 | 255.400 | 0 | 0,00% | 17.755.540.000 | 17.755.540.000 | 0,00% | khớp |  |
 | 2026-11-23 | symbol | VIC | HOSE | 1.333.700 | 1.333.700 | 0 | 0,00% | 324.260.780.000 | 324.260.780.000 | 0,00% | khớp |  |
 | 2026-11-23 | symbol | VIX | HOSE | 24.800.100 | 24.800.100 | 0 | 0,00% | 313.674.625.000 | 313.674.625.000 | 0,00% | khớp |  |
-| 2026-11-25 | index | HNXINDEX | HNX | 45.151.400 | 45.603.976 | -452.576 | -0,99% | 589.680.430.000 | 588.319.102.900 | 0,23% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-25 | index | UPCOMINDEX | UPCOM | 28.394.900 | 28.086.228 | 308.672 | 1,10% | 417.152.630.000 | 394.961.901.400 | 5,62% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-25 | index | VNINDEX | HOSE | 404.417.100 | 410.637.498 | -6.220.398 | -1,51% | 8.304.519.788.000 | 8.446.320.976.650 | -1,68% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-25 | symbol | AAV | UPCOM | 14.300.900 | 14.436.100 | -135.200 | -0,94% | 41.677.730.000 | 42.069.810.000 | -0,93% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | CEO | HNX | 6.271.700 | 6.282.000 | -10.300 | -0,16% | 70.926.770.000 | 71.044.700.000 | -0,17% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | FPT | HOSE | 8.840.300 | 9.304.700 | -464.400 | -4,99% | 412.577.130.000 | 434.321.760.000 | -5,01% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | HUT | HNX | 5.513.700 | 5.519.200 | -5.500 | -0,10% | 67.856.980.000 | 67.925.180.000 | -0,10% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | IDC | HNX | 1.079.100 | 1.096.300 | -17.200 | -1,57% | 37.747.230.000 | 38.347.610.000 | -1,57% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | MSN | HOSE | 4.573.400 | 4.598.800 | -25.400 | -0,55% | 314.487.780.000 | 316.224.190.000 | -0,55% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | MSR | UPCOM | 3.170.900 | 3.255.200 | -84.300 | -2,59% | 170.187.720.000 | 174.559.890.000 | -2,50% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | PVS | HNX | 2.660.000 | 2.675.300 | -15.300 | -0,57% | 70.221.070.000 | 70.627.970.000 | -0,58% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | SHS | HNX | 10.888.800 | 11.046.200 | -157.400 | -1,42% | 143.460.870.000 | 145.543.130.000 | -1,43% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | SSI | HOSE | 14.431.600 | 14.918.300 | -486.700 | -3,26% | 282.041.175.000 | 291.605.325.000 | -3,28% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | VCP | UPCOM | 474.200 | 476.900 | -2.700 | -0,57% | 17.317.250.000 | 17.424.140.000 | -0,61% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | VEA | UPCOM | 406.900 | 415.900 | -9.000 | -2,16% | 12.487.300.000 | 12.761.940.000 | -2,15% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | VGI | UPCOM | 172.000 | 173.500 | -1.500 | -0,86% | 12.089.790.000 | 12.194.720.000 | -0,86% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | VIC | HOSE | 1.331.700 | 1.355.900 | -24.200 | -1,78% | 327.459.600.000 | 333.429.260.000 | -1,79% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-25 | symbol | VIX | HOSE | 32.187.900 | 32.337.400 | -149.500 | -0,46% | 404.003.745.000 | 405.901.440.000 | -0,47% | [Kiểm tra] chưa giải thích được |  |
-| 2026-11-26 | index | HNXINDEX | HNX | 63.965.800 | 64.004.734 | -38.934 | -0,06% | 832.395.770.000 | 830.320.216.000 | 0,25% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-26 | index | UPCOMINDEX | UPCOM | 18.876.900 | 17.772.231 | 1.104.669 | 6,22% | 365.748.330.000 | 322.053.962.300 | 13,57% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
-| 2026-11-26 | index | VNINDEX | HOSE | 690.731.600 | 691.586.402 | -854.802 | -0,12% | 13.453.428.200.000 | 13.479.036.090.070 | -0,19% | [Kiểm tra] chưa giải thích được | [Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-25 | index | HNXINDEX | HNX | 45.151.400 | 45.603.976 | -452.576 | -0,99% | 589.680.430.000 | 588.319.102.900 | 0,23% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-25 | index | UPCOMINDEX | UPCOM | 28.394.900 | 28.086.228 | 308.672 | 1,10% | 417.152.630.000 | 394.961.901.400 | 5,62% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-25 | index | VNINDEX | HOSE | 404.417.100 | 410.637.498 | -6.220.398 | -1,51% | 8.304.519.788.000 | 8.446.320.976.650 | -1,68% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-25 | symbol | AAV | UPCOM | 14.300.900 | 14.436.100 | -135.200 | -0,94% | 41.677.730.000 | 42.069.810.000 | -0,93% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | CEO | HNX | 6.271.700 | 6.282.000 | -10.300 | -0,16% | 70.926.770.000 | 71.044.700.000 | -0,17% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | FPT | HOSE | 8.840.300 | 9.304.700 | -464.400 | -4,99% | 412.577.130.000 | 434.321.760.000 | -5,01% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | HUT | HNX | 5.513.700 | 5.519.200 | -5.500 | -0,10% | 67.856.980.000 | 67.925.180.000 | -0,10% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | IDC | HNX | 1.079.100 | 1.096.300 | -17.200 | -1,57% | 37.747.230.000 | 38.347.610.000 | -1,57% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | MSN | HOSE | 4.573.400 | 4.598.800 | -25.400 | -0,55% | 314.487.780.000 | 316.224.190.000 | -0,55% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | MSR | UPCOM | 3.170.900 | 3.255.200 | -84.300 | -2,59% | 170.187.720.000 | 174.559.890.000 | -2,50% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | PVS | HNX | 2.660.000 | 2.675.300 | -15.300 | -0,57% | 70.221.070.000 | 70.627.970.000 | -0,58% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | SHS | HNX | 10.888.800 | 11.046.200 | -157.400 | -1,42% | 143.460.870.000 | 145.543.130.000 | -1,43% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | SSI | HOSE | 14.431.600 | 14.918.300 | -486.700 | -3,26% | 282.041.175.000 | 291.605.325.000 | -3,28% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | VCP | UPCOM | 474.200 | 476.900 | -2.700 | -0,57% | 17.317.250.000 | 17.424.140.000 | -0,61% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | VEA | UPCOM | 406.900 | 415.900 | -9.000 | -2,16% | 12.487.300.000 | 12.761.940.000 | -2,15% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | VGI | UPCOM | 172.000 | 173.500 | -1.500 | -0,86% | 12.089.790.000 | 12.194.720.000 | -0,86% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | VIC | HOSE | 1.331.700 | 1.355.900 | -24.200 | -1,78% | 327.459.600.000 | 333.429.260.000 | -1,79% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-25 | symbol | VIX | HOSE | 32.187.900 | 32.337.400 | -149.500 | -0,46% | 404.003.745.000 | 405.901.440.000 | -0,47% | Nguyên nhân chưa giải thích được |  |
+| 2026-11-26 | index | HNXINDEX | HNX | 63.965.800 | 64.004.734 | -38.934 | -0,06% | 832.395.770.000 | 830.320.216.000 | 0,25% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-26 | index | UPCOMINDEX | UPCOM | 18.876.900 | 17.772.231 | 1.104.669 | 6,22% | 365.748.330.000 | 322.053.962.300 | 13,57% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
+| 2026-11-26 | index | VNINDEX | HOSE | 690.731.600 | 691.586.402 | -854.802 | -0,12% | 13.453.428.200.000 | 13.479.036.090.070 | -0,19% | Nguyên nhân chưa giải thích được | Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn |
 | 2026-11-26 | symbol | ACV | UPCOM | 787.900 | 787.900 | 0 | 0,00% | 28.028.590.000 | 28.028.590.000 | 0,00% | khớp |  |
 | 2026-11-26 | symbol | CEO | HNX | 12.213.100 | 12.213.100 | 0 | 0,00% | 130.264.320.000 | 130.264.320.000 | 0,00% | khớp |  |
-| 2026-11-26 | symbol | FPT | HOSE | 13.984.600 | 13.993.100 | -8.500 | -0,06% | 637.013.500.000 | 637.401.100.000 | -0,06% | [Kiểm tra] chưa giải thích được |  |
+| 2026-11-26 | symbol | FPT | HOSE | 13.984.600 | 13.993.100 | -8.500 | -0,06% | 637.013.500.000 | 637.401.100.000 | -0,06% | Nguyên nhân chưa giải thích được |  |
 | 2026-11-26 | symbol | HPG | HOSE | 24.564.700 | 24.564.700 | 0 | 0,00% | 488.156.055.000 | 488.156.055.000 | 0,00% | khớp |  |
 | 2026-11-26 | symbol | HUT | HNX | 7.974.200 | 7.974.200 | 0 | 0,00% | 96.427.640.000 | 96.427.640.000 | 0,00% | khớp |  |
 | 2026-11-26 | symbol | MBS | HNX | 4.865.100 | 4.865.100 | 0 | 0,00% | 71.728.990.000 | 71.728.990.000 | 0,00% | khớp |  |
@@ -432,7 +432,7 @@ Nguồn: Bảng DB: daily_summary, trade_tick, symbol_board. Ngày: 2026-11-18, 
 | 2026-11-26 | symbol | VIC | HOSE | 2.106.200 | 2.106.200 | 0 | 0,00% | 498.307.450.000 | 498.307.450.000 | 0,00% | khớp |  |
 | 2026-11-26 | symbol | VIX | HOSE | 56.072.400 | 56.072.400 | 0 | 0,00% | 674.839.025.000 | 674.839.025.000 | 0,00% | khớp |  |
 
-- Mã: tổng trade_tick (mọi tick của ngày, gồm khớp mở cửa và ATC, không gồm thỏa thuận) so với totalMatch. Chỉ số: tổng các mã collector theo dõi của sàn đó so với totalMatch của chỉ số; phạm vi của totalMatch chỉ số chưa rõ [Kiểm tra].
+- Mã: tổng trade_tick (mọi tick của ngày, gồm khớp mở cửa và ATC, không gồm thỏa thuận) so với totalMatch. Chỉ số: tổng các mã collector theo dõi của sàn đó so với totalMatch của chỉ số; phạm vi của totalMatch chỉ số chưa rõ.
 - Giải thích chỉ nêu khi chênh trùng đúng số học với khớp mở cửa, ATC, totalDeal hoặc tổng của chúng; nguyên nhân chưa được xác minh.
 - Phiên 2026-11-20 có gián đoạn (mất kết nối 13:35-14:18; không có snapshot nào của cả thị trường 13:00-14:17 (78 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.
 - Phiên 2026-11-25 có gián đoạn (không có snapshot nào của cả thị trường 13:00-13:00 (1 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.
@@ -846,7 +846,7 @@ Nguồn: Bảng DB: metrics_1m (volume). Ngày: 2026-11-18, 2026-11-19, 2026-11-
 
 - N = số thanh có volume > 0 tối thiểu trong 30 thanh trước một thanh để volume của thanh đó có z (N = 0: không điều kiện, quy tắc cũ). N = 8 đang áp dụng (dòng có dấu *) là [Giả định], chọn từ bảng này; ngưỡng WATCH/ALERT (p95/p99 của |z|) hiệu chỉnh lại cho từng N trên 2026-11-18, 2026-11-19, 2026-11-23, 2026-11-25, nên ngày hiệu chỉnh luôn xấp xỉ 5% (trong mẫu) và chỉ các ngày ngoài mẫu kiểm tra được ngưỡng.
 - Cái giá: mã có ít hơn N thanh giao dịch trong 30 thanh gần nhất (chuỗi quá thưa) không có z và không có cảnh báo volume.
-- Khối lượng có đuôi dày: |z| lớn không tự nó là lỗi, vì một lần khớp lớn trên chuỗi thưa cho z rất lớn; quy tắc N chỉ loại các cửa sổ quá thưa. z của log(1 + volume) là hướng phát triển [Kiểm tra], chưa làm.
+- Khối lượng có đuôi dày: |z| lớn không tự nó là lỗi, vì một lần khớp lớn trên chuỗi thưa cho z rất lớn; quy tắc N chỉ loại các cửa sổ quá thưa. z của log(1 + volume) là hướng phát triển, chưa làm.
 - Phiên 2026-11-20 có gián đoạn (mất kết nối 13:35-14:18; không có snapshot nào của cả thị trường 13:00-14:17 (78 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.
 - Phiên 2026-11-25 có gián đoạn (không có snapshot nào của cả thị trường 13:00-13:00 (1 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.
 
@@ -931,7 +931,7 @@ Nguồn: Bảng DB: book_snapshot, session_flag, symbol_board. Ngày: 2026-11-18
 | 2026-11-26 | UPCOM | buy | 1.000.000.000 | 45.383 | 3.561 | 13.444 | 90,0901 | 395,5957 | 70,38% |
 | 2026-11-26 | UPCOM | sell | 1.000.000.000 | 45.383 | 3.561 | 13.914 | 59,1915 | 178,5714 | 69,34% |
 
-- Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo. Slippage mua = (VWAP - mid) / mid x 10.000, bán = (mid - VWAP) / mid x 10.000, tính bằng điểm cơ bản; VWAP là giá bình quân khi đi qua tối đa 3 mức giá với lượng tiền cho trước (docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, kết luận từ đối chiếu dữ liệu [Kiểm tra] vì tài liệu SSI không nêu.
+- Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo. Slippage mua = (VWAP - mid) / mid x 10.000, bán = (mid - VWAP) / mid x 10.000, tính bằng điểm cơ bản; VWAP là giá bình quân khi đi qua tối đa 3 mức giá với lượng tiền cho trước (docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, kết luận từ đối chiếu dữ liệu, là [Giả định] vì tài liệu SSI không nêu.
 - Khác biệt giữa hai bảng: bảng 11 tính theo snapshot (mã sôi động có nhiều snapshot hơn nên số trung vị nghiêng về mã sôi động và tỷ lệ không đủ độ sâu trông nhẹ hơn), bảng 12 tính theo mã (mỗi mã một trọng số, là số chính theo giả định của docs/design.md mục 14). Bảng 11 là bảng phụ.
 - Trung vị và p90 chỉ tính trên các snapshot có số liệu (đủ độ sâu); tỷ lệ không đủ độ sâu tính trên các snapshot đã đánh giá (đủ hai phía, không cờ lỗi). Mỗi snapshot là một lần thay đổi của sổ (khung trùng không được lưu).
 - Phiên 2026-11-20 có gián đoạn (mất kết nối 13:35-14:18; không có snapshot nào của cả thị trường 13:00-14:17 (78 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.
@@ -1018,7 +1018,7 @@ Nguồn: Bảng DB: book_snapshot, session_flag, symbol_board. Ngày: 2026-11-18
 | 2026-11-26 | UPCOM | buy | 1.000.000.000 | 422 | 32 | 92,42% | 179,4103 | 726,9561 |
 | 2026-11-26 | UPCOM | sell | 1.000.000.000 | 422 | 22 | 94,79% | 95,4596 | 416,1894 |
 
-- Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo. Slippage mua = (VWAP - mid) / mid x 10.000, bán = (mid - VWAP) / mid x 10.000, tính bằng điểm cơ bản; VWAP là giá bình quân khi đi qua tối đa 3 mức giá với lượng tiền cho trước (docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, kết luận từ đối chiếu dữ liệu [Kiểm tra] vì tài liệu SSI không nêu.
+- Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo. Slippage mua = (VWAP - mid) / mid x 10.000, bán = (mid - VWAP) / mid x 10.000, tính bằng điểm cơ bản; VWAP là giá bình quân khi đi qua tối đa 3 mức giá với lượng tiền cho trước (docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, kết luận từ đối chiếu dữ liệu, là [Giả định] vì tài liệu SSI không nêu.
 - Khác biệt giữa hai bảng: bảng 11 tính theo snapshot (mã sôi động có nhiều snapshot hơn nên số trung vị nghiêng về mã sôi động và tỷ lệ không đủ độ sâu trông nhẹ hơn), bảng 12 tính theo mã (mỗi mã một trọng số, là số chính theo giả định của docs/design.md mục 14).
 - Mã không đủ độ sâu = mã không có snapshot nào đủ độ sâu 3 mức cho lượng tiền đó trong giờ khớp liên tục (mã chỉ có snapshot bị cờ lỗi hoặc thiếu một phía thì không được đánh giá). Trung vị và p90 tính trên trung vị slippage của từng mã có số liệu.
 - Phiên 2026-11-20 có gián đoạn (mất kết nối 13:35-14:18; không có snapshot nào của cả thị trường 13:00-14:17 (78 phút)): dữ liệu trong khoảng này không có, không được điền bù; không dùng để so sánh giữa các ngày.

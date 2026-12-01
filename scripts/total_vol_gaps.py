@@ -79,7 +79,7 @@ def build(conn, days: list[str]) -> tuple[list[str], pd.DataFrame, pd.DataFrame]
             lines.append("")
             idx = tg.index_vs_gaps(conn, day)
             if not idx.empty:
-                lines.append("Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi [Kiểm tra]):")
+                lines.append("Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi (chưa xác minh)):")
                 lines.append("")
                 lines.append("| Sàn | Chỉ số | KL websocket của sàn | totalMatch (REST) | Chênh | Khoảng hụt total_vol của sàn | Phần dư |")
                 lines.append("|---|---|---|---|---|---|---|")

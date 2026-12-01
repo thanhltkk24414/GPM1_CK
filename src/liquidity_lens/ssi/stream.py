@@ -73,7 +73,7 @@ def build_unsubscribe(topics: Sequence[str]) -> dict:
 
 
 def pong_for(ping: dict) -> dict:
-    # docs/ssi/04: the client answers a server PING with a PONG carrying the same time. [Kiểm tra] whether
+    # docs/ssi/04: the client answers a server PING with a PONG carrying the same time. Unverified: whether
     # the real server sends PING at all (no PING seen in 60 s on 2026-11-16, market closed).
     return {"method": "PONG", "channel": "HEARTBEAT", "time": ping.get("time")}
 

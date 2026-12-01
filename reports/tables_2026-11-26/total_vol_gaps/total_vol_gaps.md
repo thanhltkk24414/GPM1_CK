@@ -33,7 +33,7 @@ total_vol là khối lượng khớp lũy kế trong ngày của mã do sàn g�
 | VCP | UPCOM | 407.800 | 407.800 | 0 | 0 | 0 | có |
 | VGI | UPCOM | 293.000 | 293.000 | 0 | 0 | 0 | có |
 
-Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi [Kiểm tra]):
+Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi (chưa xác minh)):
 
 | Sàn | Chỉ số | KL websocket của sàn | totalMatch (REST) | Chênh | Khoảng hụt total_vol của sàn | Phần dư |
 |---|---|---|---|---|---|---|
@@ -72,7 +72,7 @@ Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán ch
 | PHP | UPCOM | 351.500 | 351.500 | 0 | 0 | 0 | có |
 | VGI | UPCOM | 223.100 | 223.100 | 0 | 0 | 0 | có |
 
-Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi [Kiểm tra]):
+Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi (chưa xác minh)):
 
 | Sàn | Chỉ số | KL websocket của sàn | totalMatch (REST) | Chênh | Khoảng hụt total_vol của sàn | Phần dư |
 |---|---|---|---|---|---|---|
@@ -114,7 +114,7 @@ Mã hụt nhiều nhất: SHB (HOSE) 10.283.600; VIX (HOSE) 8.960.100; HPG (HOSE
 | OIL | UPCOM | 1.108.500 | 1.518.400 | -409.900 | 409.900 | 0 | có |
 | PHP | UPCOM | 228.800 | 400.000 | -171.200 | 171.200 | 0 | có |
 
-Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi [Kiểm tra]):
+Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi (chưa xác minh)):
 
 | Sàn | Chỉ số | KL websocket của sàn | totalMatch (REST) | Chênh | Khoảng hụt total_vol của sàn | Phần dư |
 |---|---|---|---|---|---|---|
@@ -155,7 +155,7 @@ So với ước lượng cũ của 20/11 (docs/design.md mục 12): websocket th
 | VCP | UPCOM | 314.100 | 314.100 | 0 | 0 | 0 | có |
 | VGI | UPCOM | 255.400 | 255.400 | 0 | 0 | 0 | có |
 
-Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi [Kiểm tra]):
+Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi (chưa xác minh)):
 
 | Sàn | Chỉ số | KL websocket của sàn | totalMatch (REST) | Chênh | Khoảng hụt total_vol của sàn | Phần dư |
 |---|---|---|---|---|---|---|
@@ -197,7 +197,7 @@ Mã hụt nhiều nhất: SSI (HOSE) 486.700; FPT (HOSE) 464.400; VND (HOSE) 425
 | VEA | UPCOM | 406.900 | 415.900 | -9.000 | 9.000 | 0 | có |
 | VGI | UPCOM | 172.000 | 173.500 | -1.500 | 1.500 | 0 | có |
 
-Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi [Kiểm tra]):
+Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi (chưa xác minh)):
 
 | Sàn | Chỉ số | KL websocket của sàn | totalMatch (REST) | Chênh | Khoảng hụt total_vol của sàn | Phần dư |
 |---|---|---|---|---|---|---|
@@ -239,7 +239,7 @@ Mã hụt nhiều nhất: DGW (HOSE) 19.700; FPT (HOSE) 8.500; DGC (HOSE) 5.500;
 | PHP | UPCOM | 711.000 | 711.000 | 0 | 0 | 0 | có |
 | VCP | UPCOM | 1.005.100 | 1.005.100 | 0 | 0 | 0 | có |
 
-Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi [Kiểm tra]):
+Chỉ số (chỉ ghi lại; phần dư là chênh của tập chứng khoán chỉ số so với tập mã collector theo dõi (chưa xác minh)):
 
 | Sàn | Chỉ số | KL websocket của sàn | totalMatch (REST) | Chênh | Khoảng hụt total_vol của sàn | Phần dư |
 |---|---|---|---|---|---|---|

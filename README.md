@@ -248,7 +248,7 @@ Số liệu của mục này lấy từ [reports/tables_2026-11-26/](reports/tab
 
 - **Ít phiên**: 6 ngày có dữ liệu giao dịch, trong đó 20/11 là phiên một phần. Không đủ để nói gì về tính ổn định dài hạn; chưa có phiên đặc biệt nào được xét.
 - **Dữ liệu mất không khôi phục được**: không điền, không nội suy.
-- **Đối chiếu chỉ 15 mã mỗi ngày** (5 mã giá trị khớp cao nhất mỗi sàn); các mã khác chưa được kiểm chứng. Khối lượng theo chỉ số lệch với dữ liệu thu cả ở ngày không đứt và chưa giải thích được [Kiểm tra].
+- **Đối chiếu chỉ 15 mã mỗi ngày** (5 mã giá trị khớp cao nhất mỗi sàn); các mã khác chưa được kiểm chứng. Khối lượng theo chỉ số lệch với dữ liệu thu cả ở ngày không đứt và chưa giải thích được.
 
 **Ngưỡng cảnh báo**
 
@@ -268,7 +268,7 @@ Số liệu của mục này lấy từ [reports/tables_2026-11-26/](reports/tab
 - **Thanh phút và z-score**: snapshot trùng khung trước không được lưu, nên phút mà sổ không đổi không có thanh; cửa sổ z-score là 30 thanh, không phải 30 phút (trung vị 31-32 phút, p99 118-128 phút tùy phiên, bảng `07_be_rong_cua_so.csv`).
 - **Khớp mở cửa HOSE và khớp ATC** nằm trong `trade_tick` nhưng không nằm trong volume thanh; giao dịch thỏa thuận (`put`) không được thu.
 - **Độ trễ**: đồng hồ máy thu lệch so với giờ sàn và độ lệch thay đổi trong ngày, nên bảng `14_do_tre.csv` là số thô, chưa trừ độ lệch, không đọc như độ trễ mạng. Thanh phút gán theo giờ sàn nên tin đến muộn vẫn vào đúng phút.
-- **Ý nghĩa trường `si`** (mua hay bán chủ động) chưa xác minh [Kiểm tra]. Chỉ ngày lễ 24/11 được khai báo (`config.MARKET_HOLIDAYS`); ngày lễ khác bị coi là ngày giao dịch.
+- **Ý nghĩa trường `si`** (mua hay bán chủ động) chưa xác minh. Chỉ ngày lễ 24/11 được khai báo (`config.MARKET_HOLIDAYS`); ngày lễ khác bị coi là ngày giao dịch.
 - **Kết nối**: collector tự kết nối lại, gồm cả khi kết nối còn mở nhưng im lặng 90 giây trong 09:00-11:30 và 13:00-14:45; im lặng ngoài hai khung đó không được canh. Các khoảng đứt được ghi trong `collector_events`. Mỗi `apiKey` một phiên.
 
-Danh sách đầy đủ và các điểm còn `[Kiểm tra]`: [docs/design.md](docs/design.md).
+Danh sách đầy đủ và các điểm chưa xác minh: [docs/design.md](docs/design.md).

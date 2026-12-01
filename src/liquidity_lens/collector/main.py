@@ -33,7 +33,7 @@ _SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,10}$")
 
 
 def load_watchlist(path: str | Path) -> list[str]:
-    """One symbol per line; '#' starts a comment. [Kiểm tra] Only HOSE symbols are supported for now."""
+    """One symbol per line; '#' starts a comment. The built-in session fallback was written for HOSE symbols."""
     out: list[str] = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         sym = line.split("#", 1)[0].strip().upper()
@@ -65,7 +65,7 @@ def prepare_connection(conn: sqlite3.Connection) -> None:
 
 
 def is_trading_time(now: datetime) -> bool:
-    """Used only to decide whether silence deserves a warning. [Kiểm tra] windows are the HOSE fallback ones."""
+    """Used only to decide whether silence deserves a warning. The windows are the HOSE fallback ones."""
     if now.weekday() >= 5:
         return False
     t = now.time()

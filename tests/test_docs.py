@@ -96,7 +96,7 @@ def test_readme_relative_links_exist():
 
 def test_readme_states_the_required_notices_and_has_no_secret():
     for needle in ("không phải khuyến nghị đầu tư", "không dự báo giá", "bằng chứng thao túng", "Trading API", "SSI_API_KEY", "SSI_API_SECRET",
-                   "tests/fixtures", "data_sample", "dữ liệu mẫu", "[Kiểm tra]", "Asia/Ho_Chi_Minh", ".env.example", "docs/data_dictionary.md",
+                   "tests/fixtures", "data_sample", "dữ liệu mẫu", "chưa xác minh", "Asia/Ho_Chi_Minh", ".env.example", "docs/data_dictionary.md",
                    "Hạn chế"):
         assert needle in README, needle
     for value in re.findall(r"SSI_API_(?:KEY|SECRET)=(\S*)", README):
@@ -195,6 +195,6 @@ def test_dictionary_describes_the_rules_the_config_applies_today():
 
 def test_dictionary_states_conventions_and_known_defects():
     text = DICT_PATH.read_text(encoding="utf-8")
-    for needle in ("Asia/Ho_Chi_Minh", "+07:00", "VND", "số nguyên", "[Kiểm tra]", "book_snapshot.session_flag", "cờ HOSE", "cờ hiệu dụng",
+    for needle in ("Asia/Ho_Chi_Minh", "+07:00", "VND", "số nguyên", "chưa xác minh", "book_snapshot.session_flag", "cờ HOSE", "cờ hiệu dụng",
                    "market_ref", "100%", "spread_ticks", "n_bids", "10 mức", "tính lại", "Trading API"):
         assert needle in text, needle

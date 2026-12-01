@@ -176,7 +176,7 @@ def collection_overview(conn: sqlite3.Connection, days: Sequence[str]) -> Table:
                      unmapped, bars, dropped, n, sec])
     notes.append("Frame quote không thành snapshot = frame quote nhận được trừ snapshot lưu; quote là snapshot đầy đủ nên khung trùng "
                  "khung trước không mang thông tin mới và bị bỏ (docs/design.md mục 3). Collector khởi động lại có thể làm lệch "
-                 "một ít khung [Kiểm tra].")
+                 "một ít khung (chưa chứng minh).")
     notes.append("Gián đoạn = khoảng không có kết nối WebSocket dựng lại từ collector_events; chỉ phần nằm trong giờ giao dịch (09:00-11:30 và "
                  "13:00-15:00, không tính nghỉ trưa) được đếm. Khoảng đang mở tính đến 15:00.")
     return Table("01_tong_quan_thu_thap", "Tổng quan thu thập theo ngày", keys, cols, rows,
@@ -434,7 +434,7 @@ def window_width(conn: sqlite3.Connection, days: Sequence[str], window: int = 30
 
 # ------------------------------------------------------------------------------------------------ 8. securities summary
 _NOTE_VI = {
-    rc.INDEX_NOTE: "[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là "
+    rc.INDEX_NOTE: "Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là "
                    "tổng các mã đang theo dõi của sàn",
     "no websocket trades for this symbol on that day": "không có tick nào trong trade_tick cho mã này vào ngày đó",
 }
@@ -467,7 +467,7 @@ def securities_summary_reconcile(conn: sqlite3.Connection, days: Sequence[str]) 
                             if not exists else "chưa có: daily_summary không có dòng nào cho các ngày đã chọn")
     else:
         t.notes = ["Mã: tổng trade_tick (mọi tick của ngày, gồm khớp mở cửa và ATC, không gồm thỏa thuận) so với totalMatch. Chỉ số: tổng các mã "
-                   "collector theo dõi của sàn đó so với totalMatch của chỉ số; phạm vi của totalMatch chỉ số chưa rõ [Kiểm tra].",
+                   "collector theo dõi của sàn đó so với totalMatch của chỉ số; phạm vi của totalMatch chỉ số chưa rõ.",
                    "Giải thích chỉ nêu khi chênh trùng đúng số học với khớp mở cửa, ATC, totalDeal hoặc tổng của chúng; nguyên nhân chưa được xác minh."]
     return t
 
@@ -520,7 +520,7 @@ def volume_z_sensitivity(conn: sqlite3.Connection, days: Sequence[str], calibrat
              f"trên {', '.join(thr.dates) or 'chưa có ngày'}, nên ngày hiệu chỉnh luôn xấp xỉ 5% (trong mẫu) và chỉ các ngày ngoài mẫu kiểm tra được ngưỡng.",
              "Cái giá: mã có ít hơn N thanh giao dịch trong 30 thanh gần nhất (chuỗi quá thưa) không có z và không có cảnh báo volume.",
              "Khối lượng có đuôi dày: |z| lớn không tự nó là lỗi, vì một lần khớp lớn trên chuỗi thưa cho z rất lớn; quy tắc N chỉ loại các cửa sổ quá thưa. "
-             "z của log(1 + volume) là hướng phát triển [Kiểm tra], chưa làm."]
+             "z của log(1 + volume) là hướng phát triển, chưa làm."]
     return Table("10_do_nhay_z_volume", "Độ nhạy của z volume theo số thanh có giao dịch tối thiểu N",
                  ["n", "day", "applied", "watch", "alert", "bars_with_z", "n_alerts", "n_alert_level", "n_episodes", "max_abs_z", "rate", "sample"],
                  ["N", "Ngày", "Đang áp dụng", "Ngưỡng WATCH", "Ngưỡng ALERT", "Số thanh có z", "Cảnh báo volume (WATCH + ALERT)", "Trong đó ALERT",
@@ -533,7 +533,7 @@ def volume_z_sensitivity(conn: sqlite3.Connection, days: Sequence[str], calibrat
 _SLIPPAGE_NOTE_FORMULA = (
     "Ước lượng từ sổ 3 mức tại thời điểm snapshot, không phải giá khớp thực tế, không phải dự báo. Slippage mua = (VWAP - mid) / mid x 10.000, "
     "bán = (mid - VWAP) / mid x 10.000, tính bằng điểm cơ bản; VWAP là giá bình quân khi đi qua tối đa 3 mức giá với lượng tiền cho trước "
-    "(docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, kết luận từ đối chiếu dữ liệu [Kiểm tra] vì tài liệu SSI không nêu.")
+    "(docs/design.md mục 14). Đơn vị khối lượng của sổ giá là cổ phiếu, kết luận từ đối chiếu dữ liệu, là [Giả định] vì tài liệu SSI không nêu.")
 _SLIPPAGE_NOTE_DIFFERENCE = (
     "Khác biệt giữa hai bảng: bảng 11 tính theo snapshot (mã sôi động có nhiều snapshot hơn nên số trung vị nghiêng về mã sôi động và tỷ lệ không đủ độ sâu "
     "trông nhẹ hơn), bảng 12 tính theo mã (mỗi mã một trọng số, là số chính theo giả định của docs/design.md mục 14).")

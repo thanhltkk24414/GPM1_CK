@@ -18,12 +18,12 @@
 | `LIST_SUBSCRIPTION` | `{"method":"LIST_SUBSCRIPTION"}` (không có `channel`, không có `topics`) | [Xác nhận từ SDK, khớp `04`] |
 | Cờ phiên | Topic `market.flag`; model gồm `board` (HOSE/HNX/UPCOM/DER), `trading_time`, `flag` (ví dụ `ATO`, `LO`, `ATC`) | [Xác nhận từ tài liệu SDK] |
 | Trần/sàn/tham chiếu | Topic `market.<mã>` (`s`,`b`,`t`,`ce`,`fl`,`ref`); REST master data trả `board`, `symbol`, `trading_date`, `ceiling`, `floor`, `ref_price` (có thể `None`) | [Xác nhận từ SDK; đường dẫn REST master data chưa có trong docs đã đọc: không đoán] |
-| Mức giá `quote` | `bids`/`asks` là danh sách `[giá, khối lượng]`, "best first"; số mức và đơn vị giá chưa nêu | [Kiểm tra] bằng frame thật |
+| Mức giá `quote` | `bids`/`asks` là danh sách `[giá, khối lượng]`, "best first"; số mức và đơn vị giá chưa nêu | Cần xác minh bằng frame thật |
 | `trade.price` | "Price in VND" (đồng) | [Xác nhận từ tài liệu SDK] |
-| Phiên | Mỗi `apiKey` chỉ có **1 phiên hoạt động**; dùng lại refresh token (đã dùng) làm server thu hồi mọi phiên của key (401103). Token coi như hết hạn sớm 30 giây | [Xác nhận từ tài liệu SDK]; có đá WebSocket đang mở khi xin token mới hay không: [Kiểm tra] |
+| Phiên | Mỗi `apiKey` chỉ có **1 phiên hoạt động**; dùng lại refresh token (đã dùng) làm server thu hồi mọi phiên của key (401103). Token coi như hết hạn sớm 30 giây | [Xác nhận từ tài liệu SDK]; có đá WebSocket đang mở khi xin token mới hay không: chưa xác minh |
 | Giới hạn | Tối đa 10 kết nối WebSocket mỗi client; frame gửi đi tối đa 4096 byte (SDK giữ 4000); gặp 429 SDK chờ tối thiểu 30 giây; reconnect backoff tăng dần có jitter, trần 60 giây, subscribe lại sau khi nối lại | [Xác nhận từ tài liệu SDK] |
 | Kênh không cần OTP | Dữ liệu thị trường "không cần OTP riêng"; OTP chỉ cho kênh trading (`on_order`, `on_order_match`, `on_portfolio`). Một ví dụ stream trong trang "Cài đặt" có `authenticate(otp=...)` kèm `private_key` nhưng đó là cấu hình cho kênh trading | [Xác nhận từ tài liệu SDK]; thử thật bằng token không OTP, nếu bị từ chối thì dừng và báo |
-| Heartbeat | SDK client tự gửi `{"method":"PING_PONG","channel":"HEARTBEAT"}`; `docs/ssi/04` ghi server gửi `PING` và client trả `PONG` có `time` | [Kiểm tra] chiều và tên method |
+| Heartbeat | SDK client tự gửi `{"method":"PING_PONG","channel":"HEARTBEAT"}`; `docs/ssi/04` ghi server gửi `PING` và client trả `PONG` có `time` | Chưa xác minh chiều và tên method |
 
 ## Rate limit (từ SDK, chưa thử thật)
 

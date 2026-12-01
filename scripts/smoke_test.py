@@ -106,7 +106,7 @@ def subscribe_frame(topics: list[str]) -> dict:
 
 
 def pong_for(ping: dict) -> dict:
-    # docs/ssi/04: client answers a server PING with PONG carrying the time field. Echo is [Kiểm tra].
+    # docs/ssi/04: client answers a server PING with PONG carrying the time field. Echo is unverified.
     return {"method": "PONG", "channel": "HEARTBEAT", "time": ping.get("time")}
 
 

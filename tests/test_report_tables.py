@@ -423,7 +423,7 @@ def test_securities_summary_index_note_is_in_vietnamese(tmp_path):
     c = rt.connect_ro(path)
     r = one(rt.securities_summary_reconcile(c, [R.D18]), day=R.D18, code="VNINDEX")
     assert r["ws_qty"] == 3_050 and r["diff"] == 0
-    assert "chứng quyền" in r["note"] and "index total" not in r["note"] and "[Kiểm tra]" in r["note"]
+    assert "chứng quyền" in r["note"] and "index total" not in r["note"] and "Chưa xác minh" in r["note"]
     c.close()
 
 

@@ -16,7 +16,7 @@ DB_PATH = Path(os.environ.get("LL_DB_PATH", "data/liquidity_lens.db"))
 CONTINUOUS_FLAGS = frozenset({"LO"})
 
 # Fallback continuous-matching windows (local time), used only when a snapshot has no session flag.
-# [Kiểm tra] not in the SSI docs read so far: confirm per board with real data (docs/design.md).
+# Not in the SSI docs read so far: confirm per board with real data (docs/design.md).
 CONTINUOUS_WINDOWS = (
     (time(9, 15), time(11, 30)),
     (time(13, 0), time(14, 30)),
@@ -24,7 +24,7 @@ CONTINUOUS_WINDOWS = (
 
 # securitiesSummary pacing (scripts/reconcile_run.py). 2026-11-20: HTTP 429 after ~5 calls although X-RateLimit-Remaining was still 19.
 # "5 requests per second" is the NEO API limit of the exam brief; the SSI docs only give X-RateLimit-Limit = 20.
-# Hypothesis: SSI also limits per second [Kiểm tra].
+# Hypothesis: SSI also limits per second (unverified).
 RECONCILE_MIN_INTERVAL_S = 1.5                   # pause between two calls
 RECONCILE_429_WAITS_S = (2.0, 4.0, 8.0)          # waits before the 1st, 2nd and 3rd retry of one code after an HTTP 429
 
@@ -43,7 +43,7 @@ VOLUME_MIN_NONZERO_BARS = 8
 # Amounts (VND) for the slippage estimate through the 3-level book (analytics/slippage.py): 100 million and 1 billion.
 SLIPPAGE_NOTIONALS_VND = (100_000_000, 1_000_000_000)
 
-# Default watchlist for the collector. [Kiểm tra] HOSE symbols only: the fallback session windows are HOSE's.
+# Default watchlist for the collector. HOSE symbols only: the fallback session windows are HOSE's.
 DEFAULT_WATCHLIST = ("VIC", "HPG", "FPT")
 
 # Board assumed for a watchlist symbol that has no market_ref. The real feed never sends market.<symbol>
@@ -53,7 +53,7 @@ DEFAULT_BOARD = "HOSE"
 # Opening-auction match window: trades stamped inside [start, end) are the ATO match, not continuous trading.
 # They stay in trade_tick but are excluded from the volume of a minute bar. Real data 2026-11-17: the match was
 # stamped 09:15:00.005 for VIC, HPG, FPT, and the first continuous trades came at 09:15:01.649 or later.
-# [Kiểm tra] HOSE only; one HPG trade at 09:15:00.438 (opening price) cannot be classified. Re-check per board.
+# Observed for HOSE only; one HPG trade at 09:15:00.438 (opening price) cannot be classified. Re-check per board.
 OPENING_MATCH_WINDOW = (time(9, 15, 0), time(9, 15, 1))
 
 # Boards the collector can handle.
@@ -62,7 +62,7 @@ BOARDS = ("HOSE", "HNX", "UPCOM")
 
 # Fallback session schedule per board (local time), used only when a snapshot has no session flag.
 # Source: HOSE and HNX trading regulations as looked up by the project owner. NOT observed in SSI data:
-# the flag NAMES of every board other than HOSE "LO" (and "BREAK" at 11:30 on all boards) are [Kiểm tra].
+# the flag NAMES of every board other than HOSE "LO" (and "BREAK" at 11:30 on all boards) are unverified.
 CONTINUOUS_WINDOWS_BY_BOARD = {
     "HOSE": CONTINUOUS_WINDOWS,                                    # 09:15-11:30, 13:00-14:30 (unchanged)
     "HNX": ((time(9, 0), time(11, 30)), (time(13, 0), time(14, 30))),

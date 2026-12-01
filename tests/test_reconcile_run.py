@@ -80,13 +80,13 @@ def test_plan_ignores_other_days_and_caps_the_number_of_calls(tmp_path):
 def test_explain_difference_only_states_numeric_coincidences_and_marks_the_rest_unverified():
     assert rr.explain_difference(0, opening=100, atc=50, deal=7) == "khớp"
     t = rr.explain_difference(-7, opening=100, atc=50, deal=7)
-    assert "totalDeal" in t and "7" in t and "[Kiểm tra]" in t
+    assert "totalDeal" in t and "7" in t and "chưa được xác minh" in t
     assert "ATC" in rr.explain_difference(50, opening=100, atc=50, deal=7)
     assert "khớp mở cửa" in rr.explain_difference(-100, opening=100, atc=50, deal=7)
     assert "khớp mở cửa + ATC" in rr.explain_difference(-150, opening=100, atc=50, deal=7)
     unknown = rr.explain_difference(-12_345, opening=100, atc=50, deal=7)
-    assert unknown.startswith("[Kiểm tra]") and "chưa giải thích" in unknown
-    assert rr.explain_difference(5, opening=0, atc=0, deal=0).startswith("[Kiểm tra]")   # no candidate has a non-zero amount
+    assert unknown.startswith("Nguyên nhân") and "chưa giải thích" in unknown
+    assert rr.explain_difference(5, opening=0, atc=0, deal=0).startswith("Nguyên nhân")   # no candidate has a non-zero amount
 
 
 # ------------------------------------------------------------------------------------------ fake SSI
@@ -217,23 +217,23 @@ def test_report_shows_quantity_and_value_differences_and_explains_only_what_it_c
     _, text = _run(path, FakeSSI(rest))
     assert "-150" in text and "khớp mở cửa + ATC" in text                  # H01
     x01 = next(line for line in text.splitlines() if "X01" in line and "totalDeal" in line)
-    assert "[Kiểm tra]" in x01
+    assert "chưa được xác minh" in x01
     h03 = next(line for line in text.splitlines() if "H03" in line and "chưa giải thích" in line)
-    assert h03.count("[Kiểm tra]") >= 1
+    assert h03.count("chưa giải thích") >= 1
     assert "Explanations of differences" in text
     h05 = [line for line in text.splitlines() if line.startswith("symbol") and "H05" in line][0]
     assert "+0,00%" in h05 or "0,00%" in h05                                # exact match: no explanation row for it
     assert not any("H05" in line and "chưa giải thích" in line for line in text.splitlines())
 
 
-def test_a_rejected_index_is_reported_with_kiem_tra_and_the_run_continues(tmp_path):
+def test_a_rejected_index_is_reported_as_unverified_and_the_run_continues(tmp_path):
     path = _db(tmp_path)
     ssi = FakeSSI(_rest_matching_the_stream(path), reject={"HNXINDEX", "UPCOMINDEX"})
     code, text = _run(path, ssi)
     assert code == 0
     assert len(ssi.summary_codes()) == 16                                   # no retry, no other index code tried
     assert "HNXINDEX" in text and "UPCOMINDEX" in text and "index not accepted" in text
-    rejected = [line for line in text.splitlines() if "HNXINDEX" in line and "[Kiểm tra]" in line]
+    rejected = [line for line in text.splitlines() if "HNXINDEX" in line and "Unverified" in line]
     assert rejected
     assert not any(c in ssi.summary_codes() for c in ("HNX30", "HNXINDEX2", "VN30"))
 
@@ -391,7 +391,7 @@ def test_without_resume_every_target_is_called_again(tmp_path):
 
 # ------------------------------------------------------------------------------------------ pacing and retry on HTTP 429 (fake HTTP, fake sleep)
 class Throttling(FakeSSI):
-    """Answers 429 once to the second securitiesSummary call, like the real API did on 2026-11-20 (cause unknown [Kiểm tra])."""
+    """Answers 429 once to the second securitiesSummary call, like the real API did on 2026-11-20 (cause unknown)."""
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
@@ -421,9 +421,9 @@ def test_run_paces_the_calls_by_default_and_retries_a_429(tmp_path):
     assert code == 0 and "Stopped:" not in text and ssi.throttled
     assert ssi.n == n + 1                                                   # every code answered; the fake was asked once more (the 429)
     assert pauses.count(1.5) == n - 1 and pauses.count(2.0) == 1            # 1.5 s between the codes, one 2 s back-off for the 429
-    assert "429" in text and "retry" in text.lower() and "[Kiểm tra]" in text
+    assert "429" in text and "retry" in text.lower() and "Unverified" in text
     pacing = [ln for ln in text.splitlines() if ln.startswith("Pacing:")][0]
-    assert "NEO API" in pacing and "X-RateLimit-Limit is 20" in pacing and "[Kiểm tra]" in pacing      # where "5 per second" comes from, and what SSI states
+    assert "NEO API" in pacing and "X-RateLimit-Limit is 20" in pacing and "Unverified" in pacing      # where "5 per second" comes from, and what SSI states
     assert "recalls" not in pacing and "not in the copied docs" not in pacing                         # the old wording is gone
 
 

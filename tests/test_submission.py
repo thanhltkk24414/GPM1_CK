@@ -28,7 +28,7 @@ def project(tmp_path):
     root = tmp_path / "proj"
     keep = ["src/liquidity_lens/a.py", "src/liquidity_lens/app/dashboard.py", "tests/test_a.py", "tests/fixtures/f.py", "scripts/run.py",
             "docs/design.md", "docs/ui-prototype/README.md", "docs/ui-screenshots/01.png", "README.md", "pyproject.toml", ".env.example",
-            "all3.txt", "hose_all.txt", "hnx_all.txt", "upcom_all.txt", "watchlist.txt", "watchlist_all.csv", ".streamlit/config.toml",
+            "all3.txt", "hose_all.txt", "hnx_all.txt", "upcom_all.txt", "watchlist.txt", ".streamlit/config.toml",
             "reports/tables_2026-11-20/report_tables.md", "reports/tables_2026-11-21/report_tables.md", "reports/tables_2026-11-21/01.csv",
             "data_sample/README.md", "data_sample/symbols.txt", "data_sample/liquidity_lens_sample.db"]
     drop = [".env", ".git/config", ".venv/lib/x.py", "src/liquidity_lens/__pycache__/a.cpython-313.pyc", "tests/__pycache__/t.pyc",
@@ -85,6 +85,7 @@ def test_the_readme_names_the_folder_the_zip_unpacks_to():
 
 
 def test_output_inside_the_repository_is_refused(project):
+    assert "watchlist_all.csv" not in sub.INCLUDE_FILES          # an output of build_watchlist, not part of the project
     root, _, _ = project
     with pytest.raises(sub.OutputInsideProject):
         sub.build_zip(root, root / "submission")

@@ -56,8 +56,8 @@ Dựng HTML không phải chỗ chậm; cuộn với hơn 1.000 dòng (mỗi dò
 
 - Colours live only in the `:root` block of `app/static/style.css`; `app/tokens.py` reads them for Python (SVG sparklines, Plotly). `.streamlit/config.toml` repeats five of them; `tests/test_style_round.py` keeps both equal. The hex codes are estimates from the style reference: replace them in `:root` if final codes arrive. Text on aqua is always `--ink` (white on aqua is about 1.6:1). Derived tokens for small text: `--teal-text` (teal #0E8F7E is 4.0:1 on white), `--muted`, `--pos`.
 - All animation and transition are inside `@media (prefers-reduced-motion: no-preference)`; only opacity and transform change (hover glow and replay flash are `::after`/`::before` layers whose opacity changes).
-- `[Kiểm tra]` CSS animation inside an SVG `<img src="data:image/svg+xml;base64,...">` (stroke-dashoffset draw-in of the KPI sparkline, `<style>` inside the SVG wrapped in the same media query): measured in Edge (Chromium) through st.html. The pixels of the sparkline changed over the first ~0.75 s and then stayed identical, so the animation runs inside `<img>`. With `reduced_motion="reduce"` the final line is shown at once. Not checked in Firefox or Safari.
-- `[Kiểm tra]` `data-enter` attributes survive st.html (the entrance animation ran); entrance may replay when a filter change re-renders the block, replay re-renders pass `animate=False`.
+- CSS animation inside an SVG `<img src="data:image/svg+xml;base64,...">` (stroke-dashoffset draw-in of the KPI sparkline, `<style>` inside the SVG wrapped in the same media query): measured in Edge (Chromium) through st.html. The pixels of the sparkline changed over the first ~0.75 s and then stayed identical, so the animation runs inside `<img>`. With `reduced_motion="reduce"` the final line is shown at once. Not checked in Firefox or Safari.
+- `data-enter` attributes survive st.html (the entrance animation ran); entrance may replay when a filter change re-renders the block, replay re-renders pass `animate=False`.
 
 ## Style round 2 (24/11/2026): dark sidebar, KPI gradient, effects from lucian-uxui-prompt
 
@@ -78,13 +78,13 @@ Sidebar `#0B2B2F` (`[theme.sidebar]`: text `#E6F4F2`, inputs `#14393E`). KPI hig
 The tables above come from the tokens. A second check reads the real page in a browser (computed colour against the effective background of every text node; the script is a scratch file, its result is quoted here): 13 text elements of the sidebar, lowest 5,69 (the collapse icon at 60% opacity), including the label of the date box, the expander "Nguồn dữ liệu" and its input; 445 text elements of the main area, lowest 5,13. It found one real failure that the token tables could not see: the selected label of `st.segmented_control` and `st.pills` was the primary teal on a pale tint, 3,0:1; it is now ink (`button[data-variant][data-selected="true"] p`, test added).
 
 **Effects.** All CSS, inside `@media (prefers-reduced-motion: no-preference)`, only opacity and transform change (one exception allowed by the brief: the background position of the top band).
-- **Entrance (cards rising in): removed.** `[Kiểm tra]` it replayed at every filter change (measured in Edge: after changing "Số dòng hiển thị" the animations `ll-rise` and `ll-fade` ran again, because Streamlit puts new DOM nodes in when the HTML string changes). The other effects stay.
+- **Entrance (cards rising in): removed.** it replayed at every filter change (measured in Edge: after changing "Số dòng hiển thị" the animations `ll-rise` and `ll-fade` ran again, because Streamlit puts new DOM nodes in when the HTML string changes). The other effects stay.
 - **Sparkline draw-in:** the CSS animation inside an SVG data URI runs inside `<img>` (Edge, measured by comparing the pixels of the sparkline over time). It had the same problem as the entrance (a rerun made a new `<img>` and drew again), so the page now draws the lines on the first view of a session only (`st.session_state["kpi_drawn"]`); after a filter change the frames of the sparkline do not change.
 - Hover of a card: lift 2 px (`translateY(-2px)`, measured), brighter border and shadow, 180 ms. Table rows: tinted background on hover, no animation (the first twenty rows are not animated either: no row is).
 - ALERT chip: a slow ring (3,2 s, three beats, then it rests with a faint glow); WATCH has none. Replay: a changed card tints and fades in 1 s; the replay chip has a pulsing dot, the chip of a collected day has no dot.
 - Top band: a very slow flowing gradient (48 s per cycle). With reduced motion nothing runs (0 animations, transitions 0 s).
 - `st.html` keeps all of this (style, classes, pseudo-elements, keyframes, `<img>` with SVG data URI); it removes inline `<svg>` and `<script>`, as before.
-- Frames: `reports/ui_compare/v5_motion_*.gif` (made on a demo page that uses the project's CSS and HTML builders with SAMPLE numbers) and `v5_motion_reduced.png`.
+- Frames (not kept in the repository): `v5_motion_*.gif` (made on a demo page that uses the project's CSS and HTML builders with SAMPLE numbers) and `v5_motion_reduced.png`.
 
 **Candidates from github.com/Seokwoooo/lucian-uxui-prompt (MIT; read-only clone outside the repository at commit 8749838, nothing installed or executed).** 480 elements; each is a demo page whose JavaScript drives the effect, so the filter was whether a CSS-only part is usable.
 
@@ -110,7 +110,7 @@ Ported: the ring of #238 (as `.ll-chip-alert::before`, and the idea of the repla
 
 ## Icon and motion round (ui-icons, 2026-11-24, Streamlit 1.67.0 in the project venv, Edge)
 
-**`[Kiểm tra]` `:material/ten:` icons** (probe pages, not the dashboard; Material Symbols Rounded is served by Streamlit itself: no request left `localhost`, the woff2 comes from the Streamlit bundle):
+**`:material/ten:` icons** (probe pages, not the dashboard; Material Symbols Rounded is served by Streamlit itself: no request left `localhost`, the woff2 comes from the Streamlit bundle):
 
 | Widget | Result |
 |---|---|
@@ -122,7 +122,7 @@ Ported: the ring of #238 (as `.ll-chip-alert::before`, and the idea of the repla
 
 `AppTest` lists the plain values of pills and segmented controls (not the labels from `format_func`); the radio shows the formatted labels. `st.html` drops inline `<svg>`, so the KPI chips and the WATCH/ALERT badges use small stroke icons drawn in `html_ui.ICONS` and embedded as `<img src="data:image/svg+xml;base64,...">` (no font, no network).
 
-**`[Kiểm tra]` tab motion.** In 1.67 `st.tabs` is react-aria: the DOM is `[data-testid="stTab"]` and `[data-testid="stTabPanel"]`; **only the selected panel is mounted** (`[data-baseweb="tab-panel"]` no longer exists). The rule `[data-testid="stTabPanel"] { animation: ll-tab-in 180ms }` (opacity 0 and 6 px down to rest), inside `@media (prefers-reduced-motion: no-preference)`, was counted with an `animationstart` listener:
+**tab motion.** In 1.67 `st.tabs` is react-aria: the DOM is `[data-testid="stTab"]` and `[data-testid="stTabPanel"]`; **only the selected panel is mounted** (`[data-baseweb="tab-panel"]` no longer exists). The rule `[data-testid="stTabPanel"] { animation: ll-tab-in 180ms }` (opacity 0 and 6 px down to rest), inside `@media (prefers-reduced-motion: no-preference)`, was counted with an `animationstart` listener:
 - one click on a tab: exactly **1** start; back to the first tab: 1 more (2 in total);
 - changing a selectbox or a pill inside the tab: **0** (the panel is not mounted again);
 - `reduced_motion="reduce"`: **0**.
@@ -132,7 +132,7 @@ Pill, segment and menu item change fill in 150 ms (`background-color`, `color`, 
 
 ## Ranking page, second look (ui-style, 2026-11-24)
 Display only; no query, formula or number changed. Hero (large light title with the session date), pills with a dark selected state (`#0B2B2F`, white text), 2x2 pastel cards coloured by BOARD (HOSE `--aqua-soft`, HNX `--alert-bg`, UPCOM `--watch-bg`; the four first rows of the displayed table, so they follow the filters and the sort), stacked bars of alert episodes per 30 minutes (stack = board, tallest column outlined) in a rounded right rail (`st.container(key="rail")`).
-- `[Kiểm tra]` Streamlit's emotion CSS beats `button[data-variant][data-selected="true"]`: the selected pill needs `!important` on background, colour and border.
-- `[Kiểm tra]` Entrance effects (`ll-rise`, `ll-grow`, `ll-pop`) are only under `.ll-enter`, which the page sets until the charts are drawn (the page runs twice at the start, with the same markup, so the effect is not cut). Measured in Edge on the main DB: they start at the first view and **not at all** after 5 filter changes; with `reduced_motion="reduce"` none start.
+- Streamlit's emotion CSS beats `button[data-variant][data-selected="true"]`: the selected pill needs `!important` on background, colour and border.
+- Entrance effects (`ll-rise`, `ll-grow`, `ll-pop`) are only under `.ll-enter`, which the page sets until the charts are drawn (the page runs twice at the start, with the same markup, so the effect is not cut). Measured in Edge on the main DB: they start at the first view and **not at all** after 5 filter changes; with `reduced_motion="reduce"` none start.
 - Filter change on the main DB (2.1 GB, 23/11): 0.6 to 0.9 s until the cards show the new board.
 - Contrast (WCAG), printed by `tests/test_ranking_v2.py -s`: ink on HOSE card 12.84, HNX card 11.41, UPCOM card 14.35; white on selected pill and peak tag 14.99; muted on rail card 6.75; ink on rail card 14.99; WATCH badge 6.11; ALERT badge 4.87 (all at least 4.5:1).

@@ -1,7 +1,7 @@
 ﻿Ngày,Loại,Mã / chỉ số,Sàn,Tổng trade_tick (cp),totalMatch (cp),Chênh (cp),Chênh tương đối,Giá trị trade_tick (VND),totalMatchValue (VND),Chênh giá trị tương đối,Giải thích,Ghi chú
-2026-11-18,index,HNXINDEX,HNX,47830400,47846655,-16255,-0.00034,590250010000,588686385300,0.002656,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-18,index,UPCOMINDEX,UPCOM,17115200,16191523,923677,0.057047,396528260000,352391608600,0.125249,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-18,index,VNINDEX,HOSE,529830900,530482568,-651668,-0.001228,11137101964000,11156590211590,-0.001747,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-18,index,HNXINDEX,HNX,47830400,47846655,-16255,-0.00034,590250010000,588686385300,0.002656,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-18,index,UPCOMINDEX,UPCOM,17115200,16191523,923677,0.057047,396528260000,352391608600,0.125249,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-18,index,VNINDEX,HOSE,529830900,530482568,-651668,-0.001228,11137101964000,11156590211590,-0.001747,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
 2026-11-18,symbol,ACV,UPCOM,482100,482100,0,0.0,18280620000,18280620000,0.0,khớp,
 2026-11-18,symbol,CEO,HNX,5725200,5725200,0,0.0,68872510000,68872510000,0.0,khớp,
 2026-11-18,symbol,FPT,HOSE,16204800,16204800,0,0.0,764594000000,764594000000,0.0,khớp,
@@ -17,9 +17,9 @@
 2026-11-18,symbol,VGI,UPCOM,293000,293000,0,0.0,20383700000,20383700000,0.0,khớp,
 2026-11-18,symbol,VIC,HOSE,1799100,1799100,0,0.0,443048170000,443048170000,0.0,khớp,
 2026-11-18,symbol,VIX,HOSE,29169100,29169100,0,0.0,370484750000,370484750000,0.0,khớp,
-2026-11-19,index,HNXINDEX,HNX,47233500,47360607,-127107,-0.002684,585159930000,584002928200,0.001981,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-19,index,UPCOMINDEX,UPCOM,16728200,15977498,750702,0.046985,260625060000,226222396600,0.152075,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-19,index,VNINDEX,HOSE,445788000,446323173,-535173,-0.001199,9311850444000,9327875795490,-0.001718,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-19,index,HNXINDEX,HNX,47233500,47360607,-127107,-0.002684,585159930000,584002928200,0.001981,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-19,index,UPCOMINDEX,UPCOM,16728200,15977498,750702,0.046985,260625060000,226222396600,0.152075,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-19,index,VNINDEX,HOSE,445788000,446323173,-535173,-0.001199,9311850444000,9327875795490,-0.001718,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
 2026-11-19,symbol,ACV,UPCOM,436400,436400,0,0.0,16460310000,16460310000,0.0,khớp,
 2026-11-19,symbol,CEO,HNX,5234600,5234600,0,0.0,61954100000,61954100000,0.0,khớp,
 2026-11-19,symbol,FPT,HOSE,18437700,18437700,0,0.0,852509975000,852509975000,0.0,khớp,
@@ -35,27 +35,27 @@
 2026-11-19,symbol,VIC,HOSE,1778600,1778600,0,0.0,428411800000,428411800000,0.0,khớp,
 2026-11-19,symbol,VIX,HOSE,30610400,30610400,0,0.0,391182250000,391182250000,0.0,khớp,
 2026-11-19,symbol,VPB,HOSE,16907300,16907300,0,0.0,350454200000,350454200000,0.0,khớp,
-2026-11-20,index,HNXINDEX,HNX,32667700,51562644,-18894944,-0.366446,444382640000,650588885000,-0.316953,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-20,index,UPCOMINDEX,UPCOM,20027100,25411081,-5383981,-0.211875,210891860000,257807708300,-0.18198,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-20,index,VNINDEX,HOSE,362970300,521998819,-159028519,-0.304653,7264130165000,10681119636030,-0.319909,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-20,symbol,ACV,UPCOM,547100,845900,-298800,-0.353233,20117900000,30999910000,-0.351034,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,CEO,HNX,8604200,11887400,-3283200,-0.276192,99113410000,136666750000,-0.27478,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,CLI,UPCOM,293800,519200,-225400,-0.434129,8457150000,15006040000,-0.436417,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,FPT,HOSE,10509900,15670800,-5160900,-0.329332,475725870000,707159915000,-0.327273,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,HDB,HOSE,15785000,20050300,-4265300,-0.21273,342149505000,434497225000,-0.212539,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,HUT,HNX,3959800,5609800,-1650000,-0.294128,48400350000,68530410000,-0.293739,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,MBS,HNX,2492500,3483100,-990600,-0.284402,38262350000,53414450000,-0.28367,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,MSR,UPCOM,841900,1189100,-347200,-0.291986,41763600000,58891910000,-0.290843,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,OIL,UPCOM,1108500,1518400,-409900,-0.269955,13175610000,18054960000,-0.27025,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,PHP,UPCOM,228800,400000,-171200,-0.428,10337940000,18094330000,-0.428664,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,PVS,HNX,2189100,2850700,-661600,-0.232083,58894280000,76684420000,-0.231992,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,SHS,HNX,5400600,7815100,-2414500,-0.308953,70888600000,102488460000,-0.308326,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,SSI,HOSE,19805400,25745000,-5939600,-0.230709,387592045000,502464795000,-0.228619,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,VHM,HOSE,4154100,6228300,-2074200,-0.333028,247581840000,371012320000,-0.332686,[Kiểm tra] chưa giải thích được,
-2026-11-20,symbol,VPB,HOSE,12851800,17274800,-4423000,-0.256038,262624960000,352979410000,-0.255977,[Kiểm tra] chưa giải thích được,
-2026-11-23,index,HNXINDEX,HNX,35570400,35696543,-126143,-0.003534,429852100000,429642800700,0.000487,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-23,index,UPCOMINDEX,UPCOM,12696000,11342861,1353139,0.119294,265086010000,206641223100,0.282832,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-23,index,VNINDEX,HOSE,418159700,418845688,-685988,-0.001638,8633324601000,8651174619860,-0.002063,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-20,index,HNXINDEX,HNX,32667700,51562644,-18894944,-0.366446,444382640000,650588885000,-0.316953,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-20,index,UPCOMINDEX,UPCOM,20027100,25411081,-5383981,-0.211875,210891860000,257807708300,-0.18198,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-20,index,VNINDEX,HOSE,362970300,521998819,-159028519,-0.304653,7264130165000,10681119636030,-0.319909,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-20,symbol,ACV,UPCOM,547100,845900,-298800,-0.353233,20117900000,30999910000,-0.351034,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,CEO,HNX,8604200,11887400,-3283200,-0.276192,99113410000,136666750000,-0.27478,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,CLI,UPCOM,293800,519200,-225400,-0.434129,8457150000,15006040000,-0.436417,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,FPT,HOSE,10509900,15670800,-5160900,-0.329332,475725870000,707159915000,-0.327273,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,HDB,HOSE,15785000,20050300,-4265300,-0.21273,342149505000,434497225000,-0.212539,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,HUT,HNX,3959800,5609800,-1650000,-0.294128,48400350000,68530410000,-0.293739,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,MBS,HNX,2492500,3483100,-990600,-0.284402,38262350000,53414450000,-0.28367,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,MSR,UPCOM,841900,1189100,-347200,-0.291986,41763600000,58891910000,-0.290843,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,OIL,UPCOM,1108500,1518400,-409900,-0.269955,13175610000,18054960000,-0.27025,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,PHP,UPCOM,228800,400000,-171200,-0.428,10337940000,18094330000,-0.428664,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,PVS,HNX,2189100,2850700,-661600,-0.232083,58894280000,76684420000,-0.231992,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,SHS,HNX,5400600,7815100,-2414500,-0.308953,70888600000,102488460000,-0.308326,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,SSI,HOSE,19805400,25745000,-5939600,-0.230709,387592045000,502464795000,-0.228619,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,VHM,HOSE,4154100,6228300,-2074200,-0.333028,247581840000,371012320000,-0.332686,Nguyên nhân chưa giải thích được,
+2026-11-20,symbol,VPB,HOSE,12851800,17274800,-4423000,-0.256038,262624960000,352979410000,-0.255977,Nguyên nhân chưa giải thích được,
+2026-11-23,index,HNXINDEX,HNX,35570400,35696543,-126143,-0.003534,429852100000,429642800700,0.000487,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-23,index,UPCOMINDEX,UPCOM,12696000,11342861,1353139,0.119294,265086010000,206641223100,0.282832,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-23,index,VNINDEX,HOSE,418159700,418845688,-685988,-0.001638,8633324601000,8651174619860,-0.002063,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
 2026-11-23,symbol,ABB,UPCOM,780300,780300,0,0.0,13324550000,13324550000,0.0,khớp,
 2026-11-23,symbol,ACV,UPCOM,978200,978200,0,0.0,35703010000,35703010000,0.0,khớp,
 2026-11-23,symbol,CEO,HNX,3897200,3897200,0,0.0,44735030000,44735030000,0.0,khớp,
@@ -71,30 +71,30 @@
 2026-11-23,symbol,VGI,UPCOM,255400,255400,0,0.0,17755540000,17755540000,0.0,khớp,
 2026-11-23,symbol,VIC,HOSE,1333700,1333700,0,0.0,324260780000,324260780000,0.0,khớp,
 2026-11-23,symbol,VIX,HOSE,24800100,24800100,0,0.0,313674625000,313674625000,0.0,khớp,
-2026-11-25,index,HNXINDEX,HNX,45151400,45603976,-452576,-0.009924,589680430000,588319102900,0.002314,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-25,index,UPCOMINDEX,UPCOM,28394900,28086228,308672,0.01099,417152630000,394961901400,0.056184,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-25,index,VNINDEX,HOSE,404417100,410637498,-6220398,-0.015148,8304519788000,8446320976650,-0.016789,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-25,symbol,AAV,UPCOM,14300900,14436100,-135200,-0.009365,41677730000,42069810000,-0.00932,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,CEO,HNX,6271700,6282000,-10300,-0.00164,70926770000,71044700000,-0.00166,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,FPT,HOSE,8840300,9304700,-464400,-0.04991,412577130000,434321760000,-0.050066,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,HUT,HNX,5513700,5519200,-5500,-0.000997,67856980000,67925180000,-0.001004,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,IDC,HNX,1079100,1096300,-17200,-0.015689,37747230000,38347610000,-0.015656,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,MSN,HOSE,4573400,4598800,-25400,-0.005523,314487780000,316224190000,-0.005491,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,MSR,UPCOM,3170900,3255200,-84300,-0.025897,170187720000,174559890000,-0.025047,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,PVS,HNX,2660000,2675300,-15300,-0.005719,70221070000,70627970000,-0.005761,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,SHS,HNX,10888800,11046200,-157400,-0.014249,143460870000,145543130000,-0.014307,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,SSI,HOSE,14431600,14918300,-486700,-0.032624,282041175000,291605325000,-0.032798,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,VCP,UPCOM,474200,476900,-2700,-0.005662,17317250000,17424140000,-0.006135,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,VEA,UPCOM,406900,415900,-9000,-0.02164,12487300000,12761940000,-0.02152,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,VGI,UPCOM,172000,173500,-1500,-0.008646,12089790000,12194720000,-0.008605,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,VIC,HOSE,1331700,1355900,-24200,-0.017848,327459600000,333429260000,-0.017904,[Kiểm tra] chưa giải thích được,
-2026-11-25,symbol,VIX,HOSE,32187900,32337400,-149500,-0.004623,404003745000,405901440000,-0.004675,[Kiểm tra] chưa giải thích được,
-2026-11-26,index,HNXINDEX,HNX,63965800,64004734,-38934,-0.000608,832395770000,830320216000,0.0025,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-26,index,UPCOMINDEX,UPCOM,18876900,17772231,1104669,0.062157,365748330000,322053962300,0.135674,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
-2026-11-26,index,VNINDEX,HOSE,690731600,691586402,-854802,-0.001236,13453428200000,13479036090070,-0.0019,[Kiểm tra] chưa giải thích được,"[Kiểm tra] tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-25,index,HNXINDEX,HNX,45151400,45603976,-452576,-0.009924,589680430000,588319102900,0.002314,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-25,index,UPCOMINDEX,UPCOM,28394900,28086228,308672,0.01099,417152630000,394961901400,0.056184,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-25,index,VNINDEX,HOSE,404417100,410637498,-6220398,-0.015148,8304519788000,8446320976650,-0.016789,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-25,symbol,AAV,UPCOM,14300900,14436100,-135200,-0.009365,41677730000,42069810000,-0.00932,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,CEO,HNX,6271700,6282000,-10300,-0.00164,70926770000,71044700000,-0.00166,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,FPT,HOSE,8840300,9304700,-464400,-0.04991,412577130000,434321760000,-0.050066,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,HUT,HNX,5513700,5519200,-5500,-0.000997,67856980000,67925180000,-0.001004,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,IDC,HNX,1079100,1096300,-17200,-0.015689,37747230000,38347610000,-0.015656,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,MSN,HOSE,4573400,4598800,-25400,-0.005523,314487780000,316224190000,-0.005491,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,MSR,UPCOM,3170900,3255200,-84300,-0.025897,170187720000,174559890000,-0.025047,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,PVS,HNX,2660000,2675300,-15300,-0.005719,70221070000,70627970000,-0.005761,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,SHS,HNX,10888800,11046200,-157400,-0.014249,143460870000,145543130000,-0.014307,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,SSI,HOSE,14431600,14918300,-486700,-0.032624,282041175000,291605325000,-0.032798,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,VCP,UPCOM,474200,476900,-2700,-0.005662,17317250000,17424140000,-0.006135,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,VEA,UPCOM,406900,415900,-9000,-0.02164,12487300000,12761940000,-0.02152,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,VGI,UPCOM,172000,173500,-1500,-0.008646,12089790000,12194720000,-0.008605,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,VIC,HOSE,1331700,1355900,-24200,-0.017848,327459600000,333429260000,-0.017904,Nguyên nhân chưa giải thích được,
+2026-11-25,symbol,VIX,HOSE,32187900,32337400,-149500,-0.004623,404003745000,405901440000,-0.004675,Nguyên nhân chưa giải thích được,
+2026-11-26,index,HNXINDEX,HNX,63965800,64004734,-38934,-0.000608,832395770000,830320216000,0.0025,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-26,index,UPCOMINDEX,UPCOM,18876900,17772231,1104669,0.062157,365748330000,322053962300,0.135674,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
+2026-11-26,index,VNINDEX,HOSE,690731600,691586402,-854802,-0.001236,13453428200000,13479036090070,-0.0019,Nguyên nhân chưa giải thích được,"Chưa xác minh: tổng của chỉ số có thể gồm chứng khoán collector không theo dõi (chứng quyền, ETF, quỹ); phía trade_tick là tổng các mã đang theo dõi của sàn"
 2026-11-26,symbol,ACV,UPCOM,787900,787900,0,0.0,28028590000,28028590000,0.0,khớp,
 2026-11-26,symbol,CEO,HNX,12213100,12213100,0,0.0,130264320000,130264320000,0.0,khớp,
-2026-11-26,symbol,FPT,HOSE,13984600,13993100,-8500,-0.000607,637013500000,637401100000,-0.000608,[Kiểm tra] chưa giải thích được,
+2026-11-26,symbol,FPT,HOSE,13984600,13993100,-8500,-0.000607,637013500000,637401100000,-0.000608,Nguyên nhân chưa giải thích được,
 2026-11-26,symbol,HPG,HOSE,24564700,24564700,0,0.0,488156055000,488156055000,0.0,khớp,
 2026-11-26,symbol,HUT,HNX,7974200,7974200,0,0.0,96427640000,96427640000,0.0,khớp,
 2026-11-26,symbol,MBS,HNX,4865100,4865100,0,0.0,71728990000,71728990000,0.0,khớp,

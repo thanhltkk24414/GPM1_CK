@@ -7,7 +7,7 @@ from liquidity_lens.data.store import init_db
 from liquidity_lens.ssi.frames import map_frame
 from tests.fixtures.ssi_doc_samples import MARKET_FLAG, MARKET_REF, QUOTE, RECEIVED, TRADE
 
-# DOC SAMPLE payloads. [Kiểm tra] The wrapper below is HYPOTHETICAL: the real envelope of data frames
+# DOC SAMPLE payloads. The wrapper below is HYPOTHETICAL: the real envelope of data frames
 # is unknown until a frame is captured during trading hours.
 ENVELOPED = {"channel": "DATA", "topic": "quote.SSI", "data": QUOTE}
 ACK = {"method": "SUBSCRIBE", "channel": "DATA", "status": "ok", "message": "Subscribed to 10 topic(s)"}  # observed 2026-11-16

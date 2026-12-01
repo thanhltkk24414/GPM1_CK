@@ -4,7 +4,7 @@ from liquidity_lens.ssi.frames import FrameStats
 from liquidity_lens.ssi.redact import MASK
 from tests.fixtures.ssi_doc_samples import MARKET_FLAG, MARKET_REF, QUOTE, TRADE
 
-# DOC SAMPLE payloads. The envelope below is HYPOTHETICAL (the real envelope is still [Kiểm tra]),
+# DOC SAMPLE payloads. The envelope below is HYPOTHETICAL (the real envelope is still unverified),
 # it only checks that classification looks inside wrapper objects.
 PING = {"method": "PING", "channel": "HEARTBEAT", "time": "16-11-2026 09-00-05"}
 
