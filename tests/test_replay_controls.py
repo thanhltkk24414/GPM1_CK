@@ -1,6 +1,8 @@
 """Replay controls: pause / play, jump back and forward, and a slider to seek to any minute. SAMPLE data (tests/fixtures/sample_db.py); the timer fragment does not
-tick in AppTest, so the tests drive the callbacks of the buttons and the slider."""
+run by itself in AppTest, so the tests drive the callbacks of the buttons and the slider. Every run still compares the wall clock with the last tick, so the page
+helper holds that clock."""
 import re
+import time
 from pathlib import Path
 
 import pytest
@@ -42,6 +44,7 @@ def _page(tmp_path):
     assert not at.exception
     at.toggle(key="replay_on").set_value(True).run()
     assert not at.exception
+    at.session_state["replay_last_tick"] = float("inf")        # hold the clock: a run more than one tick after the last one would move the replay on a slow machine
     return at
 
 
@@ -84,6 +87,15 @@ def test_the_slider_seeks_to_a_minute_and_the_minute_label_shows_the_clock(tmp_p
     assert len(s.options) >= 2 and re.fullmatch(r"\d\d:\d\d", s.options[0])
     s.set_value(s.options[-1]).run()
     assert not at.exception and at.session_state["replay_idx"] == len(s.options) - 1
+    at.select_slider(key="replay_seek").set_value(at.select_slider(key="replay_seek").options[0]).run()
+    assert at.session_state["replay_idx"] == 0
+
+
+def test_a_slow_machine_does_not_move_the_replay_during_a_test(tmp_path):
+    at = _page(tmp_path)
+    s = at.select_slider(key="replay_seek")
+    s.set_value(s.options[-1]).run()
+    time.sleep(1.2)                                                                        # longer than the replay tick, as between two runs on a slow machine
     at.select_slider(key="replay_seek").set_value(at.select_slider(key="replay_seek").options[0]).run()
     assert at.session_state["replay_idx"] == 0
 

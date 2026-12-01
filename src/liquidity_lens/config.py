@@ -89,10 +89,10 @@ ALERT_ALERT_PERCENTILE = 0.99
 THRESHOLD_FINAL_MIN_SESSIONS = 4
 
 
-# Relative sigma floor for the spread_bps z-score: sigma_eff = max(sigma, SPREAD_SIGMA_FLOOR_REL * |mean|) over the window.
+# Relative sigma floor for the spread_bps z-score, one part of sigma_eff = max(sigma, SPREAD_SIGMA_FLOOR_REL * |mean|, SPREAD_SIGMA_FLOOR_TICKS * tick_bps).
 # Spread is discrete (price steps), so a window often has ONE spread_abs value and a sigma that is only mid-price jitter
 # (sigma/mean about 0.05%): one tick of change then gave z of 1000 to 3000. 10% was chosen from the 2026-11-18 data (design.md
-# 2.2); a tick-based floor would be better once the tick table is verified [Kiểm tra]. OBI3 and volume keep no floor.
+# 2.2). The floor in price steps was added on 23/11/2026; OBI3 and volume have floors of their own too (all defined below).
 SPREAD_SIGMA_FLOOR_REL = 0.10
 
 
@@ -116,7 +116,8 @@ SLIPPAGE_MIN_DEPTH_SHARE_PCT = 50.0
 # option: on a sparse series the MAD is almost 0 and robust z explodes (docs/design.md section 2.3). The name is ZSCORE_METHOD.
 ZSCORE_METHOD = "standard"
 
-# Floor of the divisor for volume, like SPREAD_SIGMA_FLOOR_REL for spread: sigma_eff = max(sigma, VOLUME_SIGMA_FLOOR_REL x |median|, VOLUME_SIGMA_FLOOR_ABS).
+# Floor of the divisor for volume, like SPREAD_SIGMA_FLOOR_REL for spread: sigma_eff = max(sigma, VOLUME_SIGMA_FLOOR_REL x |centre|, VOLUME_SIGMA_FLOOR_ABS),
+# where the centre is the mean of the window with the "standard" method (the one applied) and its median with "robust".
 # A thin symbol trades a few hundred shares a minute with almost no spread around that, so a sigma of a few shares makes any trade look enormous.
 # The relative floor scales with the symbol; the absolute floor (shares) is the size under which a change is within the lot granularity (100 shares)
 # and the noise of a thin symbol: 1,000 shares = 10 round lots (a lot is 100 shares), the table of docs/design.md section 2.3 shows its effect.
